@@ -588,6 +588,8 @@ const themes = reactive(
     oldPrice: t.oldPrice,
     cardBg: t.cardBg,
     thumbnails: t.thumbnails,
+    style: t.style, // dipakai filter Style
+    color: t.color, // dipakai filter Warna (Hijau, dst.)
     wishlisted: false,
   })),
 );

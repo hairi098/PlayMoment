@@ -480,6 +480,7 @@
 
 <script setup>
 import { ref } from "vue";
+import { getAllThemes } from "~/config/themes";
 import { getMarketingPakets, formatRupiahNumber, buildCheckoutQuery } from "~/config/paket";
 import { useAuth } from "~/composables/useAuth";
 import { useAccountStore } from "~/stores/useAccountStore";
@@ -564,44 +565,20 @@ onUnmounted(() => {
   if (themesObserver) themesObserver.disconnect();
 });
 
-const themes = reactive([
-  {
-    name: "Rainy Green",
-    price: "199.000",
-    oldPrice: "250.000",
-    bg: "#e8ede8",
-    _hovered: false,
-    thumbnails: [
-      "https://assets.vitopia.co/templates/cKsigTq7WAn89dP5c9qd7keZ0xBRNAwpmio3qsZh.webp",
-      "https://assets.vitopia.co/templates/cKsigTq7WAn89dP5c9qd7keZ0xBRNAwpmio3qsZh.webp",
-      "https://assets.vitopia.co/templates/cKsigTq7WAn89dP5c9qd7keZ0xBRNAwpmio3qsZh.webp",
-    ],
-  },
-  {
-    name: "Royal Garden",
-    price: "199.000",
-    oldPrice: "250.000",
-    bg: "#f5ede0",
-    _hovered: false,
-    thumbnails: [
-      "https://assets.vitopia.co/templates/cKsigTq7WAn89dP5c9qd7keZ0xBRNAwpmio3qsZh.webp",
-      "https://assets.vitopia.co/templates/cKsigTq7WAn89dP5c9qd7keZ0xBRNAwpmio3qsZh.webp",
-      "https://assets.vitopia.co/templates/cKsigTq7WAn89dP5c9qd7keZ0xBRNAwpmio3qsZh.webp",
-    ],
-  },
-  {
-    name: "Pastel Rose",
-    price: "199.000",
-    oldPrice: "250.000",
-    bg: "#ede8f0",
-    _hovered: false,
-    thumbnails: [
-      "https://assets.vitopia.co/templates/cKsigTq7WAn89dP5c9qd7keZ0xBRNAwpmio3qsZh.webp",
-      "https://assets.vitopia.co/templates/cKsigTq7WAn89dP5c9qd7keZ0xBRNAwpmio3qsZh.webp",
-      "https://assets.vitopia.co/templates/cKsigTq7WAn89dP5c9qd7keZ0xBRNAwpmio3qsZh.webp",
-    ],
-  },
-]);
+// Ambil dari config/themes.js (sumber tunggal) — 3 tema pertama, supaya nama & warnanya sama dengan halaman /tema
+const themes = reactive(
+  getAllThemes()
+    .slice(0, 3)
+    .map((t) => ({
+      slug: t.slug,
+      name: t.name,
+      price: t.price,
+      oldPrice: t.oldPrice,
+      bg: t.cardBg,
+      _hovered: false,
+      thumbnails: t.thumbnails,
+    })),
+);
 
 const packages = getMarketingPakets().map((p) => ({
   id: p.id,

@@ -98,7 +98,14 @@ const route = useRoute();
 const router = useRouter();
 const { requireCustomerForSelect } = useAuth();
 
-const temaSlug = computed(() => route.params.tema);
+// Nama file halaman ini [slug].vue → parameter bernama "slug" (tetap terima "tema" untuk jaga-jaga).
+// "tema2" / "tema-2" / "Tema-2" semuanya dinormalkan jadi "tema-2" (sama dengan kunci di config/themes.js).
+const normalizeSlug = (s) => {
+  const v = String(s || "").trim().toLowerCase();
+  const m = /^tema-?(\d+)$/.exec(v);
+  return m ? `tema-${m[1]}` : v;
+};
+const temaSlug = computed(() => normalizeSlug(route.params.slug ?? route.params.tema));
 const loading = ref(true);
 const toast = ref("");
 
@@ -108,8 +115,8 @@ const temaInfo = computed(() => allThemes.find(t => t.slug === temaSlug.value) |
 
 // ── Map tema slug ke komponen ──
 const THEME_MAP = {
-  tema1: defineAsyncComponent(() => import("@/components/themes/Tema1.vue")),
-  tema2: defineAsyncComponent(() => import("@/components/themes/TemaPage.vue")),
+  "tema-1": defineAsyncComponent(() => import("@/components/themes/Tema1.vue")),
+  "tema-2": defineAsyncComponent(() => import("@/components/themes/TemaPage.vue")),
 };
 
 const currentThemeComponent = computed(() => {

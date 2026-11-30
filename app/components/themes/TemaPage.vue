@@ -41,10 +41,29 @@ const opened = ref(false); // klik tombol → true
 const coverGone = ref(false); // setelah animasi selesai → cover dilepas dari layar
 const isOpen = computed(() => opened.value || !hasCover.value);
 
+// Klik "Buka Undangan" → layar penuh di semua device (Fullscreen API harus dipicu klik user). Dilewati di preview/bingkai.
+// iPhone Safari tidak mendukung fullscreen untuk halaman web → otomatis diabaikan.
+function enterFullscreen() {
+  if (props.demoMode || props.previewMode || typeof document === "undefined") return;
+  const de = document.documentElement;
+  const req = de.requestFullscreen || de.webkitRequestFullscreen;
+  if (!req || document.fullscreenElement || document.webkitFullscreenElement) return;
+  try {
+    const r = req.call(de);
+    r && r.catch && r.catch(() => {});
+  } catch { /* tidak didukung → abaikan */ }
+}
+function exitFullscreen() {
+  if (typeof document === "undefined") return;
+  const ex = document.exitFullscreen || document.webkitExitFullscreen;
+  if ((document.fullscreenElement || document.webkitFullscreenElement) && ex) { try { const r = ex.call(document); r && r.catch && r.catch(() => {}); } catch { /* abaikan */ } }
+}
+
 function openInvitation() {
   if (opened.value) return;
   opened.value = true;
   playMusic(); // klik tombol = interaksi user → browser mengizinkan musik berbunyi
+  enterFullscreen();
   scrollEl.value && (scrollEl.value.scrollTop = 0);
   setTimeout(() => { coverGone.value = true; }, 1100);
 }
@@ -101,10 +120,14 @@ const musicRight = computed(() => Math.max(0, ((w.value || colW.value) - colW.va
 // Cover (dan semua halaman di HP): tinggi logis minimum = layar penuh.
 // Halaman isi di desktop: tinggi minimum = proporsi desain (640) → tidak dipaksa full-layar, memanjang sesuai isi.
 const minH = computed(() => Math.max(PAGE_STAGE.height, (h.value || PAGE_STAGE.height) / scale.value));
-const restMinH = computed(() => (fitHeight.value ? PAGE_STAGE.height : minH.value));
+// Halaman isi (HP & desktop): tidak dipaksa full-layar → tingginya mengikuti isi (min. proporsi desain), scroll bebas.
+const restMinH = computed(() => PAGE_STAGE.height);
 const measured = reactive({}); // id halaman → tinggi isi (logis)
 const secH = (p, min) => Math.max(min, measured[p.id] || 0) * scale.value;
-// latar di sisi kiri/kanan kolom (desktop) memakai gambar latar halaman yang sama → tidak ada pinggiran polos
+// Latar DI LUAR kolom undangan (sisi kiri/kanan di desktop) = warna polos default, bukan foto latar halaman.
+// Foto latar hanya tampil di dalam kolom undangan. Ganti warnanya di sini kalau mau.
+const OUTER_BG = "#e9e6e1";
+// latar di dalam kolom undangan (warna + foto latar halaman)
 const bgOf = (pg) => {
   const img = safeUrl(pg?.bg?.image);
   return { backgroundColor: pg?.bg?.color || "#fff", ...(img ? { backgroundImage: `url("${img}")`, backgroundSize: "cover", backgroundPosition: "center" } : {}) };
@@ -141,6 +164,7 @@ onMounted(() => {
   if (rest.value[0]) seen[rest.value[0].id] = true;
 });
 onBeforeUnmount(() => {
+  exitFullscreen();
   io?.disconnect();
   window.removeEventListener("pointerdown", firstTouch);
   bgAudio?.pause();
@@ -160,10 +184,10 @@ function onAction({ action, href }, i, isCover = false) {
 </script>
 
 <template>
-  <div ref="rootEl" class="tp-root" :class="{ demo: demoMode }" :style="{ background: pages[0]?.bg?.color || '#fff' }">
+  <div ref="rootEl" class="tp-root" :class="{ demo: demoMode }" :style="{ background: OUTER_BG }">
     <!-- ISI UNDANGAN (di bawah cover) -->
-    <div ref="scrollEl" class="tp-scroll" :class="{ locked: !isOpen, snap: !fitHeight }" :style="bgOf(rest[0])">
-      <div class="tp-col" :style="{ width: colW + 'px' }">
+    <div ref="scrollEl" class="tp-scroll" :class="{ locked: !isOpen }">
+      <div class="tp-col tp-col-main" :style="{ width: colW + 'px', backgroundColor: rest[rest.length - 1]?.bg?.color || '#fff' }">
         <section
           v-for="(p, i) in rest"
           :key="p.id"
@@ -186,22 +210,24 @@ function onAction({ action, href }, i, isCover = false) {
       </div>
     </div>
 
-    <!-- COVER: menutupi undangan, naik pelan saat dibuka -->
-    <div v-if="cover && !coverGone" class="tp-cover" :class="{ open: opened }" :style="bgOf(cover)">
-      <div class="tp-cover-scroll">
-        <div class="tp-col" :style="{ width: colW + 'px' }">
-          <section class="tp-sec" :style="{ height: secH(cover, minH) + 'px', background: cover.bg?.color || '#fff' }">
-            <PageStage
-              :page="cover"
-              :scale="scale"
-              :height="minH"
-              :guest="guest"
-              :data="store.undangan"
-              grow
-              @measure="measured[cover.id] = $event"
-              @action="onAction($event, 0, true)"
-            />
-          </section>
+    <!-- COVER: menutupi KOLOM undangan saja, naik pelan saat dibuka (latar luar di desktop tidak ikut bergerak) -->
+    <div v-if="cover && !coverGone" class="tp-cover">
+      <div class="tp-cover-panel" :class="{ open: opened }" :style="{ width: colW + 'px', ...bgOf(cover) }">
+        <div class="tp-cover-scroll">
+          <div class="tp-col" :style="{ width: colW + 'px' }">
+            <section class="tp-sec" :style="{ height: secH(cover, minH) + 'px', background: cover.bg?.color || '#fff' }">
+              <PageStage
+                :page="cover"
+                :scale="scale"
+                :height="minH"
+                :guest="guest"
+                :data="store.undangan"
+                grow
+                @measure="measured[cover.id] = $event"
+                @action="onAction($event, 0, true)"
+              />
+            </section>
+          </div>
         </div>
       </div>
     </div>
@@ -231,14 +257,16 @@ function onAction({ action, href }, i, isCover = false) {
 .tp-root { position: relative; width: 100%; height: 100dvh; overflow: hidden; }
 .tp-root.demo { height: 100%; } /* di dalam bingkai HP (preview-tema) */
 .tp-scroll { width: 100%; height: 100%; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
-.tp-scroll.snap { scroll-snap-type: y proximity; }
 .tp-scroll.locked { overflow: hidden; } /* sebelum dibuka, isi tidak bisa di-scroll */
 .tp-scroll::-webkit-scrollbar, .tp-cover-scroll::-webkit-scrollbar { display: none; }
 .tp-col { position: relative; margin: 0 auto; }
-.tp-sec { position: relative; overflow: hidden; scroll-snap-align: start; }
+.tp-sec { position: relative; overflow: hidden; }
 
-.tp-cover { position: absolute; inset: 0; z-index: 10; transform: translateY(0); transition: transform 1s cubic-bezier(.7, 0, .2, 1); will-change: transform; box-shadow: 0 8px 30px rgba(0, 0, 0, .25); }
-.tp-cover.open { transform: translateY(-100%); pointer-events: none; }
+.tp-col-main { min-height: 100%; }
+/* pembungkus cover: transparan & tidak menangkap klik; yang bergerak hanya panel selebar kolom undangan */
+.tp-cover { position: absolute; inset: 0; z-index: 10; overflow: hidden; pointer-events: none; }
+.tp-cover-panel { position: relative; height: 100%; margin: 0 auto; pointer-events: auto; transform: translateY(0); transition: transform 1s cubic-bezier(.7, 0, .2, 1); will-change: transform; box-shadow: 0 8px 30px rgba(0, 0, 0, .25); }
+.tp-cover-panel.open { transform: translateY(-100%); pointer-events: none; }
 .tp-cover-scroll { width: 100%; height: 100%; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; }
 
 .tp-music { position: absolute; top: 14px; z-index: 20; width: 40px; height: 40px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; background: rgba(255, 255, 255, .85); color: #b76b78; box-shadow: 0 2px 10px rgba(0, 0, 0, .2); backdrop-filter: blur(4px); transition: transform .15s; }

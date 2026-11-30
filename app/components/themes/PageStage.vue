@@ -32,6 +32,25 @@ onMounted(() => {
 });
 onBeforeUnmount(() => ro?.disconnect());
 
+// Petunjuk untuk user: elemen yang bisa diedit (garis biru) berkedip 5 detik saat halaman ini pertama kali terlihat di editor.
+const hint = ref(false);
+let hintIo = null;
+let hintTimer = null;
+function startHint() {
+  hint.value = true;
+  clearTimeout(hintTimer);
+  hintTimer = setTimeout(() => { hint.value = false; }, 5000);
+}
+onMounted(() => {
+  if (!props.editable) return;
+  if (typeof IntersectionObserver === "undefined") return startHint();
+  hintIo = new IntersectionObserver((entries) => {
+    if (entries.some((e) => e.isIntersecting)) { startHint(); hintIo?.disconnect(); hintIo = null; }
+  }, { threshold: 0.2 });
+  hintIo.observe(rootEl.value);
+});
+onBeforeUnmount(() => { hintIo?.disconnect(); clearTimeout(hintTimer); });
+
 const PANEL_TOP = 44;
 const hasPanel = computed(() => props.page.panel?.shape === "arch");
 const animate = computed(() => !props.editable); // animasi hanya di tampilan tamu
@@ -209,7 +228,7 @@ const showBtn = (el) => props.editable || el.action === "next" || !!buttonHref(e
 </script>
 
 <template>
-  <div ref="rootEl" class="ps-stage" :class="{ auto }" :style="stageStyle">
+  <div ref="rootEl" class="ps-stage" :class="{ auto, hint }" :style="stageStyle">
     <!-- LAYER 1 (paling belakang): semua dekorasi -->
     <template v-for="el in layers" :key="el.id">
       <div v-if="hasSrc(el)" class="ps-layer" :class="{ editable: designer }" :style="layerStyle(el)"
@@ -266,6 +285,10 @@ const showBtn = (el) => props.editable || el.action === "next" || !!buttonHref(e
 .ps-el { line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
 .ps-el.editable, .ps-img.editable, .ps-btnwrap.editable, .ps-rsvp.editable { cursor: pointer; border-radius: 4px; outline: 1px dashed transparent; outline-offset: 4px; transition: outline-color .15s; }
 .ps-el.editable:hover, .ps-img.editable:hover, .ps-btnwrap.editable:hover, .ps-rsvp.editable:hover { outline-color: rgba(47, 198, 218, .9); }
+/* kedip 5 detik (di-set lewat class .hint) → memberi tahu user bahwa elemen ini bisa diedit */
+@keyframes ps-blink { 0%, 100% { outline-color: transparent; outline-width: 1px; } 50% { outline-color: rgba(47, 198, 218, 1); outline-width: 2px; } }
+.ps-stage.hint .ps-el.editable, .ps-stage.hint .ps-img.editable, .ps-stage.hint .ps-btnwrap.editable, .ps-stage.hint .ps-rsvp.editable, .ps-stage.hint .ps-layer.editable { animation: ps-blink 1.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .ps-stage.hint .ps-el.editable, .ps-stage.hint .ps-img.editable, .ps-stage.hint .ps-btnwrap.editable, .ps-stage.hint .ps-rsvp.editable, .ps-stage.hint .ps-layer.editable { animation: none; outline-color: rgba(47, 198, 218, .9); } }
 .ps-photo { width: 100%; height: 100%; object-fit: cover; display: block; }
 .ps-empty { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; font: 600 13px sans-serif; color: rgba(0, 0, 0, .4); }
 .ps-frame-img { position: absolute; inset: -12%; width: 124%; height: 124%; max-width: none; object-fit: contain; pointer-events: none; }

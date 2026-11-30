@@ -41,7 +41,7 @@ export function safeUrl(u) {
 // Mau tambah animasi? Cukup tambahkan satu baris di ENTRANCES / LOOPS dengan nama dari animate.style — tidak perlu CSS lagi.
 // Cara pasang: link CDN di bawah dimuat otomatis lewat useHead (TemaPage & PageEditor). Kalau mau lewat npm:
 //   npm i animate.css  →  nuxt.config: css: ["animate.css/animate.min.css"]  lalu kosongkan ANIMATE_CSS_URL.
-export const ANIMATE_CSS_URL = ""; // kosong = animate.css sudah dimuat lewat nuxt.config (css: ["animate.css/animate.min.css"]). Isi URL CDN (cdnjs .../animate.css/4.1.1/animate.min.css) kalau tidak pakai npm.
+export const ANIMATE_CSS_URL = ""; // kosong = animate.css dimuat lewat nuxt.config (css: ["animate.css/animate.min.css"], paket npm animate.css). Kalau mau pakai CDN lagi, isi: https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css
 export const ANIM_NAME = /^[A-Za-z]{2,32}$/; // hanya huruf → aman dipasang sebagai nama class
 
 export const ENTRANCES = [

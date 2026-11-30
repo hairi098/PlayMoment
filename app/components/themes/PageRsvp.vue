@@ -133,7 +133,7 @@ const rootStyle = computed(() => ({ fontFamily: props.el.font, color: props.el.c
             <option value="" disabled>Pilih jumlah</option>
             <option v-for="n in f.max" :key="n" :value="String(n)">{{ n }} orang</option>
           </select>
-          <textarea v-else v-model="form.ucapan" class="pr-input pr-area" rows="3" :placeholder="f.placeholder" :readonly="f.readOnly" />
+          <textarea v-else v-model="form.ucapan" class="pr-input pr-area" rows="3" maxlength="300" :placeholder="f.placeholder" :readonly="f.readOnly" />
         </label>
       </template>
 
@@ -177,7 +177,12 @@ const rootStyle = computed(() => ({ fontFamily: props.el.font, color: props.el.c
 .pr-ok { background: #e8f6ee; color: #1f6b3e; }
 .pr-wishes { margin-top: 16px; }
 .pr-wtitle { font-size: 14px; font-weight: 700; text-align: center; margin-bottom: 8px; }
-.pr-wlist { max-height: 230px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 2px; scrollbar-width: thin; }
+.pr-wlist { max-height: 230px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; display: flex; flex-direction: column; gap: 8px; padding-right: 4px; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--pr-accent) 55%, transparent) transparent; }
+.pr-wlist::-webkit-scrollbar { width: 5px; }
+.pr-wlist::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--pr-accent) 55%, transparent); border-radius: 999px; }
+/* di editor, bagian lain tetap meneruskan klik ke pengaturan, tapi daftar ucapan harus bisa di-scroll */
+.pr-root.editable .pr-wlist { pointer-events: auto; }
+.pr-wish { flex-shrink: 0; }
 .pr-wish { background: rgba(255, 255, 255, 0.7); border-radius: 12px; padding: 10px 12px; }
 .pr-whead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .pr-wname { font-size: 13px; font-weight: 700; }

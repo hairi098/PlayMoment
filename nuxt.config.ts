@@ -19,7 +19,7 @@ export default defineNuxtConfig({
   css: [
     "~/assets/css/main.css",
     "~/assets/css/admin-shared.css",
-
+    "animate.css/animate.min.css",
   ],
 
   // Runtime config — siteUrl dipakai untuk OG meta di halaman preview
