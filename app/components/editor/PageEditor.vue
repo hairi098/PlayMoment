@@ -2,7 +2,7 @@
 // components/editor/PageEditor.vue
 // Editor "tipe halaman" (Tema 2): daftar halaman (drag, toggle, Edit) → toolbar + kanvas.
 // Klik elemen di kanvas → modal edit. Semua foto WAJIB dipilih dari Media (MediaPicker).
-import { ref, reactive, computed, watch, onMounted, nextTick } from "vue";
+import { ref, reactive, computed, watch, onMounted, onBeforeUnmount, nextTick } from "vue";
 import { useElementSize } from "@vueuse/core";
 import { usePageEditor } from "~/composables/usePageEditor";
 import { useUndanganStore } from "~/stores/useUndanganStore";
@@ -72,14 +72,83 @@ const measuredH = ref(0);
 const stageHpx = computed(() => Math.max(stageH.value, measuredH.value) * scale.value);
 watch(openId, () => { measuredH.value = 0; });
 
-// ── drag & drop urutan halaman ──
-const dragFrom = ref(-1);
-const dragOver = ref(-1);
-function onDragStart(i, e) { dragFrom.value = i; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", String(i)); }
-function onDrop(i) {
-  if (dragFrom.value >= 0) reorderPage(dragFrom.value, i);
-  dragFrom.value = -1; dragOver.value = -1;
+// ── drag & drop urutan halaman (pointer events → jalan di mobile/touch & desktop, tanpa tahan lama) ──
+// Cukup sentuh & geser ikon panah (handle) — tidak perlu long-press. Urutan berubah saat dilepas.
+const dragFrom = ref(-1); // index asli yang sedang digeser
+const dragTo = ref(-1); // posisi tujuan (index setelah item asli dicabut)
+const dragDy = ref(0); // offset visual item yang digeser
+let dragStartY = 0, dragLastY = 0, dragStartScroll = 0, dragRaf = 0, dragScroller = null;
+
+function getScroller(el) {
+  let n = el?.parentElement;
+  while (n && n !== document.body) {
+    const oy = getComputedStyle(n).overflowY;
+    if ((oy === "auto" || oy === "scroll") && n.scrollHeight > n.clientHeight) return n;
+    n = n.parentElement;
+  }
+  return document.scrollingElement || document.documentElement;
 }
+function scrollTopNow() { return dragScroller ? dragScroller.scrollTop : 0; }
+
+function dragUpdate() {
+  if (dragFrom.value < 0 || !rootRef.value) return;
+  dragDy.value = dragLastY - dragStartY + (scrollTopNow() - dragStartScroll);
+  const rows = rootRef.value.querySelectorAll(".pe-item > .pe-row");
+  let c = 0;
+  rows.forEach((r, idx) => {
+    if (idx === dragFrom.value) return;
+    const b = r.getBoundingClientRect();
+    if (dragLastY > b.top + b.height / 2) c++;
+  });
+  dragTo.value = c;
+}
+function dragTick() {
+  if (dragFrom.value < 0) return;
+  const EDGE = 90, SPEED = 14;
+  if (dragScroller) {
+    if (dragLastY < EDGE) dragScroller.scrollTop -= SPEED;
+    else if (dragLastY > window.innerHeight - EDGE) dragScroller.scrollTop += SPEED;
+  }
+  dragUpdate();
+  dragRaf = requestAnimationFrame(dragTick);
+}
+function onHandleDown(i, e) {
+  if (e.pointerType === "mouse" && e.button !== 0) return;
+  e.preventDefault();
+  dragScroller = getScroller(rootRef.value);
+  dragStartScroll = scrollTopNow();
+  dragStartY = dragLastY = e.clientY;
+  dragFrom.value = i; dragTo.value = i; dragDy.value = 0;
+  window.addEventListener("pointermove", onDragMove, { passive: false });
+  window.addEventListener("pointerup", onDragEnd);
+  window.addEventListener("pointercancel", onDragCancel);
+  dragRaf = requestAnimationFrame(dragTick);
+}
+function onDragMove(e) {
+  if (dragFrom.value < 0) return;
+  e.preventDefault();
+  dragLastY = e.clientY;
+  dragUpdate();
+}
+function dragCleanup() {
+  cancelAnimationFrame(dragRaf);
+  window.removeEventListener("pointermove", onDragMove);
+  window.removeEventListener("pointerup", onDragEnd);
+  window.removeEventListener("pointercancel", onDragCancel);
+  dragFrom.value = -1; dragTo.value = -1; dragDy.value = 0; dragScroller = null;
+}
+function onDragEnd() {
+  const from = dragFrom.value, to = dragTo.value;
+  dragCleanup();
+  if (from >= 0 && to >= 0 && from !== to) reorderPage(from, to);
+}
+function onDragCancel() { dragCleanup(); }
+onBeforeUnmount(dragCleanup);
+// garis penanda tujuan: di atas item `overTop`, atau di bawah item terakhir (overEnd)
+const overTop = computed(() => {
+  if (dragFrom.value < 0 || dragTo.value === dragFrom.value) return -1;
+  return dragTo.value < dragFrom.value ? dragTo.value : dragTo.value + 1;
+});
 
 // ── Media picker (satu-satunya jalan memilih foto) ──
 const pickerOpen = ref(false);
@@ -291,13 +360,23 @@ function togglePanel() {
       v-for="(p, i) in pages"
       :key="p.id"
       class="pe-item"
-      :class="{ over: dragOver === i && dragFrom !== i }"
-      @dragover.prevent="dragOver = i"
-      @drop.prevent="onDrop(i)"
+      :class="{
+        over: overTop === i,
+        'over-end': overTop === pages.length && i === pages.length - 1,
+        dragging: dragFrom === i
+      }"
+      :style="dragFrom === i ? { transform: `translateY(${dragDy}px)` } : null"
     >
       <!-- BARIS HALAMAN -->
-      <div class="pe-row" :draggable="designer" @dragstart="onDragStart(i, $event)" @dragend="dragFrom = -1; dragOver = -1">
-        <span class="pe-handle" :class="{ off: p.visible === false }"><UIcon name="i-lucide-arrow-up-down" /></span>
+      <div class="pe-row">
+        <span
+          class="pe-handle"
+          :class="{ off: p.visible === false }"
+          title="Geser untuk ubah urutan"
+          aria-label="Geser untuk ubah urutan halaman"
+          @pointerdown="onHandleDown(i, $event)"
+          @contextmenu.prevent
+        ><UIcon name="i-lucide-arrow-up-down" /></span>
         <span class="pe-rname">{{ p.name }}</span>
         <button v-if="isAdmin" type="button" class="pe-code" title="Edit HTML section (admin)" aria-label="Edit HTML section" @click.stop="openHtmlView(p.id)">
           <UIcon name="i-lucide-code-xml" />
@@ -614,9 +693,10 @@ function togglePanel() {
 .pe-root { display: flex; flex-direction: column; gap: 10px; margin: 4px 0 0; width: 100%; }
 .pe-item { border-radius: 12px; transition: box-shadow .15s; }
 .pe-item.over { box-shadow: 0 -3px 0 #0d9488; }
+.pe-item.over-end { box-shadow: 0 3px 0 #0d9488; }
+.pe-item.dragging { position: relative; z-index: 20; opacity: .92; transition: none; pointer-events: none; filter: drop-shadow(0 8px 14px rgba(26, 46, 69, .28)); }
 .pe-row { margin: 0 12px; display: flex; align-items: center; gap: 12px; background: #fff; border-radius: 12px; padding: 10px 12px; box-shadow: 0 1px 6px rgba(26, 46, 69, .1); }
-.pe-row[draggable="true"] { cursor: grab; }
-.pe-handle { color: #f97316; font-size: 20px; display: inline-flex; flex-shrink: 0; }
+.pe-handle { color: #f97316; font-size: 20px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 40px; height: 40px; margin: -8px -6px -8px -8px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .pe-handle.off { color: #64748b; }
 .pe-rname { flex: 1; min-width: 0; font-size: 14px; color: #1a2e45; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pe-tog { position: relative; width: 44px; height: 26px; border-radius: 999px; background: #94a3b8; flex-shrink: 0; transition: background .15s; }
