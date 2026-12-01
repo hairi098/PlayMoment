@@ -7,7 +7,6 @@ import { useElementSize } from "@vueuse/core";
 import { usePageEditor } from "~/composables/usePageEditor";
 import { useUndanganStore } from "~/stores/useUndanganStore";
 import PageStage from "~/components/themes/PageStage.vue";
-import CustomHtmlStage from "~/components/themes/CustomHtmlStage.vue";
 import MediaPicker from "~/components/editor/MediaPicker.vue";
 import SectionHtmlViewer from "~/components/admin/SectionHtmlViewer.vue";
 import { useAuth } from "~/composables/useAuth";
@@ -23,17 +22,20 @@ const props = defineProps({ designer: { type: Boolean, default: false } });
 const emit = defineEmits(["musik"]); // minta induk (halaman editor) membuka pilihan Music
 const store = useUndanganStore();
 
-// Fitur admin: lihat HTML lengkap section (desain + tampilan). Tombol & modal hanya muncul untuk role admin.
+// Fitur admin: edit halaman lewat kode HTML. Tombol & modal hanya muncul untuk role admin.
 const { isAdmin } = useAuth();
 const htmlViewOpen = ref(false);
 const htmlViewId = ref("");
 function openHtmlView(id) { htmlViewId.value = id; htmlViewOpen.value = true; }
-// Simpan/hapus HTML kustom halaman (page.customHtml) → ikut tersimpan bersama data halaman di database undangan.
-function onSaveHtml({ id, html }) {
+// Hasil edit HTML (admin) ditulis balik ke data halaman asli (elemen, latar, panel) → halaman tetap normal & bisa diklik,
+// dan tersimpan lewat jalur yang sama dengan edit biasa (store.sectionContents.pages → autosave Supabase).
+function onApplyHtml({ id, patch }) {
   const pg = pages.value.find((x) => x.id === id);
   if (!pg) return;
-  if (html) pg.customHtml = html;
-  else delete pg.customHtml;
+  pg.elements = patch.elements;
+  pg.bg = { ...(pg.bg || {}), ...patch.bg };
+  pg.panel = { ...(pg.panel || {}), ...patch.panel };
+  delete pg.customHtml; // sisa dari percobaan sebelumnya (kalau ada)
 }
 
 const {
@@ -297,7 +299,7 @@ function togglePanel() {
       <div class="pe-row" :draggable="designer" @dragstart="onDragStart(i, $event)" @dragend="dragFrom = -1; dragOver = -1">
         <span class="pe-handle" :class="{ off: p.visible === false }"><UIcon name="i-lucide-arrow-up-down" /></span>
         <span class="pe-rname">{{ p.name }}</span>
-        <button v-if="isAdmin" type="button" class="pe-code" title="Lihat HTML section (admin)" aria-label="Lihat HTML section" @click.stop="openHtmlView(p.id)">
+        <button v-if="isAdmin" type="button" class="pe-code" title="Edit HTML section (admin)" aria-label="Edit HTML section" @click.stop="openHtmlView(p.id)">
           <UIcon name="i-lucide-code-xml" />
         </button>
         <button
@@ -324,16 +326,9 @@ function togglePanel() {
           <button type="button" class="pe-ico" title="Hapus halaman" :disabled="pages.length <= 1" @click="onDel"><UIcon name="i-lucide-trash-2" /></button>
         </div>
 
-        <p v-if="p.customHtml" class="pe-customnote">
-          Halaman ini memakai HTML kustom (elemen tidak bisa diklik).
-          <button v-if="isAdmin" type="button" @click="openHtmlView(p.id)">Edit HTML</button>
-        </p>
-
         <div class="pe-stage-area">
           <div class="pe-stage-wrap" :style="{ width: stageW + 'px', height: stageHpx + 'px' }">
-            <CustomHtmlStage v-if="p.customHtml" :html="p.customHtml" :scale="scale" @measure="measuredH = $event" />
             <PageStage
-              v-else
               :page="p" :scale="scale" :height="stageH" :data="store.undangan" :designer="designer" editable
               @edit="openEdit" @measure="measuredH = $event" @layer-move="onLayerMove"
             />
@@ -375,7 +370,7 @@ function togglePanel() {
     <button v-if="designer" type="button" class="pe-addpage" @click="onAddPage"><UIcon name="i-lucide-plus" /> Tambah Halaman</button>
 
     <MediaPicker v-model:open="pickerOpen" @select="onPicked" />
-    <SectionHtmlViewer v-if="isAdmin" v-model:open="htmlViewOpen" :pages="pages" :current-id="htmlViewId" :data="store.undangan" @save="onSaveHtml" />
+    <SectionHtmlViewer v-if="isAdmin" v-model:open="htmlViewOpen" :pages="pages" :current-id="htmlViewId" @apply="onApplyHtml" />
 
     <!-- MODAL EDIT ELEMEN -->
     <UModal v-model:open="modalOpen" :title="modalTitle" :ui="modalUi">
@@ -694,6 +689,4 @@ function togglePanel() {
 .em-foot { display: flex; align-items: center; justify-content: flex-end; gap: 10px; width: 100%; }
 .em-del { height: 40px; padding: 0 16px; border-radius: 10px; background: #cbd5e1; color: #1a2e45; font-weight: 600; font-size: 14px; }
 .em-save { height: 40px; padding: 0 20px; border-radius: 10px; background: #0d9488; color: #fff; font-weight: 700; font-size: 14px; }
-.pe-customnote { margin: 0 0 8px; padding: 8px 12px; border-radius: 10px; background: #fef3c7; color: #92400e; font-size: 12px; }
-.pe-customnote button { margin-left: 6px; font-weight: 700; text-decoration: underline; }
 </style>
