@@ -38,10 +38,11 @@ export function usePageEditor() {
   }
 
   // ── halaman ──
-  function addPage(afterIndex = null) {
+  // `newPage` (opsional) = halaman jadi dari katalog layout (utils/page-layouts.js); kosong → halaman kosong.
+  function addPage(afterIndex = null, newPage = null) {
     const items = _items();
-    const at = afterIndex === null ? items.length : afterIndex + 1;
-    items.splice(at, 0, blankPage(`Halaman ${items.length + 1}`));
+    const at = afterIndex === null || afterIndex < 0 ? items.length : afterIndex + 1;
+    items.splice(at, 0, newPage || blankPage(`Halaman ${items.length + 1}`));
     return at;
   }
   function duplicatePage(index) {
@@ -76,6 +77,40 @@ export function usePageEditor() {
   function setPageBg(index, patch) {
     const p = _items()[index];
     if (p) p.bg = { ...p.bg, ...patch };
+  }
+  function setPageIcon(index, icon) {
+    const p = _items()[index];
+    if (p) p.icon = String(icon || "").replace(/^i-lucide-/, "");
+  }
+  // Background halaman: "Bg Utama" = latar bawaan halaman (disimpan sekali di bg.main), "Bg Custom" = foto pilihan user (bg.custom).
+  // bg.image tetap jadi yang dirender, jadi tampilan tamu/preview tidak perlu diubah.
+  function setPageCustomBg(index, url) {
+    const p = _items()[index];
+    if (!p) return;
+    const bg = p.bg || {};
+    p.bg = { ...bg, main: bg.main !== undefined ? bg.main : bg.image || "", custom: url, image: url };
+  }
+  function usePageMainBg(index) {
+    const p = _items()[index];
+    if (!p) return;
+    const bg = p.bg || {};
+    p.bg = { ...bg, main: bg.main !== undefined ? bg.main : bg.image || "", image: bg.main !== undefined ? bg.main : bg.image || "" };
+  }
+  function usePageCustomBg(index) {
+    const p = _items()[index];
+    if (p?.bg?.custom) p.bg = { ...p.bg, image: p.bg.custom };
+  }
+  function removePageCustomBg(index) {
+    const p = _items()[index];
+    if (!p) return;
+    const bg = p.bg || {};
+    p.bg = { ...bg, custom: "", image: bg.image === bg.custom ? (bg.main ?? "") : bg.image };
+  }
+  // Tipe undangan: "scroll" (digulir ke bawah) | "swipe" (geser antar halaman + navigasi ikon di bawah)
+  const mode = computed(() => (store.sectionContents.pages?.mode === "swipe" ? "swipe" : "scroll"));
+  function setMode(m) {
+    _items();
+    store.sectionContents.pages.mode = m === "swipe" ? "swipe" : "scroll";
   }
   function setPagePanel(index, patch) {
     const p = _items()[index];
@@ -150,7 +185,8 @@ export function usePageEditor() {
   }
 
   return {
-    pages, ensurePages,
+    pages, ensurePages, mode, setMode,
+    setPageIcon, setPageCustomBg, usePageMainBg, usePageCustomBg, removePageCustomBg,
     addPage, duplicatePage, removePage, movePage, renamePage, setPageBg,
     setPagePanel, setPageVisible, reorderPage,
     addElement, addImage, addButton, addRsvp, addLayer, updateElement, removeElement, moveElement

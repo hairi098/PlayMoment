@@ -9,7 +9,7 @@
 import { ref, reactive, computed, watch, onMounted, onBeforeUnmount } from "vue";
 import { useElementSize } from "@vueuse/core";
 import { useUndanganStore } from "~/stores/useUndanganStore";
-import { PAGE_STAGE, PAGE_FONT_URL, ANIMATE_CSS_URL, safeUrl } from "~/utils/page-defaults";
+import { PAGE_STAGE, PAGE_FONT_URL, ANIMATE_CSS_URL, safeUrl, pageIconName } from "~/utils/page-defaults";
 import { useAssetStore } from "~/stores/useAssetStore";
 import PageStage from "~/components/themes/PageStage.vue";
 import { usePageEditor } from "~/composables/usePageEditor";
@@ -40,6 +40,11 @@ const rest = computed(() => (hasCover.value ? pages.value.slice(1) : pages.value
 const opened = ref(false); // klik tombol → true
 const coverGone = ref(false); // setelah animasi selesai → cover dilepas dari layar
 const isOpen = computed(() => opened.value || !hasCover.value);
+
+// Tipe undangan: "scroll" (gulir ke bawah, default) | "swipe" (geser antar halaman + navigasi ikon di bawah)
+const isSwipe = computed(() => store.sectionContents.pages?.mode === "swipe");
+const NAV_H = 62; // tinggi bar navigasi bawah (px) pada tipe swipe
+const activeIdx = ref(0);
 
 // Klik "Buka Undangan" → layar penuh di semua device (Fullscreen API harus dipicu klik user). Dilewati di preview/bingkai.
 // iPhone Safari tidak mendukung fullscreen untuk halaman web → otomatis diabaikan.
@@ -112,7 +117,8 @@ const scrollEl = ref(null);
 const { width: w, height: h } = useElementSize(rootEl);
 const fitHeight = computed(() => props.demoMode || w.value >= 768);
 const widthScale = computed(() => Math.min(w.value || PAGE_STAGE.width, 480) / PAGE_STAGE.width);
-const heightScale = computed(() => (h.value || PAGE_STAGE.height) / PAGE_STAGE.height);
+const viewH = computed(() => Math.max(0, (h.value || PAGE_STAGE.height) - (isSwipe.value ? NAV_H : 0)));
+const heightScale = computed(() => (viewH.value || PAGE_STAGE.height) / PAGE_STAGE.height);
 const scale = computed(() => (fitHeight.value ? Math.min(widthScale.value, heightScale.value) : widthScale.value));
 const colW = computed(() => PAGE_STAGE.width * scale.value);
 // tombol musik sejajar dengan tepi kanan kolom undangan (di layar lebar kolom ada di tengah)
@@ -121,7 +127,8 @@ const musicRight = computed(() => Math.max(0, ((w.value || colW.value) - colW.va
 // Halaman isi di desktop: tinggi minimum = proporsi desain (640) → tidak dipaksa full-layar, memanjang sesuai isi.
 const minH = computed(() => Math.max(PAGE_STAGE.height, (h.value || PAGE_STAGE.height) / scale.value));
 // Halaman isi (HP & desktop): tidak dipaksa full-layar → tingginya mengikuti isi (min. proporsi desain), scroll bebas.
-const restMinH = computed(() => PAGE_STAGE.height);
+// Tipe swipe: tiap halaman minimal setinggi area di atas bar navigasi (satu layar per halaman).
+const restMinH = computed(() => (isSwipe.value ? Math.max(PAGE_STAGE.height, viewH.value / scale.value) : PAGE_STAGE.height));
 const measured = reactive({}); // id halaman → tinggi isi (logis)
 const secH = (p, min) => Math.max(min, measured[p.id] || 0) * scale.value;
 // Latar DI LUAR kolom undangan (sisi kiri/kanan di desktop) = warna polos default, bukan foto latar halaman.
@@ -164,6 +171,7 @@ onMounted(() => {
   if (rest.value[0]) seen[rest.value[0].id] = true;
 });
 onBeforeUnmount(() => {
+  cancelAnimationFrame(swipeRaf);
   exitFullscreen();
   io?.disconnect();
   window.removeEventListener("pointerdown", firstTouch);
@@ -174,7 +182,20 @@ onBeforeUnmount(() => {
 function go(i) {
   const p = rest.value[i];
   const el = p && secEls[p.id];
-  if (el) scrollEl.value?.scrollTo({ top: el.offsetTop, behavior: "smooth" });
+  if (!el) return;
+  if (isSwipe.value) scrollEl.value?.scrollTo({ left: el.offsetLeft, behavior: "smooth" });
+  else scrollEl.value?.scrollTo({ top: el.offsetTop, behavior: "smooth" });
+}
+// swipe: hitung halaman aktif dari posisi geser (untuk menyorot ikon di bar bawah)
+let swipeRaf = 0;
+function onSwipeScroll() {
+  if (!isSwipe.value || swipeRaf) return;
+  swipeRaf = requestAnimationFrame(() => {
+    swipeRaf = 0;
+    const el = scrollEl.value;
+    if (!el || !el.clientWidth) return;
+    activeIdx.value = Math.min(rest.value.length - 1, Math.max(0, Math.round(el.scrollLeft / el.clientWidth)));
+  });
 }
 // Aksi tombol: buka undangan (di cover) / scroll ke halaman berikutnya / buka link / WhatsApp (href sudah disaring → hanya http(s))
 function onAction({ action, href }, i, isCover = false) {
@@ -186,29 +207,47 @@ function onAction({ action, href }, i, isCover = false) {
 <template>
   <div ref="rootEl" class="tp-root" :class="{ demo: demoMode }" :style="{ background: OUTER_BG }">
     <!-- ISI UNDANGAN (di bawah cover) -->
-    <div ref="scrollEl" class="tp-scroll" :class="{ locked: !isOpen }">
-      <div class="tp-col tp-col-main" :style="{ width: colW + 'px', backgroundColor: rest[rest.length - 1]?.bg?.color || '#fff' }">
+    <div
+      ref="scrollEl"
+      class="tp-scroll"
+      :class="{ locked: !isOpen, swipe: isSwipe }"
+      :style="isSwipe ? { width: colW + 'px', height: `calc(100% - ${NAV_H}px)` } : null"
+      @scroll.passive="onSwipeScroll"
+    >
+      <div class="tp-col tp-col-main" :class="{ 'tp-track': isSwipe }" :style="isSwipe ? null : { width: colW + 'px', backgroundColor: rest[rest.length - 1]?.bg?.color || '#fff' }">
         <section
           v-for="(p, i) in rest"
           :key="p.id"
           :ref="(el) => bindSection(el, p.id)"
           class="tp-sec"
-          :style="{ height: secH(p, restMinH) + 'px', background: p.bg?.color || '#fff' }"
+          :class="{ 'tp-slide': isSwipe }"
+          :style="isSwipe ? null : { height: secH(p, restMinH) + 'px', background: p.bg?.color || '#fff' }"
         >
-          <PageStage
-            :page="p"
-            :scale="scale"
-            :height="restMinH"
-            :guest="guest"
-            :data="store.undangan"
-            grow
-            :active="isActive(p)"
-            @measure="measured[p.id] = $event"
-            @action="onAction($event, i)"
-          />
+          <!-- swipe: tiap halaman bisa digulir ke bawah sendiri kalau isinya lebih tinggi dari layar -->
+          <div v-if="isSwipe" class="tp-slide-in" :style="{ height: secH(p, restMinH) + 'px', background: p.bg?.color || '#fff' }">
+            <PageStage :page="p" :scale="scale" :height="restMinH" :guest="guest" :data="store.undangan" grow :active="isActive(p)" @measure="measured[p.id] = $event" @action="onAction($event, i)" />
+          </div>
+          <PageStage v-else :page="p" :scale="scale" :height="restMinH" :guest="guest" :data="store.undangan" grow :active="isActive(p)" @measure="measured[p.id] = $event" @action="onAction($event, i)" />
         </section>
       </div>
     </div>
+
+    <!-- NAVIGASI BAWAH (tipe swipe): tombol ikon per halaman, ikon dipilih di editor -->
+    <nav v-if="isSwipe && isOpen && rest.length" class="tp-nav" :style="{ width: colW + 'px', height: NAV_H + 'px' }" aria-label="Navigasi halaman">
+      <button
+        v-for="(p, i) in rest"
+        :key="p.id"
+        type="button"
+        class="tp-nav-btn"
+        :class="{ on: activeIdx === i }"
+        :aria-label="p.name"
+        :aria-current="activeIdx === i ? 'page' : undefined"
+        @click.stop="go(i)"
+      >
+        <UIcon :name="`i-lucide-${pageIconName(p)}`" class="tp-nav-ico" />
+        <span class="tp-nav-lbl">{{ p.name }}</span>
+      </button>
+    </nav>
 
     <!-- COVER: menutupi KOLOM undangan saja, naik pelan saat dibuka (latar luar di desktop tidak ikut bergerak) -->
     <div v-if="cover && !coverGone" class="tp-cover">
@@ -263,6 +302,20 @@ function onAction({ action, href }, i, isCover = false) {
 .tp-sec { position: relative; overflow: hidden; }
 
 .tp-col-main { min-height: 100%; }
+
+/* ── tipe swipe: geser horizontal per halaman (scroll-snap), bar ikon di bawah ── */
+.tp-scroll.swipe { margin: 0 auto; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; }
+.tp-scroll.swipe.locked { overflow: hidden; }
+.tp-track { display: flex; width: auto; min-height: 0; height: 100%; }
+.tp-slide { flex: 0 0 100%; width: 100%; height: 100%; scroll-snap-align: start; scroll-snap-stop: always; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; }
+.tp-slide::-webkit-scrollbar { display: none; }
+.tp-slide-in { position: relative; width: 100%; overflow: hidden; }
+.tp-nav { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); z-index: 15; display: flex; align-items: stretch; justify-content: space-around; gap: 2px; padding: 6px 6px 8px; box-sizing: border-box; overflow-x: auto; background: rgba(255, 255, 255, .94); backdrop-filter: blur(6px); border-top: 1px solid rgba(0, 0, 0, .06); scrollbar-width: none; }
+.tp-nav::-webkit-scrollbar { display: none; }
+.tp-nav-btn { flex: 1 0 auto; min-width: 52px; max-width: 96px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 4px 6px; border-radius: 12px; color: #94a3b8; transition: color .2s, background .2s; }
+.tp-nav-btn.on { color: #b76b78; background: rgba(183, 107, 120, .12); }
+.tp-nav-ico { font-size: 22px; }
+.tp-nav-lbl { max-width: 100%; font-size: 10px; font-weight: 600; line-height: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* pembungkus cover: transparan & tidak menangkap klik; yang bergerak hanya panel selebar kolom undangan */
 .tp-cover { position: absolute; inset: 0; z-index: 10; overflow: hidden; pointer-events: none; }
 .tp-cover-panel { position: relative; height: 100%; margin: 0 auto; pointer-events: auto; transform: translateY(0); transition: transform 1s cubic-bezier(.7, 0, .2, 1); will-change: transform; box-shadow: 0 8px 30px rgba(0, 0, 0, .25); }

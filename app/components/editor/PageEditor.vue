@@ -8,10 +8,13 @@ import { usePageEditor } from "~/composables/usePageEditor";
 import { useUndanganStore } from "~/stores/useUndanganStore";
 import PageStage from "~/components/themes/PageStage.vue";
 import MediaPicker from "~/components/editor/MediaPicker.vue";
+import PageIconPicker from "~/components/editor/PageIconPicker.vue";
+import PageBgModal from "~/components/editor/PageBgModal.vue";
+import PageLayoutPicker from "~/components/editor/PageLayoutPicker.vue";
 import SectionHtmlViewer from "~/components/admin/SectionHtmlViewer.vue";
 import { useAuth } from "~/composables/useAuth";
 import {
-  PAGE_STAGE, PAGE_FONTS, PAGE_FONT_URL, ANIMATE_CSS_URL, IMAGE_SHAPES, ENTRANCES, LOOPS, BTN_ACTIONS, safeUrl, tokenKey, hasToken
+  PAGE_STAGE, PAGE_FONTS, PAGE_FONT_URL, ANIMATE_CSS_URL, IMAGE_SHAPES, ENTRANCES, LOOPS, BTN_ACTIONS, safeUrl, tokenKey, hasToken, pageIconName
 } from "~/utils/page-defaults";
 
 useHead({ link: [{ rel: "stylesheet", href: PAGE_FONT_URL }, ...(ANIMATE_CSS_URL ? [{ rel: "stylesheet", href: ANIMATE_CSS_URL }] : [])] });
@@ -40,7 +43,8 @@ function onApplyHtml({ id, patch }) {
 
 const {
   pages, ensurePages, addPage, duplicatePage, removePage, renamePage, setPageBg,
-  setPagePanel, setPageVisible, reorderPage,
+  setPagePanel, setPageVisible, reorderPage, mode, setMode,
+  setPageIcon, setPageCustomBg, usePageMainBg, usePageCustomBg, removePageCustomBg,
   addElement, addImage, addButton, addRsvp, addLayer, updateElement, removeElement, moveElement
 } = usePageEditor();
 
@@ -156,6 +160,7 @@ const pickerTarget = ref(""); // bg | src | frame
 // Dua modal bertumpuk saling menimpa (picker tertutup modal edit) → tutup modal edit dulu,
 // buka picker, lalu modal edit dibuka lagi otomatis (draft tetap terjaga).
 const returnToModal = ref(false);
+const returnToBg = ref(false); // picker dibuka dari modal Background → modal itu dibuka lagi setelah picker tertutup
 function pickMedia(target) {
   pickerTarget.value = target;
   returnToModal.value = modalOpen.value;
@@ -167,12 +172,28 @@ function pickMedia(target) {
   }
 }
 watch(pickerOpen, (v) => {
-  if (v || !returnToModal.value) return;
-  returnToModal.value = false;
-  setTimeout(() => { modalOpen.value = true; }, 220);
+  if (v) return;
+  if (returnToModal.value) {
+    returnToModal.value = false;
+    setTimeout(() => { modalOpen.value = true; }, 220);
+  } else if (returnToBg.value) {
+    returnToBg.value = false;
+    setTimeout(() => { bgOpen.value = true; }, 220);
+  }
 });
+
+// ── ikon halaman & background custom (toolbar) ──
+const iconOpen = ref(false);
+const bgOpen = ref(false);
+function pickBgCustom() {
+  pickerTarget.value = "bgcustom";
+  returnToBg.value = true;
+  bgOpen.value = false;
+  nextTick(() => setTimeout(() => { pickerOpen.value = true; }, 220));
+}
 function onPicked(url) {
-  if (pickerTarget.value === "bg") setPageBg(current.value, { image: url });
+  if (pickerTarget.value === "bgcustom") setPageCustomBg(current.value, url);
+  else if (pickerTarget.value === "bg") setPageBg(current.value, { image: url });
   else if (pickerTarget.value === "src") draft.src = url;
   else if (pickerTarget.value === "frame") draft.frameUrl = url;
 }
@@ -334,7 +355,14 @@ const modalUi = {
 };
 
 // ── aksi halaman ──
-function onAddPage() { openId.value = pages.value[addPage(current.value >= 0 ? current.value : null)]?.id ?? openId.value; }
+// Tambah halaman: tombol membuka modal pilih layout → halaman baru disisipkan setelah halaman yang sedang terbuka
+// (atau di akhir kalau tidak ada yang terbuka), lalu langsung dibuka & digulir ke layar.
+const layoutOpen = ref(false);
+function onPickLayout(newPage) {
+  const at = addPage(current.value >= 0 ? current.value : null, newPage);
+  openId.value = pages.value[at]?.id ?? openId.value;
+  nextTick(() => rootRef.value?.querySelectorAll(".pe-item")[at]?.scrollIntoView({ behavior: "smooth", block: "start" }));
+}
 function onDup() { openId.value = pages.value[duplicatePage(current.value)]?.id ?? openId.value; }
 function onDel() {
   if (pages.value.length <= 1) return;
@@ -354,6 +382,13 @@ function togglePanel() {
       <UIcon name="i-lucide-music" class="pe-music-ico" />
       <span class="pe-music-name">{{ store.musikAktif === false ? "Musik nonaktif" : store.undangan.musik || "Belum ada lagu dipilih" }}</span>
       <button type="button" class="pe-edit" @click="emit('musik')">Pilih Musik</button>
+    </div>
+
+    <!-- TIPE UNDANGAN: scroll (gulir ke bawah) | swipe (geser, navigasi ikon di bawah) -->
+    <div class="pe-mode" role="group" aria-label="Tipe undangan">
+      <span class="pe-mode-lbl">Tipe undangan</span>
+      <button type="button" class="pe-mode-btn" :class="{ on: mode === 'scroll' }" @click="setMode('scroll')"><UIcon name="i-lucide-arrow-down-up" /> Scroll</button>
+      <button type="button" class="pe-mode-btn" :class="{ on: mode === 'swipe' }" @click="setMode('swipe')"><UIcon name="i-lucide-gallery-horizontal" /> Swipe</button>
     </div>
 
     <div
@@ -393,16 +428,16 @@ function togglePanel() {
 
       <!-- PANEL EDIT -->
       <div v-if="openId === p.id" class="pe-open">
-        <div v-if="designer" class="pe-toolbar">
-          <button type="button" class="pe-ico" :class="{ on: p.panel?.shape === 'arch' }" title="Panel lengkung" @click="togglePanel">
-            <UIcon name="i-lucide-panel-top" />
+        <div class="pe-toolbar">
+          <button type="button" class="pe-ico" title="Ikon halaman (tombol navigasi tipe Swipe)" aria-label="Ganti ikon halaman" @click="iconOpen = true">
+            <UIcon :name="`i-lucide-${pageIconName(p)}`" />
           </button>
-          <input class="pe-name" :value="p.name" maxlength="30" placeholder="Nama halaman" @input="renamePage(i, $event.target.value)" />
-          <button type="button" class="pe-ico" :class="{ on: !!p.bg?.image }" title="Gambar latar (dari Media)" @click="pickMedia('bg')">
+          <input class="pe-name" :value="p.name" maxlength="30" placeholder="Judul halaman" aria-label="Judul halaman" @input="renamePage(i, $event.target.value)" />
+          <button type="button" class="pe-ico" :class="{ on: !!p.bg?.custom && p.bg?.image === p.bg?.custom }" title="Background halaman" aria-label="Background halaman" @click="bgOpen = true">
             <UIcon name="i-lucide-image" />
           </button>
-          <button type="button" class="pe-ico" title="Duplikat halaman" @click="onDup"><UIcon name="i-lucide-copy" /></button>
-          <button type="button" class="pe-ico" title="Hapus halaman" :disabled="pages.length <= 1" @click="onDel"><UIcon name="i-lucide-trash-2" /></button>
+          <button type="button" class="pe-ico" title="Salin halaman" aria-label="Salin halaman" @click="onDup"><UIcon name="i-lucide-copy" /></button>
+          <button type="button" class="pe-ico" title="Hapus halaman" aria-label="Hapus halaman" :disabled="pages.length <= 1" @click="onDel"><UIcon name="i-lucide-trash-2" /></button>
         </div>
 
         <div class="pe-stage-area">
@@ -422,6 +457,9 @@ function togglePanel() {
           <button type="button" class="pe-btn" @click="onAdd(addRsvp)"><UIcon name="i-lucide-mail-check" /> RSVP</button>
         </div>
         <div v-if="designer" class="pe-bar pe-bar2">
+          <button type="button" class="pe-ico" :class="{ on: p.panel?.shape === 'arch' }" title="Panel lengkung" @click="togglePanel">
+            <UIcon name="i-lucide-panel-top" />
+          </button>
           <label class="pe-clr" title="Warna latar">
             <UIcon name="i-lucide-paint-bucket" />
             <input type="color" :value="p.bg?.color || '#ffffff'" @input="setPageBg(i, { color: $event.target.value })" />
@@ -446,9 +484,19 @@ function togglePanel() {
       </div>
     </div>
 
-    <button v-if="designer" type="button" class="pe-addpage" @click="onAddPage"><UIcon name="i-lucide-plus" /> Tambah Halaman</button>
+    <button type="button" class="pe-addpage" @click="layoutOpen = true"><UIcon name="i-lucide-plus" /> Tambah Halaman</button>
 
     <MediaPicker v-model:open="pickerOpen" @select="onPicked" />
+    <PageLayoutPicker v-model:open="layoutOpen" :data="store.undangan" @select="onPickLayout" />
+    <PageIconPicker v-model:open="iconOpen" :page="page" @select="setPageIcon(current, $event)" />
+    <PageBgModal
+      v-model:open="bgOpen"
+      :page="page"
+      @pick-custom="pickBgCustom"
+      @use-main="usePageMainBg(current)"
+      @use-custom="usePageCustomBg(current)"
+      @remove-custom="removePageCustomBg(current)"
+    />
     <SectionHtmlViewer v-if="isAdmin" v-model:open="htmlViewOpen" :pages="pages" :current-id="htmlViewId" @apply="onApplyHtml" />
 
     <!-- MODAL EDIT ELEMEN -->
@@ -703,6 +751,10 @@ function togglePanel() {
 .pe-tog span { position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 999px; background: #fff; transition: transform .15s; }
 .pe-tog.on { background: #0d9488; }
 .pe-tog.on span { transform: translateX(18px); }
+.pe-mode { margin: 0 12px; display: flex; align-items: center; gap: 8px; background: #fff; border-radius: 12px; padding: 8px 12px; box-shadow: 0 1px 6px rgba(26, 46, 69, .1); }
+.pe-mode-lbl { flex: 1; font-size: 13px; color: #1a2e45; }
+.pe-mode-btn { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 8px; border: 1px solid #cbd5e1; background: #fff; color: #1a2e45; font-size: 13px; }
+.pe-mode-btn.on { background: #0d9488; border-color: #0d9488; color: #fff; font-weight: 600; }
 .pe-music { margin: 0 12px; display: flex; align-items: center; gap: 10px; background: #fff; border-radius: 12px; padding: 8px 12px; box-shadow: 0 1px 6px rgba(26, 46, 69, .1); }
 .pe-music-ico { color: #b76b78; flex-shrink: 0; }
 .pe-music-name { flex: 1; min-width: 0; font-size: 13px; color: #1a2e45; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

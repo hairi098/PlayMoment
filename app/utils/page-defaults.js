@@ -217,6 +217,28 @@ export function newLayerElement(patch = {}) {
   };
 }
 
+// ── Ikon halaman: dipakai sebagai tombol navigasi bawah pada undangan tipe SWIPE ──
+// Nama ikon = lucide (tanpa awalan "i-lucide-"). Tambah ikon baru cukup dengan menambah satu baris di sini.
+export const PAGE_ICONS = [
+  { value: "mail", label: "Surat" }, { value: "mail-open", label: "Surat terbuka" }, { value: "mail-check", label: "RSVP" },
+  { value: "heart", label: "Hati" }, { value: "hand-heart", label: "Hati tangan" }, { value: "users", label: "Mempelai" },
+  { value: "calendar-days", label: "Tanggal" }, { value: "calendar-heart", label: "Acara" }, { value: "clock", label: "Waktu" },
+  { value: "map-pin", label: "Lokasi" }, { value: "church", label: "Ibadah" }, { value: "image", label: "Foto" },
+  { value: "images", label: "Galeri" }, { value: "camera", label: "Kamera" }, { value: "video", label: "Video" },
+  { value: "music", label: "Musik" }, { value: "gift", label: "Hadiah" }, { value: "wallet", label: "Amplop digital" },
+  { value: "message-circle-heart", label: "Ucapan" }, { value: "quote", label: "Kutipan" }, { value: "book-open", label: "Kisah" },
+  { value: "sparkles", label: "Penutup" }, { value: "flower-2", label: "Bunga" }, { value: "gem", label: "Cincin" },
+  { value: "cake", label: "Pesta" }, { value: "party-popper", label: "Perayaan" }, { value: "home", label: "Beranda" },
+  { value: "info", label: "Info" }
+];
+const DEFAULT_ICON_BY_NAME = { opening: "mail-open", quotes: "quote", mempelai: "users", acara: "calendar-heart", rsvp: "mail-check", penutup: "sparkles" };
+// Ikon halaman: pilihan user, kalau belum ada → tebakan dari nama halaman bawaan, kalau tidak cocok → "mail".
+export function pageIconName(p) {
+  const picked = String(p?.icon || "").replace(/^i-lucide-/, "");
+  if (/^[a-z0-9-]{2,40}$/.test(picked)) return picked;
+  return DEFAULT_ICON_BY_NAME[String(p?.name || "").trim().toLowerCase()] || "mail";
+}
+
 // panel = kartu di belakang konten (mis. lengkung/arch seperti Satu Momen)
 export function blankPage(name = "Halaman Baru") {
   return {
@@ -258,8 +280,12 @@ export const SOFT_DECOR = [
   { file: "bottom-r-3.png", h: "right", v: "bottom", x: 12, y: -1.5, w: 35, rot: 5, loop: "wave-right", loopDur: 2.5, anim: "fadeInUp", delay: 1, dur: 3 },
   { file: "bottom-center.png", h: "center", v: "bottom", x: 0, y: -1, w: 35, anim: "fadeInUp", delay: 5, dur: 3 }
 ];
-export const softDecorLayers = () =>
-  SOFT_DECOR.map(({ file, ...o }) => newLayerElement({ src: themeAsset(file), front: true, ...o }));
+// `only` (opsional) = daftar nama file dekorasi yang dipakai halaman itu; kosong = semua dekorasi tema.
+// Tiap halaman memanggil sendiri → tiap halaman punya salinan dekorasi sendiri (bisa beda dari halaman lain).
+export const softDecorLayers = (only = null) =>
+  SOFT_DECOR.filter((d) => !only || only.includes(d.file)).map(({ file, ...o }) =>
+    newLayerElement({ src: themeAsset(file), front: true, ...o })
+  );
 
 // ── Teks default tema: SETIAP teks berdiri sendiri (tidak terhubung ke data undangan / teks lain).
 // Langsung terisi contoh yang rapi, tinggal diklik lalu diganti. Hanya {{nama_tamu}} yang tetap token,
@@ -323,14 +349,27 @@ export function buildDefaultPages() {
   const sans = PAGE_FONTS[7].value; // Work Sans (teks umum)
   const T = (text, o = {}) => newTextElement({ text, font: sans, color: dark, ...o });
   const N = (text, o = {}) => T(text, { font: display, size: 40, color: accent, ...o });
-  const page = (name, elements, bgImage = themeAsset(THEME_FILES.bgPage), panel = {}) => ({
-    id: newPageId(),
-    name,
-    visible: true,
-    bg: { color: "#efe6d8", image: bgImage },
-    panel: { shape: "arch", color: "#fff1db", alpha: 0.3, border: accent, borderW: 1.5, ...panel },
-    elements: [...elements, ...softDecorLayers()]
-  });
+  // DESAIN TIAP HALAMAN berdiri sendiri: latar (warna/foto), panel, dan dekorasi ditentukan per halaman.
+  // Tidak ada desain yang dipaksakan ke seluruh halaman — halaman baru bisa memakai latar/panel/dekorasi berbeda
+  // dengan mengisi `design` di pemanggilan page(...) (mis. { bgColor, bgImage, panel: { shape: "none" }, decor: ["flyer.png"] }).
+  // decor: null = semua dekorasi tema, [] = tanpa dekorasi, ["file.png", ...] = hanya yang dipilih.
+  const BASE_DESIGN = {
+    bgColor: "#efe6d8",
+    bgImage: themeAsset(THEME_FILES.bgPage),
+    panel: { shape: "arch", color: "#fff1db", alpha: 0.3, border: accent, borderW: 1.5 },
+    decor: null
+  };
+  const page = (name, elements, design = {}) => {
+    const d = { ...BASE_DESIGN, ...design };
+    return {
+      id: newPageId(),
+      name,
+      visible: true,
+      bg: { color: d.bgColor, image: d.bgImage },
+      panel: { ...d.panel },
+      elements: [...elements, ...softDecorLayers(d.decor)]
+    };
+  };
   const PHOTO = (bind, o = {}) => newImageElement({ bind, shape: "oval", w: 170, h: 220, frame: "none", ...o });
   const BTN = (label, bindUrl, o = {}) => newButtonElement({ label, action: "link", bindUrl, bg: accent, mt: 14, ...o });
 
@@ -344,7 +383,7 @@ export function buildDefaultPages() {
       T(D.kepadaYth, { size: 14, mt: 28, anim: "zoomIn", delay: 2, dur: 3 }),
       T("{{nama_tamu}}", { size: 16, bold: true, color: accent, mt: 4, anim: "zoomIn", delay: 2, dur: 3 }),
       newButtonElement({ label: D.openingBtnText, action: "next", bg: accent, mt: 18, anim: "fadeInUp", delay: 2, dur: 2 })
-    ], themeAsset(THEME_FILES.bgCover)),
+    ], { bgImage: themeAsset(THEME_FILES.bgCover) }), // desain cover sendiri
 
     page("Quotes", [
       PHOTO("fotoCouple", { w: 190, h: 250, frame: "ornate" }),
