@@ -3,8 +3,8 @@
 // Modal "Pilih Layout Halaman" (dialog di tengah, bukan full layar). Thumbnail merender desain layout apa adanya (latar, panel, dekorasi, bayangan),
 // tetapi DIAM: semua animasi dimatikan hanya di thumbnail. Mobile = 2 kolom, modal lebar = 3-4 kolom.
 // Emit "select" membawa halaman BARU yang sudah jadi; induk yang menyisipkannya ke daftar halaman.
-import { ref, computed } from "vue";
-import { useElementSize } from "@vueuse/core";
+import { ref, computed, watch, nextTick } from "vue";
+import { useElementSize, useIntersectionObserver } from "@vueuse/core";
 import { LAYOUTS, LAYOUT_CATEGORIES, BLANK_LAYOUT, NO_IMAGE } from "~/utils/page-layouts";
 import { PAGE_STAGE } from "~/utils/page-defaults";
 import PageStage from "~/components/themes/PageStage.vue";
@@ -41,8 +41,29 @@ function still(p) {
   });
   return c;
 }
-const previews = LAYOUTS.map((l) => ({ ...l, page: still(l.build()) }));
-const shown = computed(() => (category.value ? previews.filter((l) => l.category === category.value) : previews));
+
+// Ringan: halaman preview dibuat saat dibutuhkan (bukan semua sekaligus saat load) lalu di-cache.
+const cache = new Map();
+const previewOf = (l) => {
+  if (!cache.has(l.key)) cache.set(l.key, still(l.build()));
+  return cache.get(l.key);
+};
+// Render bertahap: awal 8 kartu saja, sisanya ditambah otomatis saat di-scroll mendekati bawah.
+const STEP = 8;
+const limit = ref(STEP);
+const filtered = computed(() => (category.value ? LAYOUTS.filter((l) => l.category === category.value) : LAYOUTS));
+const shown = computed(() => filtered.value.slice(0, limit.value).map((l) => ({ key: l.key, label: l.label, category: l.category, build: l.build, page: previewOf(l) })));
+const hasMore = computed(() => limit.value < filtered.value.length);
+
+const sentinel = ref(null);
+const sentinelVisible = ref(false);
+useIntersectionObserver(sentinel, ([e]) => { sentinelVisible.value = !!e?.isIntersecting; }, { rootMargin: "300px" });
+watch(category, () => { limit.value = STEP; });
+watch([sentinelVisible, limit, category], async () => {
+  if (!sentinelVisible.value || !hasMore.value) return;
+  await nextTick();
+  setTimeout(() => { if (sentinelVisible.value && hasMore.value) limit.value += STEP; }, 40);
+}, { flush: "post" });
 
 function choose(layout) {
   emit("select", layout.build());
@@ -87,6 +108,7 @@ const modalUi = {
               <span class="lp-tag">{{ l.category }}</span>
             </button>
           </div>
+          <div v-if="hasMore" ref="sentinel" class="lp-more">Memuat layout…</div>
         </div>
       </div>
     </template>
@@ -111,6 +133,7 @@ const modalUi = {
 .lp-stage { display: block; position: relative; overflow: hidden; pointer-events: none; }
 .lp-stage :deep(*) { animation: none !important; transition: none !important; }
 .lp-stage :deep([class*="animate__"]) { opacity: 1 !important; visibility: visible !important; }
+.lp-more { text-align: center; font-size: 12px; color: #94a3b8; padding: 18px 0 4px; }
 .lp-blank { display: flex; align-items: center; justify-content: center; border-style: dashed; border-color: #94a3b8; background: #fff; box-shadow: none; }
 .lp-plus { width: 32px; height: 32px; color: #94a3b8; }
 .lp-name { font-size: 13px; font-weight: 600; color: #1a2e45; line-height: 1.25; }

@@ -21,7 +21,13 @@ export const NO_IMAGE = "/images/no-image.svg";
 const T = (text, o = {}) => newTextElement({ text, font: SANS, color: DARK, ...o });
 const N = (text, o = {}) => T(text, { font: DISPLAY, size: 32, color: ACCENT, ...o });
 const S = (text, o = {}) => T(text, { font: SCRIPT, size: 40, color: ACCENT, ...o });
-const PHOTO = (o = {}) => newImageElement({ shape: "oval", w: 170, h: 220, frame: "none", src: NO_IMAGE, ...o });
+// Frame "ornate" (emas, tebal) dimatikan supaya tampilan bersih/profesional. Ganti nilai ini kalau ada frame tipis lain di page-defaults.
+const PHOTO_FRAME = "none";
+const PHOTO = (o = {}) => {
+  const e = newImageElement({ shape: "oval", w: 170, h: 220, frame: "none", src: NO_IMAGE, ...o });
+  if (e.frame === "ornate") e.frame = PHOTO_FRAME;
+  return e;
+};
 const BTN = (label, o = {}) => newButtonElement({ label, action: "link", bg: ACCENT, mt: 14, ...o });
 
 const BASE = {
@@ -432,7 +438,7 @@ L("Acara", "Acara Bingkai Garis", "Acara", "calendar-heart", () => [
   T(D.waktuAkad, { size: 12.5, mt: 10 }),
   T(D.lokasiAkad, { size: 13, bold: true, mt: 12 }), T(D.alamatAkad, { size: 12 }),
   BTN("Lihat Lokasi", { bindUrl: "mapsAkad", mt: 12 })
-], { panel: OUTLINE(3, DARK) });
+], { panel: OUTLINE(2) });
 L("Acara", "Acara Timeline Foto", "Acara", "calendar-heart", () => [
   N("Timeline & Location", { size: 26, color: DARK }),
   PHOTO({ w: 210, h: 90, shape: "rect", mt: 14 }),
