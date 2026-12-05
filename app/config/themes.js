@@ -140,22 +140,23 @@ export const themeConfig = {
   },
 
   // ══════════════════════════════════════════════════════
-  // TEMA 2 — Sage Garden
-  // Karakter: rect card, hijau sage/alam, segar & minimalis
+  // TEMA 2 — Soft Romance (tema tipe "page": halaman per halaman, diedit langsung)
+  // Catatan: kunci "tema-2" jangan diubah (dipakai di data undangan & routing); yang tampil ke user = name/label di bawah.
   // Font: Cormorant Garamond (signature) + Nunito (body)
   // ══════════════════════════════════════════════════════
   "tema-2": {
-    name: "Sage Garden",
-    label: "Sage Garden",
+    name: "Soft Romance",
+    label: "Soft Romance",
+    urlSlug: "soft-romance", // slug yang tampil di URL (mis. /preview-tema/soft-romance); kunci data tetap "tema-2"
 
     // ── filter metadata ───────────────────────────────────────────────────
-    style: "Minimalis",
-    color: "Hijau",
+    style: "Floral",
+    color: "Merah Muda",
 
     // ── card display ──────────────────────────────────────────────────────
     price: "199.000",
     oldPrice: "250.000",
-    cardBg: "linear-gradient(160deg,#f2f7f4,#7aaa8e)",
+    cardBg: "linear-gradient(160deg,#fff1db,#b76b78)",
     thumbnails: [
       "https://assets.vitopia.co/templates/cKsigTq7WAn89dP5c9qd7keZ0xBRNAwpmio3qsZh.webp",
       "https://assets.vitopia.co/templates/cKsigTq7WAn89dP5c9qd7keZ0xBRNAwpmio3qsZh.webp",
@@ -319,12 +320,37 @@ export const themeConfig = {
 
 export function getThemeSlugByName(nameOrSlug) {
   if (themeConfig[nameOrSlug]) return nameOrSlug;
+  const q = String(nameOrSlug).toLowerCase();
   const found = Object.entries(themeConfig).find(
     (entry) =>
-      entry[1].name.toLowerCase() === String(nameOrSlug).toLowerCase() ||
-      entry[1].label.toLowerCase() === String(nameOrSlug).toLowerCase(),
+      entry[1].name.toLowerCase() === q ||
+      entry[1].label.toLowerCase() === q ||
+      (entry[1].urlSlug || "").toLowerCase() === q,
   );
   return found ? found[0] : "tema-1";
+}
+
+// Nama tema untuk TAMPILAN ke user. Data undangan menyimpan kunci ("tema-2" / "Tema 2"); di layar ditampilkan
+// nama dari themeConfig ("Soft Romance"). Kalau tidak dikenal, teks aslinya dikembalikan.
+export function getThemeLabel(value) {
+  const raw = String(value ?? "").trim();
+  if (!raw) return "";
+  const q = raw.toLowerCase();
+  const byName = Object.values(themeConfig).find((c) => c.name.toLowerCase() === q || c.label.toLowerCase() === q);
+  if (byName) return byName.label;
+  const key = resolveThemeKey(q.replace(/\s+/g, "-"));
+  return themeConfig[key]?.label || raw;
+}
+
+// Slug dari URL (mis. "soft-romance", "tema2", "Tema-2") → kunci tema di themeConfig ("tema-2").
+// Kalau tidak dikenal, dikembalikan apa adanya (huruf kecil) supaya halaman bisa menampilkan "tema tidak ditemukan".
+export function resolveThemeKey(slug) {
+  const v = String(slug || "").trim().toLowerCase();
+  if (themeConfig[v]) return v;
+  const byUrl = Object.entries(themeConfig).find(([, c]) => (c.urlSlug || "").toLowerCase() === v);
+  if (byUrl) return byUrl[0];
+  const m = /^tema-?(\d+)$/.exec(v);
+  return m ? `tema-${m[1]}` : v;
 }
 
 export function getSectionsForTheme(temaSlug) {
@@ -346,6 +372,7 @@ export function getSlideStyleForTheme(temaSlug) {
 export function getAllThemes() {
   return Object.entries(themeConfig).map(([slug, cfg]) => ({
     slug,
+    urlSlug: cfg.urlSlug ?? slug,
     name: cfg.name,
     label: cfg.label,
     price: cfg.price ?? "199.000",

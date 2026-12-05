@@ -65,6 +65,10 @@ watch(() => props.guest, (g) => { if (!form.nama && g && g !== "Nama Tamu") form
 const error = ref("");
 const busy = ref(false);
 const done = ref(false);
+// Mode tombol: form baru muncul setelah tombol diklik. Tanpa pengaturan (data lama) = form langsung tampil.
+const isButton = computed(() => props.el.display === "button");
+const opened = ref(false);
+const showForm = computed(() => !isButton.value || opened.value);
 const demoWishes = ref([
   { nama: "Keluarga Besar", ucapan: "Selamat menempuh hidup baru, semoga menjadi keluarga yang sakinah, mawaddah, warahmah.", status: "Hadir" },
   { nama: "Sahabat Kampus", ucapan: "Bahagia selalu untuk kalian berdua!", status: "Hadir" }
@@ -93,6 +97,7 @@ async function submit() {
     }
     done.value = true;
     resetForm();
+    if (isButton.value) opened.value = false; // kembali ke tombol, pesan terima kasih tampil di atasnya
     setTimeout(() => { done.value = false; }, 5000);
   } catch (e) {
     console.error("RSVP gagal:", e);
@@ -118,7 +123,12 @@ const rootStyle = computed(() => ({ fontFamily: props.el.font, color: props.el.c
 
 <template>
   <div v-if="show" class="pr-root" :class="{ editable }" :style="rootStyle">
-    <form class="pr-card" novalidate @submit.prevent="submit">
+    <div v-if="!showForm" class="pr-open-wrap">
+      <p v-if="done" class="pr-msg pr-ok" role="status">{{ el.doneText || "Terima kasih! Konfirmasi Anda sudah kami terima." }}</p>
+      <button type="button" class="pr-btn pr-open" @click="opened = true">{{ el.openLabel || "Konfirmasi Kehadiran" }}</button>
+    </div>
+
+    <form v-else class="pr-card" novalidate @submit.prevent="submit">
       <template v-for="f in fields" :key="f.key">
         <label class="pr-field">
           <span class="pr-label">{{ f.label }}<b v-if="f.required"> *</b></span>
@@ -141,6 +151,7 @@ const rootStyle = computed(() => ({ fontFamily: props.el.font, color: props.el.c
       <p v-if="done" class="pr-msg pr-ok" role="status">{{ el.doneText || "Terima kasih! Konfirmasi Anda sudah kami terima." }}</p>
 
       <button type="submit" class="pr-btn" :disabled="busy">{{ busy ? "Mengirim…" : el.label || "Kirim RSVP" }}</button>
+      <button v-if="isButton" type="button" class="pr-close" @click="opened = false">Tutup</button>
     </form>
 
     <div v-if="el.showWishes !== false && wishes.length" class="pr-wishes">
@@ -170,6 +181,9 @@ const rootStyle = computed(() => ({ fontFamily: props.el.font, color: props.el.c
 .pr-input:focus { border-color: var(--pr-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--pr-accent) 22%, transparent); }
 .pr-area { resize: none; }
 .pr-btn { margin-top: 4px; font: inherit; font-size: 15px; font-weight: 600; color: #fff; background: var(--pr-accent); border: none; border-radius: 999px; padding: 11px 20px; cursor: pointer; transition: transform 0.12s, opacity 0.15s; }
+.pr-open { display: block; width: 100%; margin-top: 0; }
+.pr-close { font: inherit; font-size: 13px; color: inherit; opacity: 0.7; background: none; border: none; padding: 4px; cursor: pointer; text-decoration: underline; }
+.pr-open-wrap { display: flex; flex-direction: column; gap: 10px; }
 .pr-btn:active { transform: scale(0.98); }
 .pr-btn:disabled { opacity: 0.6; cursor: default; }
 .pr-msg { margin: 0; font-size: 13px; line-height: 1.4; border-radius: 8px; padding: 8px 10px; }

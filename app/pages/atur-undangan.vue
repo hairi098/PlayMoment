@@ -69,7 +69,7 @@
           <rect x="3" y="14" width="7" height="7" rx="1" />
           <rect x="14" y="14" width="7" height="7" rx="1" />
         </svg>
-        Tema: {{ selectedTema }}
+        Tema: {{ getThemeLabel(selectedTema) }}
       </div>
 
       <!-- Info box -->
@@ -186,7 +186,7 @@
 
 <script setup>
 import { ref, computed } from "vue";
-import { getThemeSlugByName } from "~/config/themes";
+import { getThemeSlugByName, getThemeLabel, themeConfig } from "~/config/themes";
 import { PAKET_CATALOG, resolvePaketEntry } from "~/config/paket";
 import { createEditorId } from "~/utils/invitation-id";
 import { useAccountStore } from "~/stores/useAccountStore";
@@ -286,7 +286,7 @@ const handleNext = async () => {
       editorId,
       slug: publicSlug,
       link: `playmoment.id/${publicSlug}`,
-      tema: selectedTema.value || temaSlug,
+      tema: temaSlug || selectedTema.value, // simpan kunci tema ("tema-2"), bukan slug URL
       status: "draft",
       customerId: currentCustomer.value?.id,
     });
@@ -312,7 +312,7 @@ const handleNext = async () => {
     // Navigasi setelah data tersimpan — loading tetap di halaman editor
     router.push({
       path: `/edit-undangan/${editorId}`,
-      query: temaSlug ? { tema: temaSlug } : {},
+      query: temaSlug ? { tema: themeConfig[temaSlug]?.urlSlug ?? temaSlug } : {},
     });
   } catch (err) {
     console.error("Gagal simpan undangan:", err);

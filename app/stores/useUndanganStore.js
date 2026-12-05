@@ -1,6 +1,7 @@
 // stores/useUndanganStore.js
 import { defineStore } from "pinia";
 import { ref, computed, reactive } from "vue";
+import { themeConfig, resolveThemeKey, getThemeSlugByName } from "~/config/themes";
 
 // ─────────────────────────────────────────────
 // ICON SVG PER SECTION (inline, color dari prop)
@@ -438,6 +439,21 @@ export const useUndanganStore = defineStore(
     // ── Daftar tamu
     const daftarTamu = ref([]);
 
+    // Salinan kondisi awal (diambil sekali saat store dibuat). Dipakai $reset() supaya SEMUA isi undangan
+    // (teks, halaman tema, warna, RSVP, dst.) benar-benar kembali kosong saat pindah undangan / ganti akun.
+    const cloneJson = (v) => JSON.parse(JSON.stringify(v));
+    const INITIAL = {
+      undangan: cloneJson(undangan),
+      sectionContents: cloneJson(sectionContents),
+      sectionStates: cloneJson(sectionStates.value),
+      customColors: cloneJson(customColors),
+      rsvpFields: cloneJson(rsvpFields.value),
+    };
+    const replaceObject = (target, src) => {
+      Object.keys(target).forEach((k) => delete target[k]);
+      Object.assign(target, cloneJson(src));
+    };
+
     // ── Computed: stats tamu
     const tamuHadir = computed(
       () => daftarTamu.value.filter((t) => t.hadir === true).length,
@@ -466,12 +482,10 @@ export const useUndanganStore = defineStore(
 
     // ── Set tema aktif
     function setTema(namaAtauSlug) {
-      if (namaAtauSlug.startsWith("tema-")) {
-        temaSlug.value = namaAtauSlug;
-      } else {
-        temaSlug.value =
-          namaAtauSlug.toLowerCase().replace(/\s+/g, "-") || "tema-1";
-      }
+      // terima kunci ("tema-2"), slug URL ("soft-romance") atau nama tema
+      const raw = String(namaAtauSlug ?? "");
+      const byKey = resolveThemeKey(raw.trim().toLowerCase().replace(/\s+/g, "-"));
+      temaSlug.value = themeConfig[byKey] ? byKey : getThemeSlugByName(raw);
     }
 
     // ── Reorder sections (drag & drop)
@@ -593,6 +607,63 @@ export const useUndanganStore = defineStore(
       daftarTamu.value = [];
       showLogoWatermark.value = true;
       showMusikWatermark.value = true;
+      soundEffectAktif.value = true;
+      soundTypingAktif.value = true;
+      // Isi undangan: dulu TIDAK ikut direset sehingga halaman tema (sectionContents.pages), teks, foto, dll.
+      // dari undangan/akun sebelumnya terbawa ke undangan berikutnya.
+      replaceObject(undangan, INITIAL.undangan);
+      replaceObject(sectionContents, INITIAL.sectionContents);
+      replaceObject(customColors, INITIAL.customColors);
+      replaceObject(textColors, {});
+      sectionStates.value = cloneJson(INITIAL.sectionStates);
+      rsvpFields.value = cloneJson(INITIAL.rsvpFields);
+    }
+
+    // ── Simpan & kembalikan seluruh isi store (dipakai halaman preview tema).
+    // Preview memakai store kosong untuk isi contoh, lalu setelah ditutup data undangan yang tadi aktif
+    // dikembalikan persis seperti semula → preview tidak membocorkan data undangan, dan tidak merusak yang sedang diedit.
+    function $snapshot() {
+      return cloneJson({
+        editorId: editorId.value,
+        slug: slug.value,
+        temaSlug: temaSlug.value,
+        undanganAktif: undanganAktif.value,
+        undanganExpired: undanganExpired.value,
+        musikAktif: musikAktif.value,
+        rsvpAktif: rsvpAktif.value,
+        daftarTamu: daftarTamu.value,
+        showLogoWatermark: showLogoWatermark.value,
+        showMusikWatermark: showMusikWatermark.value,
+        soundEffectAktif: soundEffectAktif.value,
+        soundTypingAktif: soundTypingAktif.value,
+        undangan,
+        sectionContents,
+        customColors,
+        textColors,
+        sectionStates: sectionStates.value,
+        rsvpFields: rsvpFields.value,
+      });
+    }
+    function $restore(s) {
+      if (!s) return;
+      editorId.value = s.editorId;
+      slug.value = s.slug;
+      temaSlug.value = s.temaSlug;
+      undanganAktif.value = s.undanganAktif;
+      undanganExpired.value = s.undanganExpired;
+      musikAktif.value = s.musikAktif;
+      rsvpAktif.value = s.rsvpAktif;
+      daftarTamu.value = s.daftarTamu;
+      showLogoWatermark.value = s.showLogoWatermark;
+      showMusikWatermark.value = s.showMusikWatermark;
+      soundEffectAktif.value = s.soundEffectAktif;
+      soundTypingAktif.value = s.soundTypingAktif;
+      replaceObject(undangan, s.undangan);
+      replaceObject(sectionContents, s.sectionContents);
+      replaceObject(customColors, s.customColors);
+      replaceObject(textColors, s.textColors || {});
+      sectionStates.value = s.sectionStates;
+      rsvpFields.value = s.rsvpFields;
     }
 
     return {
@@ -631,6 +702,8 @@ export const useUndanganStore = defineStore(
       updateRsvpFieldFull,
       setRsvpAktif,
       $reset,
+      $snapshot,
+      $restore,
 
       // ✅ Actions baru — integrasi Asset Library
       setMusikFromAsset,

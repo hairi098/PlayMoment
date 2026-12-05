@@ -281,7 +281,7 @@
               </div>
               <!-- Overlay badge tema -->
               <div class="card-thumb-overlay">
-                <span class="card-theme-label">{{ inv.tema }}</span>
+                <span class="card-theme-label">{{ getThemeLabel(inv.tema) }}</span>
               </div>
             </div>
 
@@ -560,6 +560,7 @@ const router = useRouter();
 import DashboardSidebar from "~/components/dashboard/DashboardSidebar.vue";
 import DashboardBottomNav from "~/components/dashboard/DashboardBottomNav.vue";
 import { useAccountStore } from "~/stores/useAccountStore";
+import { getThemeLabel } from "~/config/themes";
 import { useCustomerIdentity } from "~/composables/useCustomerIdentity";
 
 // ===== DRAWER =====

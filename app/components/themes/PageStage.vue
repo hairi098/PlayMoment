@@ -5,6 +5,10 @@
 import { computed, ref, onMounted, onBeforeUnmount } from "vue";
 import { PAGE_STAGE, applyTokens, safeUrl, hexA, buttonHref, ANIM_NAME, CUSTOM_LOOPS } from "~/utils/page-defaults";
 import PageRsvp from "~/components/themes/PageRsvp.vue";
+import PageCountdown from "~/components/themes/PageCountdown.vue";
+import PageGiftCard from "~/components/themes/PageGiftCard.vue";
+import PageGallery from "~/components/themes/PageGallery.vue";
+import PageMap from "~/components/themes/PageMap.vue";
 
 const props = defineProps({
   page: { type: Object, required: true },
@@ -13,11 +17,12 @@ const props = defineProps({
   guest: { type: String, default: "" },
   data: { type: Object, default: () => ({}) }, // data undangan (store.undangan) → untuk token & foto/link terikat
   editable: { type: Boolean, default: false },
+  thumb: { type: Boolean, default: false }, // true = tampilan mini (pemilih layout): peta digambar tiruan, tanpa iframe
   designer: { type: Boolean, default: false }, // true = dekorasi bisa diklik/digeser (mode desainer tema)
   grow: { type: Boolean, default: false }, // true = tinggi mengikuti isi (dipakai tampilan tamu mode scroll)
   active: { type: Boolean, default: true } // false = animasi masuk ditahan (mulai saat halaman terlihat di layar)
 });
-const emit = defineEmits(["edit", "measure", "action", "layer-move"]);
+const emit = defineEmits(["edit", "edit-slot", "measure", "action", "layer-move"]);
 
 // Mode editor & mode scroll tamu (grow): tinggi halaman mengikuti isi (otomatis memanjang), minimal = `height`.
 // Dengan begitu isi tidak pernah terpotong dan tidak ada scroll di dalam scroll.
@@ -128,7 +133,7 @@ function imgBox(el) {
 const imageWrapStyle = (el) => ({ marginTop: `${el.mt || 0}px`, display: "flex", justifyContent: "center", ...animStyle(el) });
 function frameStyle(el) {
   const { w, h } = imgBox(el);
-  const ornate = el.frame === "ornate" && !safeUrl(el.frameUrl);
+  const ornate = el.frame === "ornate" && !safeUrl(el.frameUrl) && !el.look;
   const pad = ornate ? 9 : 0;
   return {
     position: "relative",
@@ -136,7 +141,7 @@ function frameStyle(el) {
     height: `${h + pad * 2}px`,
     padding: `${pad}px`,
     boxSizing: "border-box",
-    borderRadius: radius(el, pad * 2),
+    borderRadius: el.look ? "0" : radius(el, pad * 2),
     background: ornate ? "linear-gradient(135deg,#e9dcc0 0%,#b99a5b 28%,#f3ead3 52%,#a98547 78%,#e4d3a8 100%)" : "transparent",
     boxShadow: ornate ? "0 2px 8px rgba(80,60,20,.25), inset 0 0 0 2px rgba(255,255,255,.55)" : "none"
   };
@@ -221,6 +226,8 @@ const vars = computed(() => ({ ...props.data, nama_tamu: props.guest }));
 const shown = (el) => applyTokens(el.text, vars.value);
 const labelOf = (el) => applyTokens(el.label, vars.value);
 // foto terikat ke field data (bind) atau src langsung (dekorasi tema)
+// foto biasa dengan gaya frame modern → dirender lewat komponen galeri 1 foto
+const lookEl = (el) => ({ preset: "single", frame: el.look, frames: [], photos: [safeUrl(el.bind ? props.data?.[el.bind] : el.src)] });
 const srcOf = (el) => safeUrl(el.bind ? props.data?.[el.bind] : el.src);
 const hasSrc = (el) => !!srcOf(el);
 // tombol link/WA tanpa tujuan tidak ditampilkan ke tamu
@@ -247,12 +254,29 @@ const showBtn = (el) => props.editable || el.action === "next" || !!buttonHref(e
           <div v-if="el.type === 'image'" class="ps-img" :class="[{ editable }, animCls(el)]" :style="imageWrapStyle(el)"
             @click="editable && emit('edit', el.id)">
             <div v-if="hasSrc(el) || editable" :style="frameStyle(el)">
-              <div :style="photoStyle(el)">
+              <PageGallery v-if="el.look" :el="lookEl(el)" :editable="editable" fill />
+              <div v-else :style="photoStyle(el)">
                 <img v-if="hasSrc(el)" :src="srcOf(el)" alt="" class="ps-photo" draggable="false" />
                 <div v-else class="ps-empty">+ Foto</div>
               </div>
               <img v-if="safeUrl(el.frameUrl)" :src="safeUrl(el.frameUrl)" alt="" class="ps-frame-img" draggable="false" />
             </div>
+          </div>
+          <div v-else-if="el.type === 'countdown'" class="ps-box" :class="[{ editable }, animCls(el)]" :style="rsvpWrapStyle(el)"
+            @click="editable && emit('edit', el.id)">
+            <PageCountdown :el="el" :editable="editable" />
+          </div>
+          <div v-else-if="el.type === 'giftcard'" class="ps-box" :class="[{ editable }, animCls(el)]" :style="rsvpWrapStyle(el)"
+            @click="editable && emit('edit', el.id)">
+            <PageGiftCard :el="el" :editable="editable" />
+          </div>
+          <div v-else-if="el.type === 'map'" class="ps-box" :class="[{ editable }, animCls(el)]" :style="rsvpWrapStyle(el)"
+            @click="editable && emit('edit', el.id)">
+            <PageMap :el="el" :editable="editable" :thumb="thumb" />
+          </div>
+          <div v-else-if="el.type === 'gallery'" class="ps-box" :class="[{ editable }, animCls(el)]" :style="rsvpWrapStyle(el)"
+            @click="editable && emit('edit', el.id)">
+            <PageGallery :el="el" :editable="editable" :pick="editable" @slot="emit('edit-slot', { id: el.id, slot: $event })" />
           </div>
           <div v-else-if="el.type === 'rsvp'" class="ps-rsvp" :class="[{ editable }, animCls(el)]" :style="rsvpWrapStyle(el)"
             @click="editable && emit('edit', el.id)">
@@ -283,12 +307,12 @@ const showBtn = (el) => props.editable || el.action === "next" || !!buttonHref(e
 .ps-inner > * { pointer-events: auto; }
 .ps-stage.auto .ps-flow { overflow: visible; min-height: auto; }
 .ps-el { line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
-.ps-el.editable, .ps-img.editable, .ps-btnwrap.editable, .ps-rsvp.editable { cursor: pointer; border-radius: 4px; outline: 1px dashed transparent; outline-offset: 4px; transition: outline-color .15s; }
-.ps-el.editable:hover, .ps-img.editable:hover, .ps-btnwrap.editable:hover, .ps-rsvp.editable:hover { outline-color: rgba(47, 198, 218, .9); }
+.ps-el.editable, .ps-img.editable, .ps-btnwrap.editable, .ps-rsvp.editable, .ps-box.editable { cursor: pointer; border-radius: 4px; outline: 1px dashed transparent; outline-offset: 4px; transition: outline-color .15s; }
+.ps-el.editable:hover, .ps-img.editable:hover, .ps-btnwrap.editable:hover, .ps-rsvp.editable:hover, .ps-box.editable:hover { outline-color: rgba(47, 198, 218, .9); }
 /* kedip 5 detik (di-set lewat class .hint) → memberi tahu user bahwa elemen ini bisa diedit */
 @keyframes ps-blink { 0%, 100% { outline-color: transparent; outline-width: 1px; } 50% { outline-color: rgba(47, 198, 218, 1); outline-width: 2px; } }
-.ps-stage.hint .ps-el.editable, .ps-stage.hint .ps-img.editable, .ps-stage.hint .ps-btnwrap.editable, .ps-stage.hint .ps-rsvp.editable, .ps-stage.hint .ps-layer.editable { animation: ps-blink 1.2s ease-in-out infinite; }
-@media (prefers-reduced-motion: reduce) { .ps-stage.hint .ps-el.editable, .ps-stage.hint .ps-img.editable, .ps-stage.hint .ps-btnwrap.editable, .ps-stage.hint .ps-rsvp.editable, .ps-stage.hint .ps-layer.editable { animation: none; outline-color: rgba(47, 198, 218, .9); } }
+.ps-stage.hint .ps-el.editable, .ps-stage.hint .ps-img.editable, .ps-stage.hint .ps-btnwrap.editable, .ps-stage.hint .ps-rsvp.editable, .ps-stage.hint .ps-layer.editable, .ps-stage.hint .ps-box.editable { animation: ps-blink 1.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .ps-stage.hint .ps-el.editable, .ps-stage.hint .ps-img.editable, .ps-stage.hint .ps-btnwrap.editable, .ps-stage.hint .ps-rsvp.editable, .ps-stage.hint .ps-box.editable, .ps-stage.hint .ps-layer.editable { animation: none; outline-color: rgba(47, 198, 218, .9); } }
 .ps-photo { width: 100%; height: 100%; object-fit: cover; display: block; }
 .ps-empty { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; font: 600 13px sans-serif; color: rgba(0, 0, 0, .4); }
 .ps-frame-img { position: absolute; inset: -12%; width: 124%; height: 124%; max-width: none; object-fit: contain; pointer-events: none; }

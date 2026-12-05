@@ -54,7 +54,7 @@
             <div class="und-info">
               <h3 class="td-nm und-title">{{ u.judul }}</h3>
               <p class="td-sub">{{ u.tanggalAcara }}</p>
-              <p class="td-sub">{{ u.tema }}</p>
+              <p class="td-sub">{{ getThemeLabel(u.tema) }}</p>
             </div>
             <!-- Three-dot menu -->
             <div style="position:relative" @click.stop>
@@ -95,6 +95,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useAccountStore } from '~/stores/useAccountStore'
+import { getThemeLabel } from '~/config/themes'
 import { getAdminPaketFilterOptions } from '~/config/paket'
 
 definePageMeta({ layout: 'admin' })

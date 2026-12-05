@@ -5,7 +5,7 @@ import { SOFT_ROMANCE_URLS } from "~/config/soft-romance-assets";
 
 // Naikkan angka ini kalau tampilan default tema berubah → editor membangun ulang halaman default SEKALI
 // untuk data lama yang belum bernomor versi (perubahan manual di data lama akan hilang). Set ke 0 untuk mematikan.
-export const PAGES_VERSION = 6;
+export const PAGES_VERSION = 8;
 
 export const PAGE_STAGE = { width: 360, height: 640 };
 
@@ -151,6 +151,7 @@ export function newImageElement(patch = {}) {
     h: 250,
     frame: "ornate", // "ornate" (bingkai emas CSS) | "none"
     frameUrl: "", // opsional: PNG bingkai ornamen (dipilih dari Media)
+    look: "", // gaya frame modern (nilai GALLERY_FRAMES: polaroid, hati, dll). Kosong = pakai shape + frame bawaan
     mt: 0,
     anim: "",
     delay: 0,
@@ -185,9 +186,178 @@ export function newRsvpElement(patch = {}) {
     label: "Kirim RSVP",
     doneText: "Terima kasih! Konfirmasi Anda sudah kami terima.",
     showWishes: true, // tampilkan daftar ucapan tamu di bawah form
+    display: "form", // "form" = form langsung tampil | "button" = tombol dulu, form muncul setelah diklik
+    openLabel: "Konfirmasi Kehadiran", // teks tombol pembuka (hanya untuk display "button")
     font: PAGE_FONTS[7].value,
     color: "#4a3a3a",
     bg: "#b76b78",
+    mt: 14,
+    anim: "",
+    delay: 0,
+    ...patch
+  };
+}
+
+// ── Countdown: kotak Hari/Jam/Menit/Detik yang menghitung mundur beneran ke waktu acara ──
+// target = "YYYY-MM-DDTHH:mm" (waktu setempat di zona `tz`), jadi hasilnya sama di semua perangkat tamu.
+export const COUNTDOWN_ZONES = [
+  { label: "WIB (UTC+7)", value: "WIB", offset: 7 },
+  { label: "WITA (UTC+8)", value: "WITA", offset: 8 },
+  { label: "WIT (UTC+9)", value: "WIT", offset: 9 }
+];
+const pad2 = (n) => String(n).padStart(2, "0");
+// Tanggal bawaan: `days` hari dari sekarang, jam 08.00 (pemilik undangan tinggal menggantinya lewat "Atur Countdown").
+export function defaultCountdownTarget(days = 120) {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T08:00`;
+}
+// Waktu target dalam milidetik (UTC). NaN kalau target kosong/rusak.
+export function countdownTargetMs(el) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/.exec(String(el?.target ?? "").trim());
+  if (!m) return NaN;
+  const off = COUNTDOWN_ZONES.find((z) => z.value === el?.tz)?.offset ?? 7;
+  return Date.UTC(+m[1], +m[2] - 1, +m[3], +(m[4] || 0) - off, +(m[5] || 0));
+}
+export function newCountdownElement(patch = {}) {
+  return {
+    id: uid("el"),
+    type: "countdown",
+    target: defaultCountdownTarget(),
+    tz: "WIB",
+    font: PAGE_FONTS[7].value,
+    size: 20, // ukuran angka
+    color: "#ffffff", // warna teks
+    bg: "#b76b78", // warna kotak
+    mt: 16,
+    anim: "",
+    delay: 0,
+    ...patch
+  };
+}
+
+// ── Kartu gift (rekening bank / e-wallet) bergaya kartu premium: chip, logo, nomor, atas nama ──
+export const GIFT_STYLES = [
+  { label: "Perak (silver)", value: "silver" },
+  { label: "Emas", value: "gold" },
+  { label: "Hitam", value: "dark" },
+  { label: "Rose", value: "rose" }
+];
+export function newGiftCardElement(patch = {}) {
+  return {
+    id: uid("el"),
+    type: "giftcard",
+    bank: "BANK BCA",
+    number: "1234567890",
+    holder: "Atas Nama Rekening",
+    logo: "", // logo bank (pilih dari Media). Kosong = nama bank ditulis di kotak logo
+    style: "silver",
+    showCopy: true, // tombol "Salin" nomor rekening untuk tamu
+    mt: 14,
+    anim: "",
+    delay: 0,
+    ...patch
+  };
+}
+
+// ── Galeri: beberapa foto tersusun dalam grid (kolom) siap pakai. Susunan = preset, bentuk foto = frame.
+// cells: [kolomMulai, lebarKolom, barisMulai, tinggiBaris] ; u = tinggi 1 baris (px, lebar halaman 300px).
+export const GALLERY_PRESETS = [
+  { value: "grid9", label: "Grid 3×3 (9 foto)", cols: 3, u: 92, cells: [[1,1,1,1],[2,1,1,1],[3,1,1,1],[1,1,2,1],[2,1,2,1],[3,1,2,1],[1,1,3,1],[2,1,3,1],[3,1,3,1]] },
+  { value: "mosaic6", label: "Mosaik 6 foto", cols: 3, u: 88, cells: [[1,1,1,1],[2,2,1,1],[1,2,2,1],[3,1,2,1],[1,1,3,1],[2,2,3,1]] },
+  { value: "col2x3", label: "2 kolom (6 foto)", cols: 2, u: 112, cells: [[1,1,1,1],[2,1,1,1],[1,1,2,1],[2,1,2,1],[1,1,3,1],[2,1,3,1]] },
+  { value: "col2x2", label: "2 kolom (4 foto)", cols: 2, u: 150, cells: [[1,1,1,1],[2,1,1,1],[1,1,2,1],[2,1,2,1]] },
+  { value: "masonry", label: "Masonry (6 foto)", cols: 2, u: 52, cells: [[1,1,1,3],[2,1,1,2],[2,1,3,3],[1,1,4,2],[1,1,6,2],[2,1,6,2]] },
+  { value: "hero4", label: "1 besar + 3 kecil", cols: 3, u: 96, cells: [[1,3,1,2],[1,1,3,1],[2,1,3,1],[3,1,3,1]] },
+  { value: "hero5", label: "1 besar + 4 kecil", cols: 2, u: 72, cells: [[1,2,1,2],[1,1,3,1],[2,1,3,1],[1,1,4,1],[2,1,4,1]] },
+  { value: "wide3", label: "Lebar + 3 foto", cols: 2, u: 62, cells: [[1,2,1,2],[1,1,3,2],[2,1,3,1],[2,1,4,1]] },
+  { value: "tallleft", label: "Tinggi kiri + 2", cols: 2, u: 62, cells: [[1,1,1,4],[2,1,1,2],[2,1,3,2]] },
+  { value: "triptych", label: "3 kolom tinggi", cols: 3, u: 220, cells: [[1,1,1,1],[2,1,1,1],[3,1,1,1]] },
+  { value: "stack2", label: "2 foto lebar", cols: 1, u: 120, cells: [[1,1,1,1],[1,1,2,1]] },
+  { value: "stack3", label: "3 foto lebar", cols: 1, u: 100, cells: [[1,1,1,1],[1,1,2,1],[1,1,3,1]] },
+  { value: "single", label: "1 foto", hidden: true, cols: 1, u: 64, cells: [[1,1,1,1]] } // dipakai untuk contoh bentuk di pemilih frame
+];
+export const GALLERY_FRAMES = [
+  { label: "Kotak", value: "rect" },
+  { label: "Sudut bulat", value: "round" },
+  { label: "Kotak lembut", value: "squircle" },
+  { label: "Lengkung atas", value: "arch" },
+  { label: "Oval / bulat", value: "oval" },
+  { label: "Kapsul", value: "pill" },
+  { label: "Polaroid", value: "polaroid" },
+  { label: "Polaroid + selotip", value: "tape" },
+  { label: "Bingkai emas", value: "gold" },
+  { label: "Garis ganda", value: "double" },
+  { label: "Putih + bayangan", value: "shadow" },
+  { label: "Daun", value: "leaf" },
+  { label: "Organik", value: "blob" },
+  { label: "Hati", value: "heart" },
+  { label: "Segi enam", value: "hex" }
+];
+export const galleryCount = (preset) => (GALLERY_PRESETS.find((p) => p.value === preset) || GALLERY_PRESETS[0]).cells.length;
+export function newGalleryElement(patch = {}) {
+  const preset = patch.preset || "mosaic6";
+  return {
+    id: uid("el"),
+    type: "gallery",
+    preset,
+    frame: "round", // bentuk semua foto
+    frames: [], // (opsional) bentuk khusus per foto: frames[i] menimpa `frame`
+    photos: Array(galleryCount(preset)).fill(""), // urutan sesuai slot; kosong = placeholder
+    mt: 14,
+    anim: "",
+    delay: 0,
+    ...patch
+  };
+}
+
+// ── Peta lokasi: peta Google langsung tampil di halaman (tanpa API key, memakai embed biasa) ──
+// Pin mengikuti titik koordinat (lat/lng) kalau diisi; kalau kosong, peta mencari dari alamat.
+export function parseLatLng(input) {
+  const s = String(input ?? "").trim();
+  if (!s) return null;
+  const ok = (a, b) => (Math.abs(a) <= 90 && Math.abs(b) <= 180 ? { lat: a, lng: b } : null);
+  const num = "(-?\\d{1,3}(?:\\.\\d+)?)";
+  // "−3.4412, 114.8302" (tempel langsung dari Google Maps)
+  let m = new RegExp(`^${num}\\s*[,;\\s]\\s*${num}$`).exec(s);
+  // link Google Maps panjang: .../@-3.44,114.83,17z  |  !3d-3.44!4d114.83  |  ?q=-3.44,114.83  |  ?ll=-3.44,114.83
+  if (!m) m = new RegExp(`@${num},${num}`).exec(s);
+  if (!m) m = new RegExp(`!3d${num}!4d${num}`).exec(s);
+  if (!m) m = new RegExp(`[?&](?:q|ll|query)=${num}(?:,|%2C)${num}`, "i").exec(s);
+  return m ? ok(Number(m[1]), Number(m[2])) : null;
+}
+const hasPoint = (el) => Number.isFinite(Number(el?.lat)) && Number.isFinite(Number(el?.lng)) && el?.lat !== "" && el?.lng !== "" && el?.lat != null && el?.lng != null;
+export function mapQuery(el) {
+  if (hasPoint(el)) return `${Number(el.lat)},${Number(el.lng)}`;
+  return String(el?.address || el?.name || "").trim();
+}
+// URL embed (host dikunci ke Google Maps; hanya teks pencarian yang berasal dari user dan sudah di-encode)
+export function mapEmbedUrl(el) {
+  const q = mapQuery(el);
+  if (!q) return "";
+  const z = Math.min(19, Math.max(5, Math.round(Number(el?.zoom) || 16)));
+  return `https://maps.google.com/maps?q=${encodeURIComponent(q)}&z=${z}&hl=id&output=embed`;
+}
+export function mapOpenUrl(el) {
+  const q = mapQuery(el);
+  return q ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}` : "";
+}
+export function newMapElement(patch = {}) {
+  return {
+    id: uid("el"),
+    type: "map",
+    name: "Gedung Serbaguna Mawar",
+    address: "Tugu Monas, Jakarta", // ganti dengan alamat acara; dipakai mencari lokasi di peta
+    lat: "", // titik lokasi (opsional): kalau diisi, pin peta mengikuti koordinat ini
+    lng: "",
+    zoom: 16,
+    h: 230, // tinggi peta (px)
+    caption: true, // tampilkan nama tempat + alamat di bawah peta
+    link: true, // tombol "Petunjuk Arah" (buka aplikasi Google Maps)
+    linkLabel: "Petunjuk Arah",
+    font: PAGE_FONTS[7].value,
+    color: "#4a3a3a",
+    bg: "#b76b78", // warna tombol
     mt: 14,
     anim: "",
     delay: 0,
@@ -231,7 +401,7 @@ export const PAGE_ICONS = [
   { value: "cake", label: "Pesta" }, { value: "party-popper", label: "Perayaan" }, { value: "home", label: "Beranda" },
   { value: "info", label: "Info" }
 ];
-const DEFAULT_ICON_BY_NAME = { opening: "mail-open", quotes: "quote", mempelai: "users", acara: "calendar-heart", rsvp: "mail-check", penutup: "sparkles" };
+const DEFAULT_ICON_BY_NAME = { opening: "mail-open", quotes: "quote", mempelai: "users", acara: "calendar-heart", rsvp: "mail-check", penutup: "sparkles", lokasi: "map-pin", galeri: "images" };
 // Ikon halaman: pilihan user, kalau belum ada → tebakan dari nama halaman bawaan, kalau tidak cocok → "mail".
 export function pageIconName(p) {
   const picked = String(p?.icon || "").replace(/^i-lucide-/, "");
@@ -311,6 +481,7 @@ export const DEFAULT_TEXT = {
   waktuResepsi: "11.00 WIB - 14.00 WIB",
   lokasiResepsi: "Gedung Serbaguna Mawar",
   alamatResepsi: "Jl. Melati No. 12, Kelurahan Mawar, Kota Contoh",
+  giftDesc: "Doa restu Anda adalah hadiah terindah bagi kami. Namun jika ingin memberikan tanda kasih, dapat disalurkan melalui rekening berikut.",
   penutupDesc: "Merupakan suatu kehormatan dan kebahagiaan bagi kami apabila Bapak/Ibu/Saudara/i berkenan hadir dan memberikan doa restu kepada kedua mempelai.",
   penutupHormat: "Hormat kami,",
   penutupAmpersand: "&"
@@ -386,7 +557,7 @@ export function buildDefaultPages() {
     ], { bgImage: themeAsset(THEME_FILES.bgCover) }), // desain cover sendiri
 
     page("Quotes", [
-      PHOTO("fotoCouple", { w: 190, h: 250, frame: "ornate" }),
+      PHOTO("fotoCouple", { w: 190, h: 250 }), // polos, tanpa bingkai emas
       T(D.quotesText, { size: 13.5, mt: 18 }),
       T(D.quotesSource, { size: 17, mt: 14 })
     ]),
@@ -416,11 +587,28 @@ export function buildDefaultPages() {
       BTN("Lihat Lokasi", "mapsResepsi")
     ]),
 
+    { ...page("Lokasi", [
+      N("Lokasi Acara", { size: 32, anim: "fadeInUp" }),
+      newMapElement({ name: D.lokasiResepsi, address: "Tugu Monas, Jakarta", mt: 16 })
+    ]), icon: "map-pin" },
+
+    { ...page("Galeri", [
+      N("Galeri Foto", { size: 32, anim: "fadeInUp" }),
+      newGalleryElement({ preset: "mosaic6", frame: "round", mt: 16 })
+    ]), icon: "images" },
+
     page("RSVP", [
       N("Konfirmasi Kehadiran", { size: 32, anim: "fadeInUp" }),
       T("Mohon konfirmasi kehadiran Anda untuk membantu persiapan kami.", { size: 13.5, mt: 8 }),
       newRsvpElement({ bg: accent, color: dark, mt: 14, anim: "fadeInUp", delay: 0.3 })
     ]),
+
+    { ...page("Gift", [
+      N("Wedding Gift", { size: 32, anim: "fadeInUp" }),
+      T(D.giftDesc, { size: 13.5, mt: 8 }),
+      newGiftCardElement({ style: "rose", bank: "BANK BCA", number: "1234567890", holder: "a.n. Anindya Putri Maharani", mt: 18 }),
+      newGiftCardElement({ style: "gold", bank: "BANK MANDIRI", number: "0987654321", holder: "a.n. Raka Aditya Pratama", mt: 12 })
+    ]), icon: "gift" },
 
     page("Penutup", [
       T(D.penutupDesc, { size: 14 }),
@@ -450,8 +638,19 @@ export function refreshAnimations(pages) {
   return pages;
 }
 
+// Undangan lama: foto di halaman Quotes yang masih memakai bingkai emas ("ornate") dibuat polos (SEKALI, saat naik ke versi 7).
+export function plainQuoteFrames(pages) {
+  (pages || []).forEach((pg) => {
+    if (String(pg?.name || "").trim().toLowerCase() !== "quotes") return;
+    (pg.elements || []).forEach((el) => { if (el.type === "image" && el.frame === "ornate" && !el.frameUrl) el.frame = "none"; });
+  });
+  return pages;
+}
+
 // Halaman RSVP saja (dipakai untuk menambahkan RSVP ke undangan lama yang belum punya).
 export const buildRsvpPage = () => buildDefaultPages().find((p) => p.name === "RSVP");
+// Halaman Gift saja (ditambahkan ke undangan lama yang belum punya kartu gift).
+export const buildGiftPage = () => buildDefaultPages().find((p) => p.name === "Gift");
 
 // Ganti token {{field}} / {{field|teks cadangan}} dengan data undangan (teks biasa, tidak pernah jadi HTML).
 // Contoh: {{nama1}}, {{weddingSub|The Wedding Of}}, {{nama_tamu}}

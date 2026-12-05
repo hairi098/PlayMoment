@@ -4,7 +4,7 @@
 // Tiap layout = build() yang membuat halaman BARU (id unik). Tambah layout = tambah satu baris L(...) di bawah.
 import {
   PAGE_FONTS, DEFAULT_TEXT, THEME_FILES, themeAsset, softDecorLayers, newPageId,
-  newTextElement, newImageElement, newButtonElement, newRsvpElement, blankPage
+  newTextElement, newImageElement, newButtonElement, newRsvpElement, newCountdownElement, newGiftCardElement, newGalleryElement, newMapElement, blankPage
 } from "~/utils/page-defaults";
 
 const DARK = "#4a3a3a";
@@ -119,7 +119,10 @@ const KEPADA = (o = {}) => [
   T("{{nama_tamu}}", { size: 16, bold: true, color: ACCENT, mt: 4 })
 ];
 const OPEN_BTN = (o = {}) => newButtonElement({ label: D.openingBtnText, action: "next", bg: ACCENT, mt: 16, ...o });
-const COUNTDOWN = (o = {}) => T("120 Hari  •  05 Jam  •  30 Menit  •  10 Detik", { size: 13, bold: true, color: ACCENT, mt: 16, ...o });
+// Countdown ASLI (menghitung mundur ke tanggal acara; diatur lewat "Atur Countdown" di editor).
+const COUNTDOWN = (o = {}) => newCountdownElement({ bg: ACCENT, mt: 16, ...o });
+// Kartu gift premium (chip, logo bank, nomor rekening, atas nama) — semua bisa diedit.
+const GC = (o = {}) => newGiftCardElement({ mt: 14, ...o });
 const OUTLINE = (w = 1.5, color = ACCENT) => ({ shape: "arch", color: "#ffffff", alpha: 0, border: color, borderW: w });
 
 L("Opening", "Cover Foto Bulat", "Opening", "mail-open", () => [
@@ -407,11 +410,36 @@ L("Acara", "Acara Lengkung", "Acara", "calendar-heart", () => [
 L("Acara", "Acara Hitung Mundur", "Acara", "calendar-heart", () => [
   N("Menuju Hari Bahagia", { size: 28 }),
   T("19 Desember 2026", { font: DISPLAY, size: 26, bold: true, mt: 10 }),
-  T("120 Hari  •  05 Jam  •  30 Menit", { size: 14, color: ACCENT, mt: 12 })
+  COUNTDOWN({ mt: 14 })
 ]);
 L("Acara", "Acara Ringkas", "Acara", "calendar-heart", () => [
   N("Acara Pernikahan", { size: 30 }), T(D.tanggalAkad, { size: 14, mt: 12 }),
   T(D.waktuAkad, { size: 14 }), T(D.lokasiAkad, { size: 14, bold: true, mt: 6 }), BTN("Lihat Lokasi", { bindUrl: "mapsAkad" })
+]);
+
+// ── Acara dengan countdown asli ──
+L("Acara", "Hitung Mundur Kotak", "Acara", "calendar-heart", () => [
+  T("yang InsyaAllah akan diselenggarakan pada:", { size: 13 }),
+  S("Sabtu", { size: 46, mt: 6 }),
+  T("19.12.26", { font: DISPLAY, size: 44, bold: true, color: ACCENT }),
+  T("Akad Nikah", { size: 13, bold: true, color: ACCENT, mt: 14 }), T(D.waktuAkad, { size: 13 }),
+  T("Resepsi", { size: 13, bold: true, color: ACCENT, mt: 10 }), T(D.waktuResepsi, { size: 13 }),
+  T("Bertempat di", { size: 11.5, italic: true, mt: 14 }),
+  T(D.lokasiAkad, { size: 14, bold: true, color: ACCENT }), T(D.alamatAkad, { size: 12.5 }),
+  COUNTDOWN({ mt: 16 })
+]);
+L("Acara", "Hitung Mundur Polos", "Acara", "calendar-heart", () => [
+  N("Menghitung Hari", { size: 32 }), T(D.tanggalAkad, { size: 14, mt: 8 }),
+  COUNTDOWN({ mt: 18, size: 22 }), BTN("Lihat Lokasi", { bindUrl: "mapsAkad", mt: 16 })
+]);
+L("Acara", "Hitung Mundur Foto", "Acara", "calendar-heart", () => [
+  PHOTO({ w: 230, h: 140, shape: "rect", frame: "ornate" }), N("Save The Date", { size: 28, mt: 14 }),
+  T(D.tanggalAkad, { font: DISPLAY, size: 20, bold: true, color: ACCENT, mt: 6 }), T(D.waktuAkad, { size: 13 }),
+  COUNTDOWN({ mt: 14 })
+]);
+L("Acara", "Hitung Mundur Lengkung", "Acara", "calendar-heart", () => [
+  PHOTO({ w: 180, h: 220, shape: "arch", frame: "ornate" }), N("Menuju Hari Bahagia", { size: 26, mt: 14 }),
+  T(D.tanggalResepsi, { size: 13.5, mt: 4 }), COUNTDOWN({ mt: 12 })
 ]);
 
 L("Acara", "Acara Formal Hitung Mundur", "Acara", "calendar-heart", () => [
@@ -526,7 +554,30 @@ L("Acara", "Acara Dua Kartu Lengkung", "Acara", "calendar-heart", () => [
   BTN("Petunjuk Lokasi", { bindUrl: "mapsResepsi", mt: 8 })
 ], { panel: OUTLINE(1.5) });
 
-// ───────── Maps (3) ─────────
+// ───────── Maps: peta Google langsung tampil (alamat / titik lokasi bisa diedit lewat klik peta) ─────────
+const MAP = (o = {}) => newMapElement({ name: D.lokasiResepsi, address: "Tugu Monas, Jakarta", mt: 14, ...o });
+L("Maps", "Peta Langsung", "Lokasi", "map-pin", () => [
+  N("Lokasi Acara", { size: 32 }), MAP({ mt: 16 })
+]);
+L("Maps", "Peta Besar", "Lokasi", "map-pin", () => [
+  N("Lokasi Acara", { size: 30, mt: 6 }), MAP({ h: 340, mt: 14 })
+], { panel: NO_PANEL });
+L("Maps", "Peta Polos", "Lokasi", "map-pin", () => [
+  MAP({ h: 420, caption: false, link: true, mt: 0 })
+], { panel: NO_PANEL, decor: [] });
+L("Maps", "Peta + Jadwal", "Lokasi", "map-pin", () => [
+  N("Waktu & Tempat", { size: 28 }), T(D.tanggalResepsi, { size: 14, mt: 8 }), T(D.waktuResepsi, { size: 13.5 }),
+  MAP({ h: 220, mt: 14 })
+]);
+L("Maps", "Peta Dua Lokasi", "Lokasi", "map-pin", () => [
+  N("Lokasi Acara", { size: 28 }),
+  T("Akad Nikah", { font: DISPLAY, size: 20, bold: true, color: ACCENT, mt: 10 }),
+  MAP({ name: D.lokasiAkad, address: "Tugu Monas, Jakarta", h: 150, mt: 8, link: false }),
+  T("Resepsi", { font: DISPLAY, size: 20, bold: true, color: ACCENT, mt: 18 }),
+  MAP({ name: D.lokasiResepsi, address: "Tugu Monas, Jakarta", h: 150, mt: 8, link: false })
+]);
+
+// ───────── Maps (3, versi tombol) ─────────
 L("Maps", "Lokasi Acara", "Lokasi", "map-pin", () => [
   N("Lokasi Acara", { size: 34 }), T(D.lokasiResepsi, { size: 15, bold: true, mt: 14 }), T(D.alamatResepsi, { size: 13, mt: 4 }),
   BTN("Buka Google Maps", { bindUrl: "mapsResepsi", mt: 18 })
@@ -552,21 +603,24 @@ L("Rundown", "Rundown Foto", "Rundown", "clock", () => [
   ...RD.slice(0, 3).flatMap(([t, a], i) => [T(`${t} — ${a}`, { size: 14, mt: i ? 8 : 12 })])
 ]);
 
-// ───────── Gallery (12): 1–6 foto × 2 gaya ─────────
-for (let n = 1; n <= 6; n++) {
-  const sz = n === 1 ? { w: 230, h: 300 } : n === 2 ? { w: 200, h: 200 } : { w: 220, h: 120 };
-  L("Gallery", `Galeri ${n} Foto`, "Galeri", "images", () => [
-    N(n === 1 ? "Foto Kami" : "Galeri Kami", { size: 30 }),
-    ...Array.from({ length: n }, (_, i) => PHOTO({ ...sz, shape: "rect", frame: n < 3 ? "ornate" : "none", mt: i ? 8 : 14 }))
-  ]);
-}
-for (let n = 1; n <= 6; n++) {
-  const sz = n <= 2 ? { w: 190, h: 250 } : { w: 150, h: 190 };
-  L("Gallery", `Galeri Lengkung ${n}`, "Galeri", "images", () => [
-    N("Momen Bahagia", { size: 30 }),
-    ...Array.from({ length: Math.min(n, 4) }, (_, i) => PHOTO({ ...sz, shape: i % 2 ? "oval" : "arch", frame: "ornate", mt: i ? 10 : 14 }))
-  ], n % 2 ? undefined : { panel: NO_PANEL });
-}
+// ───────── Gallery: susunan kolom siap pakai × macam-macam frame foto ─────────
+// Bentuk foto bisa diganti nanti lewat pengaturan galeri (ganti foto) di editor.
+const GAL = (preset, frame, title, design) => [preset, frame, title, design];
+[
+  GAL("grid9", "round", "Grid 3×3"), GAL("mosaic6", "round", "Mosaik"), GAL("mosaic6", "polaroid", "Mosaik Polaroid"),
+  GAL("col2x3", "rect", "2 Kolom"), GAL("col2x3", "shadow", "2 Kolom Bayangan"), GAL("col2x2", "arch", "2 Kolom Lengkung"),
+  GAL("masonry", "round", "Masonry"), GAL("masonry", "gold", "Masonry Emas"), GAL("hero4", "round", "1 Besar + 3"),
+  GAL("hero5", "shadow", "1 Besar + 4"), GAL("wide3", "round", "Lebar + 3"), GAL("tallleft", "polaroid", "Tinggi Kiri Polaroid"),
+  GAL("triptych", "arch", "3 Kolom Lengkung"), GAL("triptych", "oval", "3 Kolom Oval"), GAL("stack2", "round", "2 Foto Lebar"),
+  GAL("stack3", "gold", "3 Foto Lebar Emas"), GAL("grid9", "polaroid", "Grid Polaroid", { panel: NO_PANEL }), GAL("col2x3", "oval", "2 Kolom Oval", { panel: NO_PANEL }),
+  GAL("hero5", "tape", "1 Besar + 4 Selotip"), GAL("mosaic6", "double", "Mosaik Garis Ganda"), GAL("grid9", "squircle", "Grid Lembut"),
+  GAL("masonry", "leaf", "Masonry Daun"), GAL("col2x2", "heart", "2 Kolom Hati", { panel: NO_PANEL }), GAL("triptych", "pill", "3 Kolom Kapsul"),
+  GAL("col2x3", "hex", "2 Kolom Segi Enam"), GAL("col2x2", "blob", "2 Kolom Organik")
+].forEach(([preset, frame, title, design]) =>
+  L("Gallery", title, "Galeri", "images", () => [
+    N("Galeri Foto", { size: 28 }),
+    newGalleryElement({ preset, frame, mt: 16 })
+  ], design));
 
 // ───────── Video (2) ─────────
 L("Video", "Video Prewedding", "Video", "play", () => [
@@ -592,12 +646,28 @@ L("Live", "Live Foto", "Live", "radio", () => [
 L("Gift", "Amplop Digital", "Hadiah", "gift", () => [
   N("Amplop Digital", { size: 32 }),
   T("Doa restu Anda adalah hadiah terindah bagi kami. Namun jika ingin memberikan tanda kasih, dapat melalui:", { size: 13.5, mt: 10 }),
-  T("Nama Bank", { font: DISPLAY, size: 22, bold: true, color: ACCENT, mt: 20 }), T("0000 0000 0000", { size: 18, bold: true, mt: 4 }), T("a.n. Nama Penerima", { size: 13.5 })
+  GC({ bank: "BANK BCA", mt: 18 })
 ]);
 L("Gift", "Dua Rekening", "Hadiah", "gift", () => [
   N("Tanda Kasih", { size: 30 }),
-  T("Bank BCA", { font: DISPLAY, size: 22, bold: true, color: ACCENT, mt: 16 }), T("0000 0000 0000", { size: 17, bold: true }), T("a.n. Nama Mempelai Pria", { size: 13 }),
-  T("Bank Mandiri", { font: DISPLAY, size: 22, bold: true, color: ACCENT, mt: 14 }), T("0000 0000 0000", { size: 17, bold: true }), T("a.n. Nama Mempelai Wanita", { size: 13 })
+  GC({ bank: "BANK BCA", number: "1234567890", holder: "a.n. Nama Mempelai Pria", mt: 16 }),
+  GC({ bank: "BANK MANDIRI", number: "0987654321", holder: "a.n. Nama Mempelai Wanita", mt: 12 })
+]);
+L("Gift", "Kartu Premium Konfirmasi", "Hadiah", "gift", () => [
+  S("Wedding Gift", { size: 40 }),
+  T("Terima kasih telah menambah semangat kegembiraan pernikahan kami dengan kehadiran dan hadiah indah Anda.", { size: 13, mt: 8 }),
+  GC({ bank: "BANK BRI", number: "123456789", mt: 16 }),
+  GC({ bank: "BANK BCA", number: "00078889999", mt: 12 }),
+  newButtonElement({ label: "Konfirmasi Bukti Trf", action: "wa", bg: ACCENT, mt: 16 })
+]);
+L("Gift", "Kartu Emas", "Hadiah", "gift", () => [
+  N("Wedding Gift", { size: 32 }), T("Doa restu Anda adalah karunia terindah. Jika berkenan memberi tanda kasih:", { size: 13, mt: 8 }),
+  GC({ style: "gold", bank: "BANK BCA", mt: 16 })
+]);
+L("Gift", "Kartu Hitam", "Hadiah", "gift", () => [
+  N("Tanda Kasih", { size: 32 }),
+  GC({ style: "dark", bank: "BANK MANDIRI", mt: 16 }), GC({ style: "dark", bank: "DANA / OVO / GoPay", number: "081200000000", mt: 12 }),
+  newButtonElement({ label: "Konfirmasi Bukti Trf", action: "wa", bg: ACCENT, mt: 16 })
 ]);
 L("Gift", "Gift Foto", "Hadiah", "gift", () => [
   PHOTO({ w: 170, h: 170, shape: "oval", frame: "ornate" }), N("Kirim Hadiah", { size: 30, mt: 14 }),
@@ -665,9 +735,10 @@ L("Filter", "Filter Foto", "Filter", "camera", () => [
 ]);
 
 // ───────── RSVP (6) ─────────
-const RS = (o = {}) => newRsvpElement({ bg: ACCENT, color: DARK, mt: 14, ...o });
+// Default: tombol dulu, form RSVP baru muncul setelah diklik (bisa diganti jadi "form langsung" di pengaturan RSVP).
+const RS = (o = {}) => newRsvpElement({ bg: ACCENT, color: DARK, mt: 14, display: "button", ...o });
 L("RSVP", "Konfirmasi Kehadiran", "RSVP", "mail-check", () => [
-  N("Konfirmasi Kehadiran", { size: 32 }), T("Mohon konfirmasi kehadiran Anda untuk membantu persiapan kami.", { size: 13.5, mt: 8 }), RS()
+  N("Konfirmasi Kehadiran", { size: 32 }), T("Mohon konfirmasi kehadiran Anda untuk membantu persiapan kami.", { size: 13.5, mt: 8 }), RS({ display: "form" })
 ]);
 L("RSVP", "RSVP Foto", "RSVP", "mail-check", () => [
   PHOTO({ w: 200, h: 130, shape: "rect", frame: "ornate" }), N("RSVP", { size: 32, mt: 12 }), RS({ mt: 10 })
@@ -679,7 +750,11 @@ L("RSVP", "RSVP Lengkung", "RSVP", "mail-check", () => [
   PHOTO({ w: 160, h: 200, shape: "arch", frame: "ornate" }), N("Konfirmasi", { size: 28, mt: 12 }), RS({ mt: 10 })
 ]);
 L("RSVP", "RSVP Ucapan", "RSVP", "mail-check", () => [
-  N("Doa & Ucapan", { size: 30 }), T("Kirimkan doa dan ucapan terbaik untuk kami.", { size: 13.5, mt: 8 }), RS({ showWishes: true })
+  N("Doa & Ucapan", { size: 30 }), T("Kirimkan doa dan ucapan terbaik untuk kami.", { size: 13.5, mt: 8 }), RS({ showWishes: true, display: "form" })
+]);
+L("RSVP", "RSVP Hitung Mundur", "RSVP", "mail-check", () => [
+  N("Sampai Jumpa!", { size: 30 }), COUNTDOWN({ mt: 12 }),
+  T("Mohon konfirmasi kehadiran Anda agar kami dapat mempersiapkan segalanya.", { size: 13.5, mt: 14 }), RS({ mt: 12 })
 ]);
 L("RSVP", "RSVP Teks", "RSVP", "mail-check", () => [
   N("Kehadiran Anda", { size: 30, mt: 16 }), T("Sangat berarti bagi kami.", { size: 13.5, mt: 6 }), RS()

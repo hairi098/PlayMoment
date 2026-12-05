@@ -1,11 +1,12 @@
 <script setup>
 // components/editor/PageLayoutPicker.vue
 // Modal "Pilih Layout Halaman" (dialog di tengah, bukan full layar). Thumbnail merender desain layout apa adanya (latar, panel, dekorasi, bayangan),
-// tetapi DIAM: semua animasi dimatikan hanya di thumbnail. Mobile = 2 kolom, modal lebar = 3-4 kolom.
+// tetapi DIAM: semua animasi dimatikan hanya di thumbnail. Semua perangkat (HP & desktop) = 2 kolom supaya desain terlihat jelas.
+// Filter kategori: chip di atas + dropdown "Kategori" di bawah modal (keduanya sinkron).
 // Emit "select" membawa halaman BARU yang sudah jadi; induk yang menyisipkannya ke daftar halaman.
 import { ref, computed, watch, nextTick } from "vue";
 import { useElementSize, useIntersectionObserver } from "@vueuse/core";
-import { LAYOUTS, LAYOUT_CATEGORIES, BLANK_LAYOUT, NO_IMAGE } from "~/utils/page-layouts";
+import { LAYOUTS, LAYOUT_CATEGORIES, NO_IMAGE } from "~/utils/page-layouts";
 import { PAGE_STAGE } from "~/utils/page-defaults";
 import PageStage from "~/components/themes/PageStage.vue";
 
@@ -13,17 +14,15 @@ const open = defineModel("open", { type: Boolean, default: false });
 defineProps({ data: { type: Object, default: () => ({}) } });
 const emit = defineEmits(["select"]);
 
-// Kolom mengikuti lebar area grid: HP 2 kolom, modal sedang 3, modal lebar 4. Tinggi thumbnail mengikuti rasio halaman.
+// Selalu 2 kolom di semua perangkat. Lebar thumbnail mengikuti lebar area grid; tinggi mengikuti rasio halaman.
 const GAP = 14;
+const COLS = 2;
 const gridEl = ref(null);
 const { width: gridW } = useElementSize(gridEl);
-const cols = computed(() => {
-  const w = gridW.value || 320;
-  return w >= 640 ? 4 : w >= 460 ? 3 : 2;
-});
+const cols = computed(() => COLS);
 const thumbW = computed(() => {
   const w = gridW.value || 320;
-  return Math.min(200, Math.max(110, Math.floor((w - GAP * (cols.value - 1)) / cols.value)));
+  return Math.min(280, Math.max(110, Math.floor((w - GAP * (COLS - 1)) / COLS)));
 });
 const scale = computed(() => thumbW.value / PAGE_STAGE.width);
 const thumbH = computed(() => Math.round(PAGE_STAGE.height * scale.value));
@@ -71,7 +70,7 @@ function choose(layout) {
 }
 
 const modalUi = {
-  content: "w-[calc(100vw-24px)] max-w-[760px] mx-auto my-auto max-h-[90vh] rounded-2xl !bg-white !text-slate-900 ring-1 ring-slate-200 shadow-2xl overflow-hidden",
+  content: "w-[calc(100vw-24px)] max-w-[440px] mx-auto my-auto max-h-[90vh] rounded-2xl !bg-white !text-slate-900 ring-1 ring-slate-200 shadow-2xl overflow-hidden",
   header: "!bg-white border-b border-slate-200 px-4 sm:px-6",
   body: "!p-0 !bg-white",
   title: "!text-[#1a2e45] dark:!text-[#1a2e45] font-semibold"
@@ -91,17 +90,10 @@ const modalUi = {
 
         <div class="lp-main">
           <div ref="gridEl" class="lp-grid" :style="{ gridTemplateColumns: `repeat(${cols}, ${thumbW}px)` }">
-            <button v-if="!category" type="button" class="lp-card" @click="choose({ build: BLANK_LAYOUT.build })">
-              <span class="lp-thumb lp-blank" :style="{ width: thumbW + 'px', height: thumbH + 'px' }">
-                <UIcon name="i-lucide-plus" class="lp-plus" />
-              </span>
-              <span class="lp-name">{{ BLANK_LAYOUT.label }}</span>
-            </button>
-
             <button v-for="l in shown" :key="l.key" type="button" class="lp-card" @click="choose(l)">
               <span class="lp-thumb" :style="{ width: thumbW + 'px', height: thumbH + 'px' }">
                 <span class="lp-stage" :style="{ width: thumbW + 'px', height: thumbH + 'px' }">
-                  <PageStage :page="l.page" :scale="scale" :height="PAGE_STAGE.height" :data="data" editable />
+                  <PageStage :page="l.page" :scale="scale" :height="PAGE_STAGE.height" :data="data" editable thumb />
                 </span>
               </span>
               <span class="lp-name">{{ l.label }}</span>
@@ -109,6 +101,14 @@ const modalUi = {
             </button>
           </div>
           <div v-if="hasMore" ref="sentinel" class="lp-more">Memuat layout…</div>
+        </div>
+
+        <div class="lp-filter">
+          <label for="lp-cat" class="lp-filter-lbl">Kategori</label>
+          <select id="lp-cat" v-model="category" class="lp-select">
+            <option value="">Semua</option>
+            <option v-for="c in categories" :key="c" :value="c">{{ c }}</option>
+          </select>
         </div>
       </div>
     </template>
@@ -133,10 +133,12 @@ const modalUi = {
 .lp-stage { display: block; position: relative; overflow: hidden; pointer-events: none; }
 .lp-stage :deep(*) { animation: none !important; transition: none !important; }
 .lp-stage :deep([class*="animate__"]) { opacity: 1 !important; visibility: visible !important; }
+.lp-filter { position: sticky; bottom: 0; z-index: 5; display: flex; align-items: center; gap: 12px; background: #fff; border-top: 1px solid #e2e8f0; padding: 12px 16px; box-shadow: 0 -4px 12px rgba(15, 23, 42, 0.06); }
+.lp-filter-lbl { font-size: 13px; font-weight: 600; color: #1a2e45; flex-shrink: 0; }
+.lp-select { flex: 1; min-width: 0; height: 42px; border: 1px solid #cbd5e1; border-radius: 12px; padding: 0 12px; font-size: 14px; color: #1a2e45; background: #fff; cursor: pointer; }
+.lp-select:focus { outline: none; border-color: #0d9488; box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.2); }
 .lp-more { text-align: center; font-size: 12px; color: #94a3b8; padding: 18px 0 4px; }
-.lp-blank { display: flex; align-items: center; justify-content: center; border-style: dashed; border-color: #94a3b8; background: #fff; box-shadow: none; }
-.lp-plus { width: 32px; height: 32px; color: #94a3b8; }
 .lp-name { font-size: 13px; font-weight: 600; color: #1a2e45; line-height: 1.25; }
 .lp-tag { font-size: 11px; color: #64748b; margin-top: -3px; }
-@media (min-width: 640px) { .lp-cats-bar { padding: 12px 20px; } .lp-main { padding: 20px; } }
+@media (min-width: 640px) { .lp-cats-bar { padding: 12px 20px; } .lp-main { padding: 20px; } .lp-filter { padding: 12px 20px; } }
 </style>

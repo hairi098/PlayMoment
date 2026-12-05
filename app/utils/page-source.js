@@ -5,7 +5,7 @@
 // dan tersimpan lewat jalur yang sama dengan edit biasa (store.sectionContents.pages → autosave Supabase).
 // Semua nilai divalidasi (warna, font, ukuran, URL) sebelum masuk ke data → aman, tidak ada HTML mentah yang dirender.
 import {
-  PAGE_FONTS, IMAGE_SHAPES, BTN_ACTIONS, ANIM_NAME, CUSTOM_LOOPS, safeUrl,
+  PAGE_FONTS, IMAGE_SHAPES, GALLERY_FRAMES, BTN_ACTIONS, ANIM_NAME, CUSTOM_LOOPS, safeUrl,
   newTextElement, newImageElement, newButtonElement, newLayerElement
 } from "~/utils/page-defaults";
 
@@ -99,7 +99,7 @@ export function pageToHtml(page) {
     } else if (el.type === "image") {
       const st = `margin-top:${num(el.mt)}px; width:${num(el.w, 190)}px; height:${num(el.h, 250)}px`;
       L.push(`  <img data-id="${id}" ${common}`);
-      L.push(`     data-shape="${escAttr(el.shape || "oval")}" data-frame="${escAttr(el.frame || "none")}" data-frame-url="${escAttr(el.frameUrl || "")}"`);
+      L.push(`     data-shape="${escAttr(el.shape || "oval")}" data-frame="${escAttr(el.frame || "none")}" data-frame-url="${escAttr(el.frameUrl || "")}" data-look="${escAttr(el.look || "")}"`);
       L.push(`     data-bind="${escAttr(el.bind || "")}" src="${escAttr(el.src || "")}"`);
       L.push(`     style="${escAttr(st)}">`);
     } else if (el.type === "button") {
@@ -234,6 +234,7 @@ export function htmlToPage(code, page) {
       if (st.height !== undefined) { const v = px(st.height); if (Number.isFinite(v)) next.h = clamp(v, 40, 800); else warn("height tidak valid (diabaikan)."); }
       if (el.hasAttribute("data-bind")) { const v = el.getAttribute("data-bind").trim(); if (/^\w{0,40}$/.test(v)) next.bind = v; else warn("data-bind hanya boleh huruf/angka/_ (diabaikan)."); }
       if (el.hasAttribute("data-frame")) { const v = el.getAttribute("data-frame").trim(); if (v === "ornate" || v === "none") next.frame = v; else warn('data-frame harus "ornate" atau "none".'); }
+      if (el.hasAttribute("data-look")) { const v = el.getAttribute("data-look").trim(); if (v === "" || GALLERY_FRAMES.some((f) => f.value === v)) next.look = v; else warn(`data-look harus kosong atau salah satu dari: ${GALLERY_FRAMES.map((f) => f.value).join(", ")}.`); }
       if (el.hasAttribute("data-frame-url")) { const v = el.getAttribute("data-frame-url").trim(); if (!v) next.frameUrl = ""; else if (safeUrl(v)) next.frameUrl = safeUrl(v); else warn("data-frame-url harus http(s) atau path /... (diabaikan)."); }
       if (el.hasAttribute("src")) { const v = el.getAttribute("src").trim(); if (!v) next.src = ""; else if (safeUrl(v)) next.src = safeUrl(v); else warn("src foto harus http(s) atau path /... (diabaikan)."); }
       if (next.bind && next.src !== (base?.src || "")) warn(`Foto ini terikat ke data undangan (data-bind="${next.bind}"), jadi src belum dipakai. Kosongkan data-bind untuk memakai src.`);

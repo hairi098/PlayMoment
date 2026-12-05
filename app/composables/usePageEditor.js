@@ -3,7 +3,7 @@
 // -> otomatis ikut snapshot/autosave Supabase yang sudah ada (tanpa ubah snapshot).
 import { computed } from "vue";
 import { useUndanganStore } from "~/stores/useUndanganStore";
-import { PAGES_VERSION, buildDefaultPages, buildRsvpPage, unlinkTokens, refreshAnimations, blankPage, newPageId, newTextElement, newImageElement, newButtonElement, newLayerElement, newRsvpElement } from "~/utils/page-defaults";
+import { PAGES_VERSION, buildDefaultPages, buildRsvpPage, buildGiftPage, unlinkTokens, refreshAnimations, blankPage, newPageId, newTextElement, newImageElement, newButtonElement, newLayerElement, newRsvpElement, newCountdownElement, newGiftCardElement, newGalleryElement, newMapElement, plainQuoteFrames } from "~/utils/page-defaults";
 
 export function usePageEditor() {
   const store = useUndanganStore();
@@ -27,7 +27,12 @@ export function usePageEditor() {
       // undangan lama belum punya halaman RSVP → sisipkan sebelum halaman terakhir (Penutup), SEKALI
       const hasRsvp = items.some((p) => p.elements.some((e) => e.type === "rsvp"));
       if (!hasRsvp) items.splice(Math.max(1, items.length - 1), 0, buildRsvpPage());
+      // undangan lama belum punya halaman Gift (kartu rekening) → sisipkan sebelum Penutup, SEKALI (naik ke versi 8)
+      if (!(cur.v >= 8) && !items.some((p) => p.elements.some((e) => e.type === "giftcard"))) {
+        items.splice(Math.max(1, items.length - 1), 0, buildGiftPage());
+      }
       if (!(cur.v >= 6)) refreshAnimations(items); // samakan animasi dengan desain referensi (sekali)
+      if (!(cur.v >= 7)) plainQuoteFrames(items); // border emas di halaman Quotes → polos (sekali)
       cur.v = PAGES_VERSION;
     }
   }
@@ -158,6 +163,34 @@ export function usePageEditor() {
     p.elements.push(el);
     return el.id;
   }
+  function addCountdown(pageIndex) {
+    const p = _items()[pageIndex];
+    if (!p) return null;
+    const el = newCountdownElement();
+    p.elements.push(el);
+    return el.id;
+  }
+  function addGiftCard(pageIndex) {
+    const p = _items()[pageIndex];
+    if (!p) return null;
+    const el = newGiftCardElement();
+    p.elements.push(el);
+    return el.id;
+  }
+  function addGallery(pageIndex) {
+    const p = _items()[pageIndex];
+    if (!p) return null;
+    const el = newGalleryElement();
+    p.elements.push(el);
+    return el.id;
+  }
+  function addMap(pageIndex) {
+    const p = _items()[pageIndex];
+    if (!p) return null;
+    const el = newMapElement();
+    p.elements.push(el);
+    return el.id;
+  }
   function addLayer(pageIndex) {
     const p = _items()[pageIndex];
     if (!p) return null;
@@ -189,6 +222,6 @@ export function usePageEditor() {
     setPageIcon, setPageCustomBg, usePageMainBg, usePageCustomBg, removePageCustomBg,
     addPage, duplicatePage, removePage, movePage, renamePage, setPageBg,
     setPagePanel, setPageVisible, reorderPage,
-    addElement, addImage, addButton, addRsvp, addLayer, updateElement, removeElement, moveElement
+    addElement, addImage, addButton, addRsvp, addCountdown, addGiftCard, addGallery, addMap, addLayer, updateElement, removeElement, moveElement
   };
 }

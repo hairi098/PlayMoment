@@ -583,6 +583,7 @@ const tempColor = ref("Semua Warna");
 const themes = reactive(
   getAllThemes().map((t) => ({
     slug: t.slug,
+    urlSlug: t.urlSlug,
     name: t.name,
     price: t.price,
     oldPrice: t.oldPrice,
@@ -626,7 +627,7 @@ const { requireCustomerForSelect, isLoggedIn } = useAuth();
 
 // Preview → buka di tab baru (tanpa login)
 const handlePreview = (t) => {
-  window.open(`/preview-tema/${t.slug}`, "_blank");
+  window.open(`/preview-tema/${t.urlSlug || t.slug}`, "_blank");
 };
 
 // Gunakan tema → cek login dulu, kalau sudah login langsung lanjut
@@ -635,7 +636,7 @@ const handleGunakan = (t) => {
   if (isLoggedIn.value) {
     router.push({
       path: "/atur-undangan",
-      query: { tema: t.slug }
+      query: { tema: t.urlSlug || t.slug }
     });
     return;
   }
@@ -643,7 +644,7 @@ const handleGunakan = (t) => {
   // Belum login → arahkan ke login, setelah login balik ke atur-undangan
   requireCustomerForSelect({
     path: "/atur-undangan",
-    query: { tema: t.slug }
+    query: { tema: t.urlSlug || t.slug }
   });
 };
 

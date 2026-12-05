@@ -17,7 +17,6 @@ import {
 import { calculatePromoDiscount } from "~/utils/promo";
 import { adminQuery } from "~/utils/admin-query";
 
-
 const palette = [
   "#7ecec4",
   "#f6ad55",
@@ -190,7 +189,9 @@ export const useAccountStore = defineStore("account", {
         // Samakan saldo credit di sesi customer yang sedang login
         const me = this.currentUser;
         if (me?.role === "customer") {
-          const mine = this.customers.find((c) => String(c.id) === String(me.id));
+          const mine = this.customers.find(
+            (c) => String(c.id) === String(me.id),
+          );
           if (mine) this.currentUser = { ...me, credits: mine.credits };
         }
       } catch (err) {
@@ -221,7 +222,9 @@ export const useAccountStore = defineStore("account", {
         .from("invitations")
         // Jangan select editor_data di sini — terlalu besar & mengandung daftarTamu
         // editor_data hanya diambil saat dibutuhkan via loadInvitationEditorData()
-        .select("id, editor_id, customer_id, customer_name, email, judul, slug, paket, tanggal_acara, tema, tema_slug, status, views, link, foto, theme_color, thumb_bg, thumb_color, monogram, undangan_aktif, musik_aktif, rsvp_aktif, sound_effect_aktif, sound_typing_aktif, show_logo_watermark, show_musik_watermark, template_pesan_kirim, created_at, updated_at")
+        .select(
+          "id, editor_id, customer_id, customer_name, email, judul, slug, paket, tanggal_acara, tema, tema_slug, status, views, link, foto, theme_color, thumb_bg, thumb_color, monogram, undangan_aktif, musik_aktif, rsvp_aktif, sound_effect_aktif, sound_typing_aktif, show_logo_watermark, show_musik_watermark, template_pesan_kirim, created_at, updated_at",
+        )
         .order("created_at", { ascending: false });
 
       // Customer hanya bisa load undangan milik sendiri
@@ -251,7 +254,9 @@ export const useAccountStore = defineStore("account", {
         .single();
       if (error || !data) return null;
       // Merge editor_data ke invitation yang sudah ada di store
-      const inv = this.invitations.find((i) => String(i.editorId) === String(editorId));
+      const inv = this.invitations.find(
+        (i) => String(i.editorId) === String(editorId),
+      );
       if (inv) {
         inv.editorData = data.editor_data;
       }
@@ -262,7 +267,9 @@ export const useAccountStore = defineStore("account", {
     async loadPublicInvitationBySlug(slug) {
       try {
         // Pakai server API route agar tidak terhalang RLS policy anon
-        const data = await $fetch(`/api/public/invitation/${encodeURIComponent(String(slug))}`);
+        const data = await $fetch(
+          `/api/public/invitation/${encodeURIComponent(String(slug))}`,
+        );
         if (!data) return null;
         const inv = mapInvitation(data);
         inv.editorData = data.editor_data;
@@ -366,7 +373,13 @@ export const useAccountStore = defineStore("account", {
       };
 
       try {
-        const data = await adminQuery({ table: "customers", operation: "insert", data: row, single: true, notify: opts.notify ? "Customer berhasil ditambahkan" : undefined });
+        const data = await adminQuery({
+          table: "customers",
+          operation: "insert",
+          data: row,
+          single: true,
+          notify: opts.notify ? "Customer berhasil ditambahkan" : undefined,
+        });
         const customer = mapCustomer(data);
         this.customers.push(customer);
         // Credit awal sesuai paket (confirmOrder mengatur grant sendiri → opts.skipCredits)
@@ -410,7 +423,13 @@ export const useAccountStore = defineStore("account", {
       if (patch.expiryDate !== undefined) row.expiry_date = patch.expiryDate;
 
       try {
-        await adminQuery({ table: "customers", operation: "update", data: row, match: { id }, notify: opts.notify ? "Data customer berhasil disimpan" : undefined });
+        await adminQuery({
+          table: "customers",
+          operation: "update",
+          data: row,
+          match: { id },
+          notify: opts.notify ? "Data customer berhasil disimpan" : undefined,
+        });
         Object.assign(target, patch);
       } catch (err) {
         console.error("updateCustomer:", err);
@@ -419,7 +438,12 @@ export const useAccountStore = defineStore("account", {
 
     async deleteCustomer(id) {
       try {
-        await adminQuery({ table: "customers", operation: "delete", match: { id }, notify: "Customer berhasil dihapus" });
+        await adminQuery({
+          table: "customers",
+          operation: "delete",
+          match: { id },
+          notify: "Customer berhasil dihapus",
+        });
         this.customers = this.customers.filter((c) => c.id !== id);
       } catch (err) {
         console.error("deleteCustomer:", err);
@@ -429,7 +453,8 @@ export const useAccountStore = defineStore("account", {
     // ── ORDERS ──────────────────────────────────────────────────
     async addOrder(payload) {
       const row = {
-        id: payload.id || `ORD-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        id:
+          payload.id || `ORD-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
         invoice_code: payload.invoiceCode,
         customer_id: payload.customerId ?? null,
         nama: payload.nama,
@@ -451,7 +476,13 @@ export const useAccountStore = defineStore("account", {
       };
 
       try {
-        const data = await adminQuery({ table: "orders", operation: "insert", data: row, single: true, notify: "Pesanan berhasil dikirim" });
+        const data = await adminQuery({
+          table: "orders",
+          operation: "insert",
+          data: row,
+          single: true,
+          notify: "Pesanan berhasil dikirim",
+        });
         const order = mapOrder(data);
         this.orders.unshift(order);
         return order;
@@ -476,7 +507,12 @@ export const useAccountStore = defineStore("account", {
       if (patch.email !== undefined) row.email = normalizeEmail(patch.email);
 
       try {
-        await adminQuery({ table: "orders", operation: "update", data: row, match: { id } });
+        await adminQuery({
+          table: "orders",
+          operation: "update",
+          data: row,
+          match: { id },
+        });
         Object.assign(target, patch);
       } catch (err) {
         console.error("updateOrder:", err);
@@ -485,44 +521,61 @@ export const useAccountStore = defineStore("account", {
 
     async deleteOrder(id) {
       try {
-        await adminQuery({ table: "orders", operation: "delete", match: { id } });
+        await adminQuery({
+          table: "orders",
+          operation: "delete",
+          match: { id },
+        });
         this.orders = this.orders.filter((o) => o.id !== id);
       } catch (err) {
         console.error("deleteOrder:", err);
       }
     },
 
-    async confirmOrder(orderId, { maxUndangan, credits, catatanAdmin, password }) {
+    async confirmOrder(
+      orderId,
+      { maxUndangan, credits, catatanAdmin, password },
+    ) {
       const order = this.orders.find((o) => o.id === orderId);
       if (!order) return { ok: false, message: "Pesanan tidak ditemukan." };
 
       let customer = this.getCustomerByEmail(order.email);
       const existingCustomer = !!customer;
-      const loginPassword = password || order.loginPassword || DEFAULT_CUSTOMER_PASSWORD;
+      const loginPassword =
+        password || order.loginPassword || DEFAULT_CUSTOMER_PASSWORD;
 
       // Hitung expiry: perpanjang dari tanggal expiry lama (kalau belum expired) atau dari sekarang
       const days = resolveDays(order.paket);
-      const baseDate = customer?.expiryDate && new Date(customer.expiryDate) > new Date()
-        ? new Date(customer.expiryDate)  // masih aktif → perpanjang dari expiry lama
-        : new Date();                    // sudah expired / baru → mulai dari sekarang
+      const baseDate =
+        customer?.expiryDate && new Date(customer.expiryDate) > new Date()
+          ? new Date(customer.expiryDate) // masih aktif → perpanjang dari expiry lama
+          : new Date(); // sudah expired / baru → mulai dari sekarang
       baseDate.setDate(baseDate.getDate() + days);
       const newExpiryDate = baseDate.toISOString();
 
       if (!customer) {
-        customer = await this.addCustomer({
-          nama: order.nama,
-          email: order.email,
-          password: loginPassword,
-          hp: order.hp,
-          paket: order.paket,
-          maxUndangan: maxUndangan ?? 1,
-          status: "aktif",
-        }, { skipCredits: true });
+        customer = await this.addCustomer(
+          {
+            nama: order.nama,
+            email: order.email,
+            password: loginPassword,
+            hp: order.hp,
+            paket: order.paket,
+            maxUndangan: maxUndangan ?? 1,
+            status: "aktif",
+          },
+          { skipCredits: true },
+        );
         if (!customer) {
           return { ok: false, message: "Gagal membuat akun customer." };
         }
         // Override expiry yang baru dihitung addCustomer dengan expiry kita
-        await adminQuery({ table: "customers", operation: "update", data: { expiry_date: newExpiryDate }, match: { id: customer.id } });
+        await adminQuery({
+          table: "customers",
+          operation: "update",
+          data: { expiry_date: newExpiryDate },
+          match: { id: customer.id },
+        });
         customer.expiryDate = newExpiryDate;
       } else {
         await this.updateCustomer(customer.id, {
@@ -591,17 +644,27 @@ export const useAccountStore = defineStore("account", {
         await this.loadInvitations();
         invitation = this.getInvitationByEditorId(editorId);
       }
-      if (!invitation) return { ok: false, message: "Undangan tidak ditemukan." };
+      if (!invitation)
+        return { ok: false, message: "Undangan tidak ditemukan." };
 
       const snapshot = invitation.editorData || {};
       if (!snapshot.daftarTamu) snapshot.daftarTamu = [];
 
-      const nameKey = String(rsvpData.name || "").trim().toLowerCase();
+      const nameKey = String(rsvpData.name || "")
+        .trim()
+        .toLowerCase();
       let index = snapshot.daftarTamu.findIndex(
-        (t) => String(t.nama || "").trim().toLowerCase() === nameKey
+        (t) =>
+          String(t.nama || "")
+            .trim()
+            .toLowerCase() === nameKey,
       );
 
-      const isHadir = rsvpData.attendance === "Hadir" || rsvpData.attendance === 1 || rsvpData.attendance === true || String(rsvpData.attendance).toLowerCase() === "hadir";
+      const isHadir =
+        rsvpData.attendance === "Hadir" ||
+        rsvpData.attendance === 1 ||
+        rsvpData.attendance === true ||
+        String(rsvpData.attendance).toLowerCase() === "hadir";
       const tamuRecord = {
         nama: rsvpData.name,
         whatsapp: rsvpData.phone || rsvpData.whatsapp || "",
@@ -636,7 +699,9 @@ export const useAccountStore = defineStore("account", {
       }
 
       invitation.editorData = snapshot;
-      this.invitations = this.invitations.map(i => i.editorId === editorId ? { ...i, editorData: snapshot } : i);
+      this.invitations = this.invitations.map((i) =>
+        i.editorId === editorId ? { ...i, editorData: snapshot } : i,
+      );
 
       const store = useUndanganStore();
       if (String(store.editorId) === String(editorId)) {
@@ -648,14 +713,26 @@ export const useAccountStore = defineStore("account", {
 
     // ── PROMOS ──────────────────────────────────────────────────
     validatePromo(kode, subtotal) {
-      if (!kode || !String(kode).trim()) return { ok: false, message: "Masukkan kode promo." };
+      if (!kode || !String(kode).trim())
+        return { ok: false, message: "Masukkan kode promo." };
       const promo = this.getPromoByCode(String(kode).trim());
-      if (!promo) return { ok: false, message: "Kode promo tidak ditemukan atau tidak aktif." };
+      if (!promo)
+        return {
+          ok: false,
+          message: "Kode promo tidak ditemukan atau tidak aktif.",
+        };
       if (promo.minBelanja && subtotal < promo.minBelanja) {
-        return { ok: false, message: `Minimum belanja Rp ${formatRupiahNumber(promo.minBelanja)} untuk kode ini.` };
+        return {
+          ok: false,
+          message: `Minimum belanja Rp ${formatRupiahNumber(promo.minBelanja)} untuk kode ini.`,
+        };
       }
       const diskon = calculatePromoDiscount(promo, subtotal);
-      if (!diskon || diskon <= 0) return { ok: false, message: "Promo tidak berlaku untuk transaksi ini." };
+      if (!diskon || diskon <= 0)
+        return {
+          ok: false,
+          message: "Promo tidak berlaku untuk transaksi ini.",
+        };
       return {
         ok: true,
         diskon,
@@ -666,7 +743,13 @@ export const useAccountStore = defineStore("account", {
     async addPromo(payload) {
       const row = toDbPromo(payload);
       try {
-        const data = await adminQuery({ table: "promos", operation: "insert", data: row, single: true, notify: "Promo berhasil ditambahkan" });
+        const data = await adminQuery({
+          table: "promos",
+          operation: "insert",
+          data: row,
+          single: true,
+          notify: "Promo berhasil ditambahkan",
+        });
         const promo = mapPromo(data);
         this.promos.push(promo);
         return promo;
@@ -681,7 +764,13 @@ export const useAccountStore = defineStore("account", {
       if (!target) return;
       const row = toDbPromo({ ...target, ...patch });
       try {
-        await adminQuery({ table: "promos", operation: "update", data: row, match: { id }, notify: "Promo berhasil disimpan" });
+        await adminQuery({
+          table: "promos",
+          operation: "update",
+          data: row,
+          match: { id },
+          notify: "Promo berhasil disimpan",
+        });
         Object.assign(target, patch);
       } catch (err) {
         console.error("updatePromo:", err);
@@ -690,7 +779,12 @@ export const useAccountStore = defineStore("account", {
 
     async deletePromo(id) {
       try {
-        await adminQuery({ table: "promos", operation: "delete", match: { id }, notify: "Promo berhasil dihapus" });
+        await adminQuery({
+          table: "promos",
+          operation: "delete",
+          match: { id },
+          notify: "Promo berhasil dihapus",
+        });
         this.promos = this.promos.filter((p) => p.id !== id);
       } catch (err) {
         console.error("deletePromo:", err);
@@ -710,7 +804,9 @@ export const useAccountStore = defineStore("account", {
       if (!invitation) return null;
       const customerId = invitation.customerId;
       if (customerId) {
-        const c = this.customers.find((c) => String(c.id) === String(customerId));
+        const c = this.customers.find(
+          (c) => String(c.id) === String(customerId),
+        );
         if (c) return c;
       }
       if (invitation.email) {
@@ -745,7 +841,10 @@ export const useAccountStore = defineStore("account", {
       }
 
       if (!customer) {
-        console.error("addInvitation: customer tidak ditemukan untuk id:", payload.customerId);
+        console.error(
+          "addInvitation: customer tidak ditemukan untuk id:",
+          payload.customerId,
+        );
         return null;
       }
 
@@ -757,7 +856,10 @@ export const useAccountStore = defineStore("account", {
       // Cek kuota sebelum insert
       const quota = this.customerInvitationQuota(customer);
       if (!quota.canCreate) {
-        console.error("addInvitation: kuota habis atau akun tidak aktif. quota:", quota);
+        console.error(
+          "addInvitation: kuota habis atau akun tidak aktif. quota:",
+          quota,
+        );
         return null;
       }
 
@@ -837,7 +939,11 @@ export const useAccountStore = defineStore("account", {
     },
 
     /** Admin: tambah (type 'grant') atau koreksi ± (type 'adjust') credit customer. */
-    async grantCredits(customerId, amount, { type = "grant", ref = null, note = "" } = {}) {
+    async grantCredits(
+      customerId,
+      amount,
+      { type = "grant", ref = null, note = "" } = {},
+    ) {
       const res = await callCreditsApi(
         "grant",
         { customerId, amount, type, ref, note },
@@ -852,7 +958,12 @@ export const useAccountStore = defineStore("account", {
       if (!target) return;
       const row = toDbInvitationPatch(patch);
       try {
-        await adminQuery({ table: "invitations", operation: "update", data: row, match: { id } });
+        await adminQuery({
+          table: "invitations",
+          operation: "update",
+          data: row,
+          match: { id },
+        });
         Object.assign(target, patch);
       } catch (err) {
         console.error("updateInvitation:", err);
@@ -861,7 +972,12 @@ export const useAccountStore = defineStore("account", {
 
     async deleteInvitation(id, opts = {}) {
       try {
-        await adminQuery({ table: "invitations", operation: "delete", match: { id }, notify: opts.notify ? "Undangan berhasil dihapus" : undefined });
+        await adminQuery({
+          table: "invitations",
+          operation: "delete",
+          match: { id },
+          notify: opts.notify ? "Undangan berhasil dihapus" : undefined,
+        });
         this.invitations = this.invitations.filter((i) => i.id !== id);
       } catch (err) {
         console.error("deleteInvitation:", err);
@@ -896,7 +1012,7 @@ export const useAccountStore = defineStore("account", {
       const undanganAktifVal =
         typeof snapshot?.undanganAktif === "boolean"
           ? snapshot.undanganAktif
-          : invitation.undanganAktif ?? true;
+          : (invitation.undanganAktif ?? true);
       const derivedStatus = undanganAktifVal ? "aktif" : "nonaktif";
 
       // Sync semua kolom dedicated agar tabel tidak stale
@@ -914,29 +1030,29 @@ export const useAccountStore = defineStore("account", {
         musik_aktif:
           typeof snapshot?.musikAktif === "boolean"
             ? snapshot.musikAktif
-            : invitation.musikAktif ?? true,
+            : (invitation.musikAktif ?? true),
         rsvp_aktif:
           typeof snapshot?.rsvpAktif === "boolean"
             ? snapshot.rsvpAktif
-            : invitation.rsvpAktif ?? true,
+            : (invitation.rsvpAktif ?? true),
         sound_effect_aktif:
           typeof snapshot?.soundEffectAktif === "boolean"
             ? snapshot.soundEffectAktif
-            : invitation.soundEffectAktif ?? false,
+            : (invitation.soundEffectAktif ?? false),
         sound_typing_aktif:
           typeof snapshot?.soundTypingAktif === "boolean"
             ? snapshot.soundTypingAktif
-            : invitation.soundTypingAktif ?? false,
+            : (invitation.soundTypingAktif ?? false),
         // Watermark logo PlayMoment + sosmed (admin only, tapi tetap disinkron dari snapshot)
         show_logo_watermark:
           typeof snapshot?.showLogoWatermark === "boolean"
             ? snapshot.showLogoWatermark
-            : invitation.showLogoWatermark ?? true,
+            : (invitation.showLogoWatermark ?? true),
         // Watermark nama musik
         show_musik_watermark:
           typeof snapshot?.showMusikWatermark === "boolean"
             ? snapshot.showMusikWatermark
-            : invitation.showMusikWatermark ?? true,
+            : (invitation.showMusikWatermark ?? true),
         // Tema
         tema_slug: snapshot?.temaSlug || invitation.temaSlug || "tema-1",
         // Tanggal acara dari data undangan
@@ -957,14 +1073,14 @@ export const useAccountStore = defineStore("account", {
           operation: "update",
           data: patch,
           match: { editor_id: editorId },
-          notify: "Perubahan tersimpan ke database",
+          notify: "Perubahan data tersimpan",
           notifyId: "editor-save",
         });
       } catch (err) {
         console.error("saveEditorSnapshot:", err);
         return;
       }
-      // Sync in-memory store juga 
+      // Sync in-memory store juga
       Object.assign(invitation, {
         editorData: snapshot,
         judul: patch.judul,
@@ -987,14 +1103,18 @@ export const useAccountStore = defineStore("account", {
     // ── HELPERS TAMBAHAN ────────────────────────────────────────
     async linkOrderToCustomerByInvoice(invoiceCode, customerId) {
       const order = this.getOrderByInvoiceCode(invoiceCode);
-      if (!order) return { ok: false, message: "Kode invoice tidak ditemukan." };
+      if (!order)
+        return { ok: false, message: "Kode invoice tidak ditemukan." };
       const customer = this.getCustomerById(customerId);
       if (!customer) return { ok: false, message: "Customer tidak ditemukan." };
       try {
         await adminQuery({
           table: "orders",
           operation: "update",
-          data: { customer_id: customerId, email: normalizeEmail(customer.email) },
+          data: {
+            customer_id: customerId,
+            email: normalizeEmail(customer.email),
+          },
           match: { id: order.id },
         });
         order.customerId = customerId;
@@ -1009,7 +1129,12 @@ export const useAccountStore = defineStore("account", {
       const order = this.getOrderByInvoiceCode(invoiceCode);
       if (!order) return null;
       try {
-        await adminQuery({ table: "orders", operation: "update", data: patch, match: { id: order.id } });
+        await adminQuery({
+          table: "orders",
+          operation: "update",
+          data: patch,
+          match: { id: order.id },
+        });
         Object.assign(order, patch);
         return order;
       } catch (err) {
