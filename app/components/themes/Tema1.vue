@@ -7,6 +7,26 @@ import { useAccountStore } from "@/stores/useAccountStore";
 const store = useUndanganStore();
 const accountStore = useAccountStore();
 
+// ── MODE EDITOR VISUAL ──
+// editMode  : tampilan sama seperti preview, tapi klik objek TIDAK membuka modal info,
+//             melainkan memancarkan event "edit" supaya editor membuka form pengaturannya.
+// editPage  : "cover" (halaman pembuka) atau "isi" (isi undangan / drawer).
+const props = defineProps<{ editMode?: boolean; editPage?: "cover" | "isi" }>();
+const emit = defineEmits<{
+  (e: "edit", key: string): void;
+  (e: "edit-image", field: string): void;
+  (e: "edit-text", payload: {
+    value: string;
+    multiline: boolean;
+    commit: (v: string) => void;
+    label?: string;
+    placeholder?: string;
+    link?: { label: string; placeholder?: string; value: string; commit: (v: string) => void };
+    remove?: () => void;
+  }): void;
+}>();
+const isEditMode = computed(() => !!props.editMode);
+
 // ── SOUND EFFECTS ──
 // Suara pop/bubble ala game
 // PENTING (fix mobile): AudioContext baru di iOS Safari & Android Chrome
@@ -164,7 +184,7 @@ function playTypingSound() {
   osc.stop(ctx.currentTime + 0.045);
 }
 
-const isOpen = ref(false);
+const isOpen = ref(!!props.editMode && props.editPage === "isi");
 const isTransitioning = ref(false);
 // showInitialLoading selalu false — loading ditangani oleh preview/[slug].vue
 const showInitialLoading = ref(false);
@@ -174,6 +194,7 @@ const showInitialLoading = ref(false);
 watch(
   () => (store.sectionStates as any)?.opening?.active,
   (active) => {
+    if (props.editMode) return; // di editor, halaman dipilih lewat tab Cover / Isi
     if (active === false && !isOpen.value) {
       isOpen.value = true;
       showInitialLoading.value = false;
@@ -192,7 +213,7 @@ let bgAudio: HTMLAudioElement | null = null;
 watch(
   () => store.undangan.musikUrl,
   (url) => {
-    if (!url) return;
+    if (!url || props.editMode) return; // musik tidak diputar otomatis di editor
     if (bgAudio) {
       bgAudio.pause();
       bgAudio = null;
@@ -210,6 +231,38 @@ watch(musicIsOn, (on) => {
   if (on) bgAudio.play().catch(() => {});
   else bgAudio.pause();
 });
+
+watch(
+  () => props.editPage,
+  (pg) => {
+    if (props.editMode) isOpen.value = pg === "isi";
+  },
+);
+const openRsvpModal = () => {
+  modalRsvp.value = true;
+};
+const openContactModal = () => {
+  modalContact.value = true;
+};
+const onMusicClick = () => {
+  if (isEditMode.value) return emit("edit", "musik");
+  musicIsOn.value = !musicIsOn.value;
+};
+const onCoverClick = (e?: Event) => {
+  if (isEditMode.value) {
+    // editor: klik tombol = edit teks tombol (bukan membuka undangan / panel)
+    const span = (e?.currentTarget as HTMLElement | null)?.querySelector(".te-edit") as HTMLElement | null;
+    span?.click();
+    return;
+  }
+  openInvitation();
+};
+// editor: klik area kosong di cover = ganti foto couple
+const onCoverAreaClick = (e: Event) => {
+  if (!isEditMode.value) return;
+  if ((e.target as HTMLElement).closest(".te-edit, button")) return;
+  emit("edit-image", "fotoCouple");
+};
 
 const openInvitation = () => {
   unlockAudioContext();
@@ -244,6 +297,26 @@ const modalDresscode = ref(false);
 const modalMaps = ref(false);
 const modalRundown = ref(false);
 const modalContact = ref(false);
+
+// ── PETUNJUK EDITOR: elemen yang bisa diedit berkedip 5 detik setiap halaman/modal baru tampil,
+// setelah itu hanya garis cyan saat di-hover (sama seperti editor tipe halaman).
+// Class dipasang di <body> karena modal Tema 1 di-Teleport ke luar root.
+let hintTimer: ReturnType<typeof setTimeout> | null = null;
+function startHint() {
+  if (!props.editMode || typeof document === "undefined") return;
+  document.body.classList.add("te-hint");
+  if (hintTimer) clearTimeout(hintTimer);
+  hintTimer = setTimeout(() => document.body.classList.remove("te-hint"), 5000);
+}
+watch(
+  [isOpen, modalProfile, modalGift, modalGallery, modalRsvp, modalEvent, modalLoveStory, modalDresscode, modalMaps, modalRundown, modalContact],
+  () => nextTick(startHint),
+);
+onMounted(() => startHint());
+onUnmounted(() => {
+  if (hintTimer) clearTimeout(hintTimer);
+  if (typeof document !== "undefined") document.body.classList.remove("te-hint");
+});
 
 // ── Info kontak & sosial PlayMoment (footer menu panel) ──
 // Ganti value di sini kalau nomor/username berubah
@@ -463,7 +536,7 @@ const events = computed(() => [
       (store.sectionContents as any).acara?.mapsAkad || "Lihat di Google Maps",
   },
   {
-    name: "Resepsi",
+    name: (store.sectionContents as any).acara?.judulResepsi || "Resepsi",
     date: store.undangan.tanggalResepsi || "Sabtu, 12 Juli 2025",
     time: store.undangan.waktuResepsi || "11.00 - 14.00 WIB",
     location: store.undangan.lokasiResepsi || "Gedung Serbaguna Bahagia",
@@ -742,6 +815,13 @@ onMounted(async () => {
   updateCountdown();
   countdownTimer = setInterval(updateCountdown, 1000);
 
+  // ── Mode editor: tanpa loading, tanpa auto-popup; halaman ditentukan tab Cover / Isi
+  if (props.editMode) {
+    showInitialLoading.value = false;
+    isOpen.value = props.editPage === "isi";
+    return;
+  }
+
   // ── Jika section opening dinonaktifkan → langsung buka tanpa cover
   // Pakai nextTick agar store sudah ter-hydrate sepenuhnya
   await nextTick();
@@ -811,6 +891,7 @@ const showWelcomeBubble = ref(false);
 const showWelcomeModal = ref(false);
 // Tampilkan menu panel & notif lampu setelah undangan dibuka
 const onAfterOpen = () => {
+  if (props.editMode) return;
   showMenuPanel.value = true;
   showWelcomeBubble.value = true;
   // Setelah 3.5 detik, sembunyikan welcome bubble → tampil ucapan tamu
@@ -883,6 +964,10 @@ function assetSectionKey(key: string): string {
 }
 
 const clickAsset = (key: string) => {
+  if (isEditMode.value && key === "gallery") {
+    emit("edit", "galeri"); // galeri = foto, diedit lewat editor foto
+    return;
+  }
   playClickSound();
   switch (key) {
     case "profile":
@@ -926,6 +1011,216 @@ function closeModal(setter: () => void) {
   setter();
 }
 
+
+// ── EDIT LANGSUNG DI MODAL (mode editor) ─────────────────────────────
+// Modal tampil 100% sama seperti preview; bedanya teks bisa diklik & diubah.
+// Spec: "und.field" | "sec.section.key" | "ig.bride|groom"
+//       ["item", section, key, index, prop] | ["arr", section, key, index]
+function itemFallback(section: string, key: string): any[] {
+  if (section === "lovestory" && key === "items") return LoveStorys.value as any[];
+  if (section === "dresscode" && key === "colors") return dresscode.value.colors as any[];
+  return [];
+}
+function editRead(spec: any): string {
+  const sp: any[] = Array.isArray(spec) ? spec : String(spec).split(".");
+  const [kind, a, b] = sp;
+  const sc = store.sectionContents as any;
+  if (kind === "und") return String((store.undangan as any)[a] ?? "");
+  if (kind === "ig")
+    return String((store.undangan as any)[a === "bride" ? "instagramBride" : "instagramGroom"] ?? "");
+  if (kind === "sec") {
+    const v = String(sc?.[a]?.[b] ?? "");
+    return v === "https" ? "" : v;
+  }
+  return "";
+}
+function editWrite(spec: any, val: string) {
+  const sp: any[] = Array.isArray(spec) ? spec : String(spec).split(".");
+  const [kind, a, b, c, d] = sp;
+  const sc = store.sectionContents as any;
+  if (kind === "und") {
+    (store.undangan as any)[a] = val;
+  } else if (kind === "ig") {
+    const clean = val
+      .replace(/^@/, "")
+      .replace(/^https?:\/\/(www\.)?instagram\.com\//i, "")
+      .trim();
+    (store.undangan as any)[a === "bride" ? "instagramBride" : "instagramGroom"] = clean;
+  } else if (kind === "sec") {
+    if (!sc[a]) sc[a] = {};
+    sc[a][b] = val;
+    if (a === "quotes" && b === "text") sc[a].text2 = ""; // ayat digabung jadi satu
+  } else if (kind === "item") {
+    if (!sc[a]) sc[a] = {};
+    const cur = sc[a][b];
+    const base: any[] = Array.isArray(cur) && cur.length ? cur : itemFallback(a, b);
+    const arr = base.map((x: any) => ({ ...x }));
+    arr[c] = { ...(arr[c] || {}), [d]: val };
+    sc[a][b] = arr;
+  } else if (kind === "arr") {
+    if (!sc[a]) sc[a] = {};
+    const cur = sc[a][b];
+    const base: any[] = Array.isArray(cur) && cur.length ? cur : itemFallback(a, b);
+    const arr = [...base];
+    arr[c] = val;
+    sc[a][b] = arr;
+  }
+}
+// tambah / hapus item list di modal (Love Story, Rundown)
+function editAddItem(section: string, key: string, blank: any) {
+  const sc = store.sectionContents as any;
+  if (!sc[section]) sc[section] = {};
+  const cur = sc[section][key];
+  const base: any[] = Array.isArray(cur) && cur.length ? cur : itemFallback(section, key);
+  sc[section][key] = [...base.map((x: any) => ({ ...x })), { ...blank }];
+}
+function editRemoveItem(section: string, key: string, index: number) {
+  const sc = store.sectionContents as any;
+  if (!sc[section]) sc[section] = {};
+  const cur = sc[section][key];
+  const base: any[] = Array.isArray(cur) && cur.length ? cur : itemFallback(section, key);
+  const arr = base.map((x: any) => ({ ...x }));
+  arr.splice(index, 1);
+  sc[section][key] = arr;
+}
+
+// v-edit="spec"  → klik teks (mode editor) membuka modal edit di editor.
+// Nilai disimpan lewat callback commit → editWrite(spec, nilai).
+// ── ELEMEN YANG DIHAPUS PENGGUNA ──
+// Disimpan di store.sectionContents.hiddenEls = { [spec]: label }. Berlaku di editor, preview, dan undangan tamu.
+// Elemen hanya disembunyikan (bisa dikembalikan lewat tombol "Dihapus" di editor).
+const hidVer = ref(0);
+const editEls = new Set<any>(); // semua elemen v-edit yang sedang tampil
+watch(
+  () => (store.sectionContents as any)?.hiddenEls,
+  () => {
+    hidVer.value++;
+    // terapkan langsung ke elemen yang sedang tampil (tidak perlu tutup-buka modal)
+    editEls.forEach((el) => applyHidden(el, el.__editSpec));
+  },
+  { deep: true },
+);
+function isElHidden(spec: any): boolean {
+  if (typeof spec !== "string") return false;
+  const m = (store.sectionContents as any)?.hiddenEls;
+  return !!m && Object.prototype.hasOwnProperty.call(m, spec);
+}
+function hideEl(spec: string, label: string) {
+  const sc = store.sectionContents as any;
+  if (!sc.hiddenEls) sc.hiddenEls = {};
+  sc.hiddenEls[spec] = (label || spec).slice(0, 40);
+}
+// Tombol/link yang hanya berisi satu teks ikut disembunyikan utuh (bukan sisa tombol kosong)
+function hideTarget(el: any): any {
+  const host = el.closest?.("a, button");
+  if (host && host.querySelectorAll("[data-vedit]").length <= 1) return host;
+  return el;
+}
+function applyHidden(el: any, spec: any) {
+  const tgt = hideTarget(el);
+  if (isElHidden(spec)) tgt.setAttribute("data-el-hidden", "1");
+  else tgt.removeAttribute("data-el-hidden");
+}
+
+// v-edit="spec"  → klik teks (mode editor) membuka modal edit di editor.
+// Nilai disimpan lewat callback commit → editWrite(spec, nilai).
+const vEdit = {
+  unmounted(el: any) {
+    editEls.delete(el);
+  },
+  mounted(el: any, binding: any) {
+    el.__editSpec = binding.value;
+    el.setAttribute("data-vedit", "");
+    editEls.add(el);
+    nextTick(() => applyHidden(el, el.__editSpec));
+    if (!props.editMode) return;
+    el.classList.add("te-edit");
+    const openEditor = () => {
+      const spec = el.__editSpec;
+      const text = (el.innerText || "").replace(/\u00a0/g, " ").trim();
+      const linkSpec = el.getAttribute("data-link-spec");
+      const canRemove = typeof spec === "string" && !el.hasAttribute("data-nodelete");
+      emit("edit-text", {
+        value: text,
+        multiline: /\n/.test(el.innerText || "") || (!linkSpec && text.length > 60),
+        label: el.getAttribute("data-label") || undefined,
+        placeholder: el.getAttribute("data-placeholder") || undefined,
+        // jangan menyimpan teks bawaan kalau tidak diubah
+        commit: (v: string) => { if (v !== text) editWrite(spec, v); },
+        link: linkSpec
+          ? {
+              label: el.getAttribute("data-link-label") || "Link",
+              placeholder: el.getAttribute("data-link-placeholder") || "https://",
+              value: editRead(linkSpec),
+              commit: (v: string) => editWrite(linkSpec, v),
+            }
+          : undefined,
+        remove: canRemove ? () => hideEl(spec, el.getAttribute("data-label") || text) : undefined,
+      });
+    };
+    el.addEventListener("click", (e: Event) => {
+      e.preventDefault();
+      e.stopPropagation();
+      openEditor();
+    });
+    // Tombol/link yang membungkus teks ini: klik di tepinya juga membuka editor
+    // (jangan sampai membuka link / menjalankan aksi tombol di mode editor)
+    nextTick(() => {
+      const host = hideTarget(el);
+      if (host === el) return;
+      host.addEventListener(
+        "click",
+        (e: Event) => {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          openEditor();
+        },
+        true,
+      );
+    });
+  },
+  updated(el: any, binding: any) {
+    el.__editSpec = binding.value;
+    applyHidden(el, el.__editSpec);
+  },
+};
+// v-edit-img="'fotoBride'" → klik gambar membuka pemilih foto editor
+const vEditImg = {
+  mounted(el: any, binding: any) {
+    if (!props.editMode) return;
+    el.__imgField = binding.value;
+    el.classList.add("te-edit-img");
+    el.addEventListener("click", (e: Event) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const f = String(el.__imgField || "");
+      if (f.startsWith("lovestory:")) {
+        // pastikan item bawaan (contoh) ikut tersimpan sebelum fotonya diganti
+        const idx = Number(f.split(":")[1]);
+        editWrite(["item", "lovestory", "items", idx, "image_url"], el.getAttribute("src") || "");
+      }
+      emit("edit-image", f);
+    });
+  },
+  updated(el: any, binding: any) {
+    el.__imgField = binding.value;
+  },
+};
+
+// Ayat/quotes: satu teks utuh (text + text2 lama digabung supaya tidak terpisah)
+const quotesFull = computed(() => {
+  const q = (store.sectionContents as any)?.quotes;
+  const joined = [q?.text, q?.text2].filter(Boolean).join(" ");
+  return (
+    joined ||
+    "Dan di antara tanda-tanda (kebesaran)-Nya ialah Dia menciptakan pasangan-pasangan untukmu dari jenismu sendiri agar kamu merasa tenteram kepadanya, dan Dia menjadikan di antaramu rasa kasih dan sayang."
+  );
+});
+
+// Teks bawaan yang bisa diganti pembuat undangan (fallback ke teks default)
+const scText = (section: string, key: string, def: string) =>
+  (store.sectionContents as any)?.[section]?.[key] || def;
+
 // ── FIELD VISIBILITY helper
 // Baca sectionStates[sectionKey].fields[fieldKey]
 // Default: true (tampil) jika belum pernah diset
@@ -945,6 +1240,8 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
       '--c-border': store.customColors.border || '#1a2e45',
     }"
     class="invitation-root"
+    :class="{ 'edit-mode': isEditMode }"
+    :data-hv="hidVer"
   >
     <div
       class="drawer"
@@ -1006,7 +1303,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
         </button>
         <!-- Musik -->
         <button
-          v-if="store.musikAktif"
+          v-if="isEditMode || store.musikAktif"
           class="side-btn side-btn--active"
           :style="{
             '--btn-color': store.customColors.tombol || '#7c3aed',
@@ -1014,7 +1311,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
           }"
           @mouseenter="playHoverSound()"
           @click="
-            musicIsOn = !musicIsOn;
+            onMusicClick();
             playClickSound();
           "
           :title="musicIsOn ? 'Matikan Musik' : 'Nyalakan Musik'"
@@ -1047,7 +1344,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
         </button>
         <!-- Contact -->
         <button
-          v-if="store.sectionStates.contact?.active !== false"
+          v-if="isEditMode || store.sectionStates.contact?.active !== false"
           class="side-btn side-btn--active"
           :style="{
             '--btn-color': store.customColors.tombol || '#7c3aed',
@@ -1055,7 +1352,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
           }"
           @mouseenter="playHoverSound()"
           @click="
-            modalContact = true;
+            openContactModal();
             playClickSound();
           "
           title="Hubungi Kami"
@@ -1075,9 +1372,15 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
       <template v-for="asset in template.assets" :key="asset.key">
         <img
           v-if="
+            isEditMode ||
             store.sectionStates[assetSectionKey(asset.key)]?.active !== false
           "
           :src="asset.Image_url"
+          :class="{
+            'edit-inactive':
+              isEditMode &&
+              store.sectionStates[assetSectionKey(asset.key)]?.active === false,
+          }"
           @click.prevent="clickAsset(asset.key)"
           @mouseenter="playHoverSound()"
           :style="[
@@ -1129,6 +1432,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
 
       <!-- ══ TOMBOL HAMBURGER MENU (pojok kiri atas) ══ -->
       <button
+        v-if="!isEditMode"
         class="hamburger-btn"
         :style="{
           background: store.customColors.tombol || '#7c3aed',
@@ -1197,7 +1501,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
             borderColor: store.customColors.border || '#1a2e45',
           }"
           @click="
-            modalRsvp = true;
+            openRsvpModal();
             playClickSound();
           "
           @mouseenter="playHoverSound()"
@@ -1240,7 +1544,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
             borderColor: store.customColors.border || '#1a2e45',
           }"
           @click="
-            modalRsvp = true;
+            openRsvpModal();
             playClickSound();
           "
           @mouseenter="playHoverSound()"
@@ -1737,7 +2041,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                 class="modal-custom-header"
                 :style="{ background: store.customColors.popup || '#1a2e45' }"
               >
-                <span class="modal-custom-header-title">{{
+                <span class="modal-custom-header-title" v-edit="'sec.mempelai.judulModal'">{{
                   (store.sectionContents as any).mempelai?.judulModal ||
                   "Profil Mempelai"
                 }}</span>
@@ -1751,7 +2055,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
               </div>
               <div class="modal-body-inner mp-new-body">
                 <!-- Deskripsi / intro -->
-                <p class="mp-new-intro" v-if="isVisible('mempelai', 'mempelaiDesc')">
+                <p class="mp-new-intro" v-edit="'sec.mempelai.desc'" v-if="isVisible('mempelai', 'mempelaiDesc')">
                   {{
                     (store.sectionContents as any).mempelai?.desc ||
                     "Dua pribadi yang berbeda, tapi saling melengkapi dalam satu cerita"
@@ -1765,21 +2069,14 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                 >
                   <div class="mp-new-quotes-box">
                     <p class="mp-new-quotes-text" v-if="isVisible('quotes', 'quotesText')">
-                      "{{
-                        (store.sectionContents as any).quotes?.text ||
-                        "Dan di antara tanda-tanda (kebesaran)-Nya ialah Dia menciptakan pasangan-pasangan untukmu dari jenismu sendiri"
-                      }}
-                      {{
-                        (store.sectionContents as any).quotes?.text2 ||
-                        "agar kamu merasa tenteram kepadanya, dan Dia menjadikan di antaramu rasa kasih dan sayang."
-                      }}"
+                      "<span v-edit="'sec.quotes.text'">{{ quotesFull }}</span>"
                     </p>
                     <p class="mp-new-quotes-source" v-if="isVisible('quotes', 'quotesSource')">
                       —
-                      {{
+                      <span v-edit="'sec.quotes.source'">{{
                         (store.sectionContents as any).quotes?.source ||
                         "QS. Ar-Rum: 21"
-                      }}
+                      }}</span>
                     </p>
                   </div>
                 </div>
@@ -1788,17 +2085,18 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                 <div class="mp-new-card mp-new-card--bride">
                   <div class="mp-new-card-photo-wrap" v-if="isVisible('mempelai', 'fotoBride')">
                     <img
+                      v-edit-img="'fotoBride'"
                       :src="profiles[0].image_url"
                       alt="The Bride"
                       class="mp-new-card-photo"
                     />
                   </div>
                   <div class="mp-new-card-info">
-                    <h4 class="mp-new-card-label" v-if="isVisible('mempelai', 'brideLabelSub')">{{ profiles[0].label }}</h4>
-                    <h2 class="mp-new-card-name" v-if="isVisible('mempelai', 'nama1')">
+                    <h4 class="mp-new-card-label" v-edit="'sec.bride.labelSub'" v-if="isVisible('mempelai', 'brideLabelSub')">{{ profiles[0].label }}</h4>
+                    <h2 class="mp-new-card-name" v-edit="'sec.bride.namaLengkap'" v-if="isVisible('mempelai', 'nama1')">
                       {{ profiles[0].namaLengkap || profiles[0].name }}
                     </h2>
-                    <p class="mp-new-card-bio" v-if="isVisible('mempelai', 'brideOrangTua')">
+                    <p class="mp-new-card-bio" v-edit="'sec.bride.orangTua'" v-if="isVisible('mempelai', 'brideOrangTua')">
                       {{
                         profiles[0].bio || "Putri dari Bapak ... dan Ibu ..."
                       }}
@@ -1811,13 +2109,14 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                       "
                       target="_blank"
                       rel="noopener noreferrer"
+                      v-edit="'sec.bride.igLabel'" data-label="Tombol Instagram" data-link-spec="ig.bride" data-link-label="Akun / link Instagram" data-link-placeholder="username atau instagram.com/..."
                       class="mp-new-card-ig mp-new-card-ig--bride"
                       @click="playClickSound()"
                       :style="{
                         borderColor: 'var(--c-border)',
                         color: 'var(--c-border)',
                       }"
-                      >{{ profiles[0].instagram }}</a
+                      >{{ (store.sectionContents as any).bride?.igLabel || profiles[0].instagram }}</a
                     >
                   </div>
                 </div>
@@ -1826,17 +2125,18 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                 <div class="mp-new-card mp-new-card--groom">
                   <div class="mp-new-card-photo-wrap" v-if="isVisible('mempelai', 'fotoGroom')">
                     <img
+                      v-edit-img="'fotoGroom'"
                       :src="profiles[1].image_url"
                       alt="The Groom"
                       class="mp-new-card-photo"
                     />
                   </div>
                   <div class="mp-new-card-info">
-                    <h4 class="mp-new-card-label" v-if="isVisible('mempelai', 'groomLabelSub')">{{ profiles[1].label }}</h4>
-                    <h2 class="mp-new-card-name" v-if="isVisible('mempelai', 'nama2')">
+                    <h4 class="mp-new-card-label" v-edit="'sec.groom.labelSub'" v-if="isVisible('mempelai', 'groomLabelSub')">{{ profiles[1].label }}</h4>
+                    <h2 class="mp-new-card-name" v-edit="'sec.groom.namaLengkap'" v-if="isVisible('mempelai', 'nama2')">
                       {{ profiles[1].namaLengkap || profiles[1].name }}
                     </h2>
-                    <p class="mp-new-card-bio" v-if="isVisible('mempelai', 'groomOrangTua')">
+                    <p class="mp-new-card-bio" v-edit="'sec.groom.orangTua'" v-if="isVisible('mempelai', 'groomOrangTua')">
                       {{
                         profiles[1].bio || "Putra dari Bapak ... dan Ibu ..."
                       }}
@@ -1849,13 +2149,14 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                       "
                       target="_blank"
                       rel="noopener noreferrer"
+                      v-edit="'sec.groom.igLabel'" data-label="Tombol Instagram" data-link-spec="ig.groom" data-link-label="Akun / link Instagram" data-link-placeholder="username atau instagram.com/..."
                       class="mp-new-card-ig mp-new-card-ig--groom"
                       @click="playClickSound()"
                       :style="{
                         borderColor: 'var(--c-border)',
                         color: 'var(--c-border)',
                       }"
-                      >{{ profiles[1].instagram }}</a
+                      >{{ (store.sectionContents as any).groom?.igLabel || profiles[1].instagram }}</a
                     >
                   </div>
                 </div>
@@ -1876,7 +2177,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                 class="modal-custom-header"
                 :style="{ background: store.customColors.popup || '#1a2e45' }"
               >
-                <span class="modal-custom-header-title">Acara</span>
+                <span class="modal-custom-header-title" v-edit="'sec.acara.judulModal'">{{ (store.sectionContents as any).acara?.judulModal || "Acara" }}</span>
                 <button
                   class="modal-custom-close"
                   @click="closeModal(() => (modalEvent = false))"
@@ -1887,7 +2188,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
               </div>
               <div class="modal-body-inner">
                 <!-- Deskripsi acara — selalu tampil -->
-                <p class="text-sm text-gray-500 text-center italic mb-3" v-if="isVisible('acara', 'acaraDesc')">
+                <p class="text-sm text-gray-500 text-center italic mb-3" v-edit="'sec.acara.desc'" v-if="isVisible('acara', 'acaraDesc')">
                   {{
                     (store.sectionContents as any).acara?.desc ||
                     "Merupakan suatu kehormatan dan kebahagiaan bagi kami apabila Bapak/Ibu/Saudara/i berkenan hadir."
@@ -1909,32 +2210,42 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                       <span class="countdown-num">{{
                         String(countdownTime.days).padStart(2, "0")
                       }}</span>
-                      <span class="countdown-lbl">Hari</span>
+                      <span class="countdown-lbl" v-edit="'sec.acara.lblHari'">{{ scText("acara", "lblHari", "Hari") }}</span>
                     </div>
                     <div class="countdown-sep">:</div>
                     <div class="countdown-cell">
                       <span class="countdown-num">{{
                         String(countdownTime.hours).padStart(2, "0")
                       }}</span>
-                      <span class="countdown-lbl">Jam</span>
+                      <span class="countdown-lbl" v-edit="'sec.acara.lblJam'">{{ scText("acara", "lblJam", "Jam") }}</span>
                     </div>
                     <div class="countdown-sep">:</div>
                     <div class="countdown-cell">
                       <span class="countdown-num">{{
                         String(countdownTime.minutes).padStart(2, "0")
                       }}</span>
-                      <span class="countdown-lbl">Menit</span>
+                      <span class="countdown-lbl" v-edit="'sec.acara.lblMenit'">{{ scText("acara", "lblMenit", "Menit") }}</span>
                     </div>
                     <div class="countdown-sep">:</div>
                     <div class="countdown-cell">
                       <span class="countdown-num">{{
                         String(countdownTime.seconds).padStart(2, "0")
                       }}</span>
-                      <span class="countdown-lbl">Detik</span>
+                      <span class="countdown-lbl" v-edit="'sec.acara.lblDetik'">{{ scText("acara", "lblDetik", "Detik") }}</span>
                     </div>
                   </div>
                 </div>
 
+                <div v-if="isEditMode" class="te-countdown">
+                  <label>
+                    ⏱ Tanggal &amp; jam countdown
+                    <input
+                      type="datetime-local"
+                      :value="countdownTarget"
+                      @input="editWrite('sec.acara.countdownTarget', ($event.target as HTMLInputElement).value)"
+                    />
+                  </label>
+                </div>
                 <div class="space-y-3">
                   <div
                     v-for="(event, i) in events"
@@ -1944,6 +2255,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                     <div class="text-center mb-3">
                       <h3
                         class="text-lg font-semibold tracking-wide modal-section-item-title"
+                        v-edit="i === 0 ? 'sec.acara.judulAkad' : 'sec.acara.judulResepsi'"
                       >
                         {{ event.name }}
                       </h3>
@@ -1951,18 +2263,18 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                     </div>
                     <div class="space-y-2 text-sm text-gray-700">
                       <div class="flex items-center justify-center gap-2" v-if="i === 0 ? isVisible('acara', 'tanggalAkad') : isVisible('acara', 'tanggalResepsi')">
-                        <span>📅</span> {{ event.date }}
+                        <span>📅</span> <span v-edit="i === 0 ? 'und.tanggalAkad' : 'und.tanggalResepsi'">{{ event.date }}</span>
                       </div>
                       <div class="flex items-center justify-center gap-2" v-if="i === 0 ? isVisible('acara', 'waktuAkad') : isVisible('acara', 'waktuResepsi')">
-                        <span>🕐</span> {{ event.time }}
+                        <span>🕐</span> <span v-edit="i === 0 ? 'und.waktuAkad' : 'und.waktuResepsi'">{{ event.time }}</span>
                       </div>
                       <div
                         class="flex items-center justify-center gap-2 font-medium"
                         v-if="i === 0 ? isVisible('acara', 'lokasiAkad') : isVisible('acara', 'lokasiResepsi')"
                       >
-                        <span>📍</span> {{ event.location }}
+                        <span>📍</span> <span v-edit="i === 0 ? 'und.lokasiAkad' : 'und.lokasiResepsi'">{{ event.location }}</span>
                       </div>
-                      <div class="text-center text-sm text-gray-500 px-4" v-if="i === 0 ? isVisible('acara', 'alamatAkad') : isVisible('acara', 'alamatResepsi')">
+                      <div class="text-center text-sm text-gray-500 px-4" v-edit="i === 0 ? 'und.alamatAkad' : 'und.alamatResepsi'" v-if="i === 0 ? isVisible('acara', 'alamatAkad') : isVisible('acara', 'alamatResepsi')">
                         {{ event.address }}
                       </div>
                     </div>
@@ -1977,7 +2289,14 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                         background: store.customColors.tombol || '#7c3aed',
                       }"
                     >
-                      {{ event.mapsText }}
+                      <span
+                        v-edit="i === 0 ? 'sec.acara.mapsAkad' : 'sec.acara.mapsResepsi'"
+                        data-label="Tombol Maps"
+                        :data-link-spec="i === 0 ? 'und.linkMapsAkad' : 'und.linkMapsResepsi'"
+                        data-link-label="Link Google Maps"
+                        data-link-placeholder="https://maps.app.goo.gl/..."
+                        >{{ event.mapsText }}</span
+                      >
                     </a>
                   </div>
                 </div>
@@ -1998,7 +2317,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                 class="modal-custom-header"
                 :style="{ background: store.customColors.popup || '#1a2e45' }"
               >
-                <span class="modal-custom-header-title">{{
+                <span class="modal-custom-header-title" v-edit="'sec.lovestory.judul'">{{
                   (store.sectionContents as any).lovestory?.judul ||
                   "Love Story"
                 }}</span>
@@ -2011,12 +2330,13 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                 </button>
               </div>
               <div class="modal-body-inner">
-                <p class="text-sm text-gray-500 mb-4 text-center italic">
+                <p class="text-sm text-gray-500 mb-4 text-center italic" v-edit="'sec.lovestory.desc'">
                   {{
                     (store.sectionContents as any).lovestory?.desc ||
                     "Perjalanan cinta kami yang indah menuju hari bahagia."
                   }}
                 </p>
+                <button v-if="isEditMode" class="te-add" @click="editAddItem('lovestory', 'items', { title: 'Judul momen', description: 'Ceritakan momennya...', date: '2024-01-01', image_url: '' })">＋ Tambah momen</button>
 
                 <!-- ── Layout: foto-atas (default) ── -->
                 <div
@@ -2028,18 +2348,20 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                     :key="i"
                     class="modal-story-item"
                   >
-                    <div class="modal-story-date-badge">{{ story.date }}</div>
+                    <button v-if="isEditMode" class="te-del" title="Hapus momen" @click.stop="editRemoveItem('lovestory', 'items', i)">✕</button>
+                    <div class="modal-story-date-badge" v-edit="['item','lovestory','items',i,'date']">{{ story.date }}</div>
                     <img
                       v-if="story.image_url"
+                      v-edit-img="'lovestory:' + i"
                       :src="story.image_url"
                       alt="foto love story"
                       class="modal-story-img"
                     />
                     <div class="modal-story-content">
-                      <div class="modal-story-title">
+                      <div class="modal-story-title" v-edit="['item','lovestory','items',i,'title']">
                         {{ story.title }}
                       </div>
-                      <div class="modal-story-desc">
+                      <div class="modal-story-desc" v-edit="['item','lovestory','items',i,'description']">
                         {{ story.description }}
                       </div>
                     </div>
@@ -2056,19 +2378,21 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                     :key="i"
                     class="modal-story-item modal-story-item--row"
                   >
+                    <button v-if="isEditMode" class="te-del" title="Hapus momen" @click.stop="editRemoveItem('lovestory', 'items', i)">✕</button>
                     <div class="modal-story-content modal-story-content--flex">
-                      <div class="modal-story-date-inline">
+                      <div class="modal-story-date-inline" v-edit="['item','lovestory','items',i,'date']">
                         {{ story.date }}
                       </div>
-                      <div class="modal-story-title">
+                      <div class="modal-story-title" v-edit="['item','lovestory','items',i,'title']">
                         {{ story.title }}
                       </div>
-                      <div class="modal-story-desc">
+                      <div class="modal-story-desc" v-edit="['item','lovestory','items',i,'description']">
                         {{ story.description }}
                       </div>
                     </div>
                     <img
                       v-if="story.image_url"
+                      v-edit-img="'lovestory:' + i"
                       :src="story.image_url"
                       alt="foto love story"
                       class="modal-story-img modal-story-img--side"
@@ -2086,20 +2410,22 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                     :key="i"
                     class="modal-story-item modal-story-item--row"
                   >
+                    <button v-if="isEditMode" class="te-del" title="Hapus momen" @click.stop="editRemoveItem('lovestory', 'items', i)">✕</button>
                     <img
                       v-if="story.image_url"
+                      v-edit-img="'lovestory:' + i"
                       :src="story.image_url"
                       alt="foto love story"
                       class="modal-story-img modal-story-img--side"
                     />
                     <div class="modal-story-content modal-story-content--flex">
-                      <div class="modal-story-date-inline">
+                      <div class="modal-story-date-inline" v-edit="['item','lovestory','items',i,'date']">
                         {{ story.date }}
                       </div>
-                      <div class="modal-story-title">
+                      <div class="modal-story-title" v-edit="['item','lovestory','items',i,'title']">
                         {{ story.title }}
                       </div>
-                      <div class="modal-story-desc">
+                      <div class="modal-story-desc" v-edit="['item','lovestory','items',i,'description']">
                         {{ story.description }}
                       </div>
                     </div>
@@ -2116,15 +2442,16 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                     :key="i"
                     class="modal-story-item modal-story-item--text"
                   >
+                    <button v-if="isEditMode" class="te-del" title="Hapus momen" @click.stop="editRemoveItem('lovestory', 'items', i)">✕</button>
                     <div class="modal-story-text-header">
-                      <div class="modal-story-title">
+                      <div class="modal-story-title" v-edit="['item','lovestory','items',i,'title']">
                         {{ story.title }}
                       </div>
-                      <span class="modal-story-date-chip">{{
+                      <span class="modal-story-date-chip" v-edit="['item','lovestory','items',i,'date']">{{
                         story.date
                       }}</span>
                     </div>
-                    <div class="modal-story-desc">
+                    <div class="modal-story-desc" v-edit="['item','lovestory','items',i,'description']">
                       {{ story.description }}
                     </div>
                   </div>
@@ -2140,20 +2467,21 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                     :key="i"
                     class="modal-story-item modal-story-item--quote"
                   >
+                    <button v-if="isEditMode" class="te-del" title="Hapus momen" @click.stop="editRemoveItem('lovestory', 'items', i)">✕</button>
                     <div
                       class="modal-story-quote-mark"
                       :style="{ color: store.customColors.tombol || '#7c3aed' }"
                     >
                       "
                     </div>
-                    <div class="modal-story-title modal-story-title--quote">
+                    <div class="modal-story-title modal-story-title--quote" v-edit="['item','lovestory','items',i,'title']">
                       {{ story.title }}
                     </div>
-                    <div class="modal-story-desc modal-story-desc--quote">
+                    <div class="modal-story-desc modal-story-desc--quote" v-edit="['item','lovestory','items',i,'description']">
                       {{ story.description }}
                     </div>
                     <div class="modal-story-quote-footer">
-                      — {{ story.date }}
+                      — <span v-edit="['item','lovestory','items',i,'date']">{{ story.date }}</span>
                     </div>
                   </div>
                 </div>
@@ -2168,6 +2496,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                     :key="i"
                     class="modal-story-vt-item"
                   >
+                    <button v-if="isEditMode" class="te-del" title="Hapus momen" @click.stop="editRemoveItem('lovestory', 'items', i)">✕</button>
                     <div
                       class="modal-story-vt-dot"
                       :style="{
@@ -2187,13 +2516,13 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                         :style="{
                           color: store.customColors.tombol || '#7c3aed',
                         }"
-                      >
+                       v-edit="['item','lovestory','items',i,'date']">
                         {{ story.date }}
                       </div>
-                      <div class="modal-story-title">
+                      <div class="modal-story-title" v-edit="['item','lovestory','items',i,'title']">
                         {{ story.title }}
                       </div>
-                      <div class="modal-story-desc">
+                      <div class="modal-story-desc" v-edit="['item','lovestory','items',i,'description']">
                         {{ story.description }}
                       </div>
                     </div>
@@ -2207,18 +2536,20 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                     :key="i"
                     class="modal-story-item"
                   >
-                    <div class="modal-story-date-badge">{{ story.date }}</div>
+                    <button v-if="isEditMode" class="te-del" title="Hapus momen" @click.stop="editRemoveItem('lovestory', 'items', i)">✕</button>
+                    <div class="modal-story-date-badge" v-edit="['item','lovestory','items',i,'date']">{{ story.date }}</div>
                     <img
                       v-if="story.image_url"
+                      v-edit-img="'lovestory:' + i"
                       :src="story.image_url"
                       alt="foto love story"
                       class="modal-story-img"
                     />
                     <div class="modal-story-content">
-                      <div class="modal-story-title">
+                      <div class="modal-story-title" v-edit="['item','lovestory','items',i,'title']">
                         {{ story.title }}
                       </div>
-                      <div class="modal-story-desc">
+                      <div class="modal-story-desc" v-edit="['item','lovestory','items',i,'description']">
                         {{ story.description }}
                       </div>
                     </div>
@@ -2241,7 +2572,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                 class="modal-custom-header"
                 :style="{ background: store.customColors.popup || '#1a2e45' }"
               >
-                <span class="modal-custom-header-title">{{
+                <span class="modal-custom-header-title" v-edit="'sec.rsvp.judul'">{{
                   rsvpConfig.judul
                 }}</span>
                 <button
@@ -2253,16 +2584,17 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                 </button>
               </div>
               <div class="modal-body-inner">
+                <button v-if="isEditMode" class="te-pill" @click.stop="emit('edit', 'rsvp-fields')">⚙ Atur kolom form RSVP</button>
                 <!-- Deskripsi & batas konfirmasi -->
                 <div
-                  v-if="rsvpConfig.desc || rsvpConfig.batas"
+                  v-if="rsvpConfig.desc || rsvpConfig.batas || isEditMode"
                   class="mb-4 text-sm text-gray-500"
                 >
-                  <p v-if="rsvpConfig.desc">
+                  <p v-if="rsvpConfig.desc || isEditMode" v-edit="'sec.rsvp.desc'">
                     {{ rsvpConfig.desc }}
                   </p>
-                  <p v-if="rsvpConfig.batas" class="mt-1">
-                    Batas konfirmasi: <strong>{{ rsvpConfig.batas }}</strong>
+                  <p v-if="rsvpConfig.batas || isEditMode" class="mt-1">
+                    <span v-edit="'sec.rsvp.lblBatas'">{{ scText("rsvp", "lblBatas", "Batas konfirmasi:") }}</span> <strong v-edit="'sec.rsvp.batasKonfirmasi'">{{ rsvpConfig.batas }}</strong>
                   </p>
                 </div>
 
@@ -2402,7 +2734,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                     }"
                     @mouseenter="playHoverSound()"
                   >
-                    {{ rsvpConfig.btnText }}
+                    <span v-edit="'sec.rsvp.btnText'" data-nodelete>{{ rsvpConfig.btnText }}</span>
                   </button>
                 </form>
 
@@ -2464,7 +2796,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                 class="modal-custom-header"
                 :style="{ background: store.customColors.popup || '#1a2e45' }"
               >
-                <span class="modal-custom-header-title">{{
+                <span class="modal-custom-header-title" v-edit="'sec.gift.judul'">{{
                   (store.sectionContents as any).gift?.judul || "Amplop Digital"
                 }}</span>
                 <button
@@ -2476,7 +2808,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                 </button>
               </div>
               <div class="modal-body-inner">
-                <p class="text-sm text-gray-500 mb-4 leading-relaxed" v-if="isVisible('gift', 'giftDesc')">
+                <p class="text-sm text-gray-500 mb-4 leading-relaxed" v-edit="'sec.gift.desc'" v-if="isVisible('gift', 'giftDesc')">
                   {{
                     (store.sectionContents as any).gift?.desc ||
                     "Doa restu Anda merupakan karunia yang sangat berarti bagi kami. Namun jika ingin memberikan tanda kasih, Anda dapat melalui rekening berikut."
@@ -2509,14 +2841,15 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                           ></div>
                         </div>
                         <img
+                          v-edit-img="'logoBank'"
                           v-if="gift.image_url && isVisible('gift', 'logoBank')"
                           :src="gift.image_url"
                           alt="logo bank"
                           class="gift-bank-logo"
                         />
                       </div>
-                      <div class="gift-bank-name" v-if="isVisible('gift', 'namaBankRekening')">{{ gift.bank }}</div>
-                      <div class="gift-bank-number" v-if="isVisible('gift', 'nomorRekening')">
+                      <div class="gift-bank-name" v-edit="'und.namaBankRekening'" v-if="isVisible('gift', 'namaBankRekening')">{{ gift.bank }}</div>
+                      <div class="gift-bank-number" v-edit="'und.nomorRekening'" v-if="isVisible('gift', 'nomorRekening')">
                         {{ gift.account_number }}
                       </div>
                       <!-- Tombol salin di dalam kartu -->
@@ -2529,10 +2862,10 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                         @click="copyToClipboard(gift.account_number, i)"
                         @mouseenter="playHoverSound()"
                       >
-                        {{ copiedIndex === i ? "✓ Disalin" : "Salin Rekening" }}
+                        <span v-edit="'sec.gift.btnSalin'">{{ copiedIndex === i ? "✓ Disalin" : scText("gift", "btnSalin", "Salin Rekening") }}</span>
                       </button>
                       <div class="gift-bank-holder" v-if="isVisible('gift', 'namaRekening')">
-                        Atas Nama {{ gift.account_name }}
+                        <span v-edit="'sec.gift.lblAtasNama'">{{ scText("gift", "lblAtasNama", "Atas Nama") }}</span> <span v-edit="'und.namaRekening'">{{ gift.account_name }}</span>
                       </div>
                     </div>
                     <!-- Tombol Konfirmasi di luar kartu -->
@@ -2550,7 +2883,13 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                         background: store.customColors.tombol || '#7c3aed',
                       }"
                     >
-                      {{ gift.konfirmasiText }}
+                      <span
+                        v-edit="'sec.gift.konfirmasiText'"
+                        data-label="Tombol Konfirmasi"
+                        data-link-spec="sec.gift.waMe"
+                        data-link-label="Nomor WhatsApp tujuan"
+                        data-link-placeholder="628123456789"
+                        >{{ gift.konfirmasiText }}</span>
                     </a>
                   </div>
                 </div>
@@ -2571,7 +2910,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                 class="modal-custom-header"
                 :style="{ background: store.customColors.popup || '#1a2e45' }"
               >
-                <span class="modal-custom-header-title">{{
+                <span class="modal-custom-header-title" v-edit="'sec.dresscode.judul'">{{
                   (store.sectionContents as any).dresscode?.judul ||
                   "Dress Code"
                 }}</span>
@@ -2586,27 +2925,29 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
               <div class="modal-body-inner">
                 <div class="bg-white text-black rounded-lg p-5">
                   <img
+                    v-edit-img="'dresscodeImage'"
                     v-if="isVisible('dresscode', 'dresscodeImage')"
                     :src="dresscode.image_url"
                     alt="dresscode"
                     class="w-full h-48 object-cover rounded-md mb-4"
                   />
-                  <h3 class="text-xl font-semibold mb-3" v-if="isVisible('dresscode', 'dresscodeTema')">
+                  <h3 class="text-xl font-semibold mb-3" v-edit="'sec.dresscode.theme'" v-if="isVisible('dresscode', 'dresscodeTema')">
                     {{ dresscode.theme }}
                   </h3>
                   <div class="mb-4" v-if="isVisible('dresscode', 'dresscodeColors')">
-                    <div class="font-medium mb-2">Warna yang Disarankan:</div>
+                    <div class="font-medium mb-2" v-edit="'sec.dresscode.lblWarna'">{{ scText("dresscode", "lblWarna", "Warna yang Disarankan:") }}</div>
                     <div class="flex flex-wrap gap-2">
                       <span
                         v-for="(color, i) in dresscode.colors"
                         :key="i"
                         class="px-3 py-1 bg-gray-100 rounded-full text-sm"
+                        v-edit="['arr', 'dresscode', 'colors', i]"
                       >
                         {{ color }}
                       </span>
                     </div>
                   </div>
-                  <p class="text-sm text-gray-600 leading-relaxed" v-if="isVisible('dresscode', 'dresscodeDesc')">
+                  <p class="text-sm text-gray-600 leading-relaxed" v-edit="'sec.dresscode.description'" v-if="isVisible('dresscode', 'dresscodeDesc')">
                     {{ dresscode.description }}
                   </p>
                 </div>
@@ -2627,7 +2968,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                 class="modal-custom-header"
                 :style="{ background: store.customColors.popup || '#1a2e45' }"
               >
-                <span class="modal-custom-header-title">{{
+                <span class="modal-custom-header-title" v-edit="'sec.maps.judul'">{{
                   mapLocation.judul
                 }}</span>
                 <button
@@ -2642,6 +2983,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                 <div class="bg-white text-black rounded-lg p-4">
                   <p
                     v-if="mapLocation.desc"
+                    v-edit="'sec.maps.desc'"
                     class="text-sm text-gray-500 mb-3 text-center"
                   >
                     {{ mapLocation.desc }}
@@ -2663,10 +3005,10 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                   </div>
                   <!-- Nama venue & alamat di bawah, center -->
                   <div class="maps-info-center">
-                    <h3 class="maps-venue-name" v-if="isVisible('maps', 'lokasiResepsi')">
+                    <h3 class="maps-venue-name" v-edit="'und.lokasiResepsi'" v-if="isVisible('maps', 'lokasiResepsi')">
                       {{ mapLocation.venue }}
                     </h3>
-                    <p class="maps-venue-address" v-if="isVisible('maps', 'alamatResepsi')">{{ mapLocation.address }}</p>
+                    <p class="maps-venue-address" v-edit="'und.alamatResepsi'" v-if="isVisible('maps', 'alamatResepsi')">{{ mapLocation.address }}</p>
                   </div>
                   <a
                     :href="mapLocation.google_maps_url"
@@ -2679,7 +3021,14 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                       background: store.customColors.tombol || '#7c3aed',
                     }"
                   >
-                    {{ mapLocation.btnText }}
+                    <span
+                      v-edit="'sec.maps.btnText'"
+                      data-label="Tombol Maps"
+                      data-link-spec="und.linkMapsResepsi"
+                      data-link-label="Link Google Maps"
+                      data-link-placeholder="https://maps.app.goo.gl/..."
+                      >{{ mapLocation.btnText }}</span
+                    >
                   </a>
                 </div>
               </div>
@@ -2699,7 +3048,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                 class="modal-custom-header"
                 :style="{ background: store.customColors.popup || '#1a2e45' }"
               >
-                <span class="modal-custom-header-title">{{
+                <span class="modal-custom-header-title" v-edit="'sec.rundown.judul'">{{
                   rundownData.judul
                 }}</span>
                 <button
@@ -2712,7 +3061,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
               </div>
               <div class="modal-body-inner">
                 <div class="modal-rundown-wrap">
-                  <p v-if="rundownData.desc" class="modal-rundown-desc">
+                  <p v-if="rundownData.desc || isEditMode" v-edit="'sec.rundown.desc'" class="modal-rundown-desc">
                     {{ rundownData.desc }}
                   </p>
                   <div class="modal-timeline">
@@ -2721,8 +3070,9 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                       :key="i"
                       class="modal-timeline-item"
                     >
+                      <button v-if="isEditMode" class="te-del" title="Hapus" @click.stop="editRemoveItem('rundown', 'items', i)">✕</button>
                       <div class="modal-timeline-left">
-                        <div class="modal-timeline-time">{{ item.waktu }}</div>
+                        <div class="modal-timeline-time" v-edit="['item','rundown','items',i,'waktu']">{{ item.waktu }}</div>
                       </div>
                       <div class="modal-timeline-connector">
                         <div class="modal-timeline-dot"></div>
@@ -2732,7 +3082,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                         ></div>
                       </div>
                       <div class="modal-timeline-right">
-                        <div class="modal-timeline-activity">
+                        <div class="modal-timeline-activity" v-edit="['item','rundown','items',i,'kegiatan']">
                           {{ item.kegiatan }}
                         </div>
                       </div>
@@ -2743,6 +3093,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                     >
                       Belum ada rundown yang ditambahkan.
                     </div>
+                    <button v-if="isEditMode" class="te-add" @click="editAddItem('rundown', 'items', { waktu: '09.00', kegiatan: 'Nama kegiatan' })">＋ Tambah kegiatan</button>
                   </div>
                 </div>
               </div>
@@ -2762,7 +3113,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                 class="modal-custom-header"
                 :style="{ background: store.customColors.popup || '#1a2e45' }"
               >
-                <span class="modal-custom-header-title">{{
+                <span class="modal-custom-header-title" v-edit="'sec.contact.judul'">{{
                   (store.sectionContents as any).contact?.judul ||
                   "Informasi Kontak"
                 }}</span>
@@ -2778,12 +3129,13 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                 <div class="modal-contact-wrap">
                   <div class="modal-contact-avatar-wrap" v-if="isVisible('contact', 'fotoContact')">
                     <img
+                      v-edit-img="'fotoContact'"
                       v-if="store.undangan.fotoContact"
                       :src="store.undangan.fotoContact"
                       alt="foto contact"
                       class="modal-contact-avatar"
                     />
-                    <div v-else class="modal-contact-avatar-fallback">
+                    <div v-else class="modal-contact-avatar-fallback" v-edit-img="'fotoContact'">
                       <svg
                         width="40"
                         height="40"
@@ -2800,14 +3152,14 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                       </svg>
                     </div>
                   </div>
-                  <div class="modal-contact-name" v-if="isVisible('contact', 'contactNama')">
+                  <div class="modal-contact-name" v-edit="'sec.contact.nama'" v-if="isVisible('contact', 'contactNama')">
                     {{
                       (store.sectionContents as any).contact?.nama ||
                       store.undangan.nama1 ||
                       "Nama Kontak"
                     }}
                   </div>
-                  <div class="modal-contact-role" v-if="isVisible('contact', 'contactLabel')">
+                  <div class="modal-contact-role" v-edit="'sec.contact.labelContact'" v-if="isVisible('contact', 'contactLabel')">
                     {{
                       (store.sectionContents as any).contact?.labelContact ||
                       "Panitia / Contact Person"
@@ -2842,11 +3194,21 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                         d="M12 0C5.373 0 0 5.373 0 12c0 2.122.553 4.113 1.522 5.842L.057 23.882l6.175-1.621A11.943 11.943 0 0 0 12 24c6.627 0 12-5.373 12-12S18.627 0 12 0zm0 21.894a9.881 9.881 0 0 1-5.031-1.378l-.361-.215-3.736.98.998-3.648-.235-.374A9.847 9.847 0 0 1 2.105 12C2.105 6.526 6.526 2.105 12 2.105c5.473 0 9.894 4.421 9.894 9.895 0 5.473-4.421 9.894-9.894 9.894z"
                       />
                     </svg>
-                    {{
+                    <span
+                      v-edit="'sec.contact.btnText'"
+                      data-label="Tombol WhatsApp"
+                      data-link-spec="sec.contact.wa"
+                      data-link-label="Nomor WhatsApp"
+                      data-link-placeholder="628123456789"
+                      >{{
                       (store.sectionContents as any).contact?.btnText ||
                       "Hubungi via WhatsApp"
-                    }}
+                    }}</span>
                   </a>
+                  <div v-if="isEditMode" class="te-hint">
+                    Nomor WhatsApp:
+                    <span v-edit="'sec.contact.wa'">{{ (store.sectionContents as any).contact?.wa || '' }}</span>
+                  </div>
                 </div>
               </div>
             </div>
@@ -2878,18 +3240,18 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
         ></div>
 
         <!-- Konten cover -->
-        <div class="cover-content">
+        <div class="cover-content" @click="onCoverAreaClick($event)">
           <!-- Judul undangan -->
           <div class="cover-title-area">
-            <div class="cover-badge">Wedding Invitation</div>
-            <div class="cover-judul" v-if="isVisible('opening', 'judul')">
+            <div class="cover-badge" v-edit="'sec.opening.badge'">{{ scText("opening", "badge", "Wedding Invitation") }}</div>
+            <div class="cover-judul" v-edit="'und.judul'" v-if="isVisible('opening', 'judul')">
               {{ openingData.judul }}
             </div>
             <div class="cover-line">
               <span></span><span class="cover-diamond">◆</span><span></span>
             </div>
             <!-- Nama mempelai -->
-            <div class="cover-nama-mempelai" v-if="isVisible('opening', 'namaMempelai')">
+            <div class="cover-nama-mempelai" v-edit="'sec.opening.namaMempelai'" v-if="isVisible('opening', 'namaMempelai')">
               {{
                 (store.sectionContents as any).opening?.namaMempelai ||
                 (profiles[0]?.namaLengkap && profiles[1]?.namaLengkap
@@ -2901,7 +3263,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
 
           <!-- Nama tamu -->
           <div class="cover-tamu" v-if="isVisible('opening', 'kepadaYth')">
-            <div class="cover-kepada">
+            <div class="cover-kepada" v-edit="'sec.opening.kepadaYth'">
               {{ openingData.kepadaYth }}
             </div>
             <div class="cover-nama-tamu">{{ openingData.namaTamu }}</div>
@@ -2910,14 +3272,14 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
           <!-- Tombol buka -->
           <button
             v-if="isVisible('opening', 'openingBtnText')"
-            @click="openInvitation"
+            @click.stop="onCoverClick($event)"
             class="btn-3d btn-play"
             :style="{
               background: store.customColors.tombol || '#7c3aed',
               borderColor: store.customColors.border || '#1a2e45',
             }"
           >
-            {{ openingData.btnText }}
+            <span v-edit="'sec.opening.btnText'" data-nodelete>{{ openingData.btnText }}</span>
           </button>
         </div>
 
@@ -5313,6 +5675,52 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
   transform: scale(0.92);
   opacity: 0;
 }
+
+/* ══ MODE EDITOR VISUAL — tampil di dalam frame, bukan fullscreen ══ */
+.invitation-root.edit-mode {
+  position: absolute;
+  inset: 0;
+  background: transparent;
+}
+.invitation-root.edit-mode .drawer,
+.invitation-root.edit-mode .cover-wrap {
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  aspect-ratio: auto !important;
+  transform: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+.invitation-root.edit-mode img.glow {
+  cursor: pointer;
+}
+.invitation-root.edit-mode img.glow:hover {
+  filter: drop-shadow(0 0 8px #fff) brightness(1.08);
+}
+.invitation-root.edit-mode img.edit-inactive {
+  opacity: 0.35;
+  filter: grayscale(1);
+}
+/* Editor: sembunyikan bubble & tombol ucapan agar tidak menghalangi */
+.invitation-root.edit-mode .ucapan-btns,
+.invitation-root.edit-mode .ucapan-wrap,
+.invitation-root.edit-mode .ucapan-empty-card {
+  display: none !important;
+}
+.invitation-root.edit-mode .cover-content,
+.invitation-root.edit-mode .right-btns .side-btn {
+  cursor: pointer;
+}
+.invitation-root.edit-mode .cover-content:hover .cover-title-area,
+.invitation-root.edit-mode .cover-content:hover .cover-tamu {
+  outline: 2px dashed rgba(255, 255, 255, 0.85);
+  outline-offset: 6px;
+  border-radius: 10px;
+}
 </style>
 
 <!-- Global styles untuk modal yang di-Teleport ke body (tidak bisa pakai scoped) -->
@@ -5789,4 +6197,35 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
     filter: blur(5px);
   }
 }
+
+/* ── Edit langsung di modal (mode editor) ── */
+.te-edit { outline: none; cursor: pointer; border-radius: 4px; transition: background .15s, box-shadow .15s; min-width: 28px; }
+.te-edit:hover { background: rgba(124,58,237,.10); box-shadow: 0 0 0 2px rgba(124,58,237,.40); }
+.te-edit:focus { background: rgba(124,58,237,.14); box-shadow: 0 0 0 2px #7c3aed; }
+.te-edit:empty::before { content: "Ketuk untuk mengisi"; opacity: .45; font-style: italic; }
+@keyframes te-blink {
+  0%, 100% { outline-color: transparent; outline-width: 1px; }
+  50% { outline-color: rgba(47, 198, 218, 1); outline-width: 2px; }
+}
+[data-el-hidden] { display: none !important; }
+.modal-custom-header .modal-custom-close { margin-left: auto; }
+.te-edit { outline: 1px dashed transparent; outline-offset: 3px; }
+.te-edit:hover { outline-color: rgba(47, 198, 218, .9); background: transparent; box-shadow: none; }
+.te-edit-img { outline: 1px dashed transparent; outline-offset: 3px; }
+.te-edit-img:hover { outline-color: rgba(47, 198, 218, .9); filter: none; }
+body.te-hint .te-edit,
+body.te-hint .te-edit-img { animation: te-blink 1.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  body.te-hint .te-edit,
+  body.te-hint .te-edit-img { animation: none; outline-color: rgba(47, 198, 218, .9); }
+}
+.te-edit-img { cursor: pointer; }
+.te-edit-img:hover { filter: brightness(.85); }
+.te-pill { display: inline-block; margin: 0 0 10px; padding: 6px 12px; border-radius: 999px; border: 1.5px dashed #7c3aed; background: #f5f3ff; color: #6d28d9; font-size: 12px; font-weight: 700; cursor: pointer; }
+.te-add { display: block; width: 100%; margin: 8px 0; padding: 10px; border-radius: 10px; border: 1.5px dashed #7c3aed; background: #f5f3ff; color: #6d28d9; font-size: 13px; font-weight: 700; cursor: pointer; }
+.te-del { position: absolute; top: 4px; right: 4px; z-index: 5; width: 24px; height: 24px; border-radius: 50%; border: none; background: #ef4444; color: #fff; font-size: 12px; line-height: 1; cursor: pointer; }
+.modal-story-item, .modal-story-vt-item, .modal-timeline-item { position: relative; }
+.te-countdown { margin: 0 0 12px; font-size: 12px; color: #475569; }
+.te-countdown input { display: block; margin-top: 4px; width: 100%; padding: 8px 10px; border: 1.5px solid #cbd5e1; border-radius: 8px; font-size: 13px; }
+.te-hint { margin-top: 10px; font-size: 12px; color: #64748b; text-align: center; }
 </style>

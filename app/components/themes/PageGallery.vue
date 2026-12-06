@@ -2,14 +2,18 @@
 // components/themes/PageGallery.vue
 // Galeri foto bergrid (preset kolom). Tiap foto punya bentuk/frame sendiri (frames[i]) atau ikut el.frame.
 // Di editor (pick=true) tiap foto bisa diklik satu per satu → emit "slot" (nomor foto) untuk diganti/diatur.
-import { computed } from "vue";
-import { GALLERY_PRESETS, safeUrl } from "~/utils/page-defaults";
+import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
+import { ANIM_NAME, GALLERY_PRESETS, safeUrl } from "~/utils/page-defaults";
 
 const props = defineProps({
   el: { type: Object, required: true },
   editable: { type: Boolean, default: false }, // true = slot kosong tampil sebagai placeholder
   pick: { type: Boolean, default: false }, // true = tiap foto bisa diklik (editor)
-  fill: { type: Boolean, default: false } // true = 1 foto mengisi penuh kotak induk (dipakai foto biasa & pratinjau)
+  fill: { type: Boolean, default: false }, // true = 1 foto mengisi penuh kotak induk (dipakai foto biasa & pratinjau)
+  demo: { type: Boolean, default: false }, // true = halaman preview tema → galeri yang belum diisi memakai foto contoh
+  samples: { type: Array, default: () => [] }, // daftar foto contoh (urut slot) untuk mode demo
+  animate: { type: Boolean, default: false }, // true = tampilan tamu: tiap foto muncul bergantian (bukan sekaligus)
+  running: { type: Boolean, default: true } // false = animasi ditahan (halaman belum terlihat)
 });
 const emit = defineEmits(["slot"]);
 
@@ -20,29 +24,89 @@ const gridStyle = computed(() =>
     : { gridTemplateColumns: `repeat(${preset.value.cols}, 1fr)`, gridAutoRows: `${preset.value.u}px` }
 );
 const frameOf = (i) => props.el.frames?.[i] || props.el.frame || "round";
-const cells = computed(() =>
-  preset.value.cells.map(([c, cs, r, rs], i) => {
+// Galeri yang SAMA SEKALI belum diisi tidak boleh tampil kosong:
+//  - preview tema (demo) → memakai foto contoh;
+//  - selain itu → kotak placeholder abu-abu (tata letak tetap terlihat).
+// Galeri yang sebagian terisi: slot kosong tetap disembunyikan dari tamu.
+const allEmpty = computed(() => !(props.el.photos || []).some((p) => safeUrl(p)));
+const animOn = computed(() => props.animate && !props.editable && !props.pick && props.el.anim && ANIM_NAME.test(props.el.anim));
+const cells = computed(() => {
+  let k = 0; // urutan foto yang tampil → jeda muncul bergantian per foto
+  return preset.value.cells.map(([c, cs, r, rs], i) => {
     const f = frameOf(i);
+    const src = safeUrl(props.el.photos?.[i]) || (props.demo && allEmpty.value ? safeUrl(props.samples?.[i]) : "");
+    const order = src ? k++ : k;
     return {
       i,
       f,
-      src: safeUrl(props.el.photos?.[i]),
-      style: { gridColumn: `${c} / span ${cs}`, gridRow: `${r} / span ${rs}`, ...((f === "polaroid" || f === "tape") ? { transform: `rotate(${i % 2 ? 1.5 : -1.5}deg)` } : {}) }
+      src,
+      animCls: animOn.value ? ["animate__animated", `animate__${props.el.anim}`] : [],
+      style: {
+        gridColumn: `${c} / span ${cs}`, gridRow: `${r} / span ${rs}`,
+        ...((f === "polaroid" || f === "tape") ? { rotate: `${i % 2 ? 1.5 : -1.5}deg` } : {}), // properti `rotate` terpisah dari transform → tidak hilang oleh animasi masuk
+        ...(animOn.value ? { animationDelay: `${(Number(props.el.delay) || 0) + order * 0.4}s`, "--animate-duration": `${Number(props.el.dur) || 1.4}s`, animationPlayState: props.running ? "running" : "paused" } : {})
+      }
     };
-  })
-);
+  });
+});
+
+// ── Pratinjau foto (lightbox): hanya galeri di tampilan tamu. Klik foto → muncul besar, geser/scroll ke samping untuk foto berikutnya.
+const canView = computed(() => !props.pick && !props.editable && !props.fill);
+const filled = computed(() => cells.value.filter((c) => c.src));
+const lbOpen = ref(false);
+const lbIdx = ref(0);
+const lbBox = ref(null);
+async function openAt(k) {
+  lbIdx.value = k;
+  lbOpen.value = true;
+  await nextTick();
+  const b = lbBox.value;
+  if (b) b.scrollLeft = k * b.clientWidth;
+}
+function onLbScroll() {
+  const b = lbBox.value;
+  if (b && b.clientWidth) lbIdx.value = Math.round(b.scrollLeft / b.clientWidth);
+}
+function lbGo(d) {
+  const b = lbBox.value;
+  if (!b) return;
+  const n = Math.min(filled.value.length - 1, Math.max(0, lbIdx.value + d));
+  b.scrollTo({ left: n * b.clientWidth, behavior: "smooth" });
+}
+function lbKey(e) {
+  if (e.key === "Escape") lbOpen.value = false;
+  else if (e.key === "ArrowRight") lbGo(1);
+  else if (e.key === "ArrowLeft") lbGo(-1);
+}
+watch(lbOpen, (v) => {
+  if (typeof document === "undefined") return;
+  document.body.style.overflow = v ? "hidden" : "";
+  if (v) window.addEventListener("keydown", lbKey); else window.removeEventListener("keydown", lbKey);
+});
+onBeforeUnmount(() => {
+  if (typeof document === "undefined") return;
+  document.body.style.overflow = "";
+  window.removeEventListener("keydown", lbKey);
+});
 function onCell(i, e) {
-  if (!props.pick) return;
+  if (props.pick) {
+    e.stopPropagation();
+    emit("slot", i);
+    return;
+  }
+  if (!canView.value) return;
+  const k = filled.value.findIndex((c) => c.i === i);
+  if (k < 0) return;
   e.stopPropagation();
-  emit("slot", i);
+  openAt(k);
 }
 </script>
 
 <template>
   <div class="pg-grid" :style="gridStyle">
     <div
-      v-for="c in cells" :key="c.i" class="pg-cell" :class="[`f-${c.f}`, { hide: !c.src && !editable, pick }]" :style="c.style"
-      :role="pick ? 'button' : undefined" :aria-label="pick ? `Foto ${c.i + 1}: ketuk untuk mengganti` : undefined" @click="onCell(c.i, $event)"
+      v-for="c in cells" :key="c.i" class="pg-cell" :class="[`f-${c.f}`, c.animCls, { hide: !c.src && !editable && !allEmpty, pick, view: canView && c.src }]" :style="c.style"
+      :role="pick || (canView && c.src) ? 'button' : undefined" :aria-label="pick ? `Foto ${c.i + 1}: ketuk untuk mengganti` : canView && c.src ? `Lihat foto ${c.i + 1}` : undefined" @click="onCell(c.i, $event)"
     >
       <div class="pg-in">
         <img v-if="c.src" :src="c.src" alt="" draggable="false" loading="lazy" @error="$event.target.style.visibility = 'hidden'" />
@@ -50,6 +114,20 @@ function onCell(i, e) {
         <span v-if="pick" class="pg-edit" aria-hidden="true">{{ c.src ? "Ganti" : "+ Foto" }}</span>
       </div>
     </div>
+
+    <Teleport to="body">
+      <div v-if="lbOpen" class="pg-lb" role="dialog" aria-modal="true" aria-label="Pratinjau foto" @click.self="lbOpen = false">
+        <button type="button" class="pg-lb-x" aria-label="Tutup" @click="lbOpen = false">&times;</button>
+        <div ref="lbBox" class="pg-lb-track" @scroll.passive="onLbScroll" @click.self="lbOpen = false">
+          <div v-for="c in filled" :key="c.i" class="pg-lb-slide" @click.self="lbOpen = false">
+            <img :src="c.src" alt="" draggable="false" />
+          </div>
+        </div>
+        <button v-if="lbIdx > 0" type="button" class="pg-lb-nav prev" aria-label="Foto sebelumnya" @click="lbGo(-1)">&#8249;</button>
+        <button v-if="lbIdx < filled.length - 1" type="button" class="pg-lb-nav next" aria-label="Foto berikutnya" @click="lbGo(1)">&#8250;</button>
+        <div class="pg-lb-count">{{ lbIdx + 1 }} / {{ filled.length }}</div>
+      </div>
+    </Teleport>
   </div>
 </template>
 
@@ -58,6 +136,7 @@ function onCell(i, e) {
 .pg-cell { position: relative; min-width: 0; min-height: 0; box-sizing: border-box; }
 .pg-cell.hide { visibility: hidden; }
 .pg-cell.pick { cursor: pointer; }
+.pg-cell.view { cursor: zoom-in; }
 .pg-in { position: relative; width: 100%; height: 100%; overflow: hidden; background: #d3dce0; color: #94a3b8; display: flex; align-items: center; justify-content: center; }
 .pg-in img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .pg-ph { width: 34%; max-width: 44px; height: auto; }
@@ -85,4 +164,16 @@ function onCell(i, e) {
 .f-double .pg-in { border-radius: 3px; }
 .f-shadow { background: #fff; padding: 4px; border-radius: 8px; box-shadow: 0 3px 12px rgba(0, 0, 0, 0.2); }
 .f-shadow .pg-in { border-radius: 5px; }
+/* pratinjau foto (lightbox) */
+.pg-lb { position: fixed; inset: 0; z-index: 10000; background: rgba(10, 10, 12, 0.92); display: flex; align-items: center; justify-content: center; animation: pg-lb-in .25s ease-out; }
+@keyframes pg-lb-in { from { opacity: 0; } to { opacity: 1; } }
+.pg-lb-track { position: absolute; inset: 0; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.pg-lb-track::-webkit-scrollbar { display: none; }
+.pg-lb-slide { flex: 0 0 100%; width: 100%; height: 100%; scroll-snap-align: center; scroll-snap-stop: always; display: flex; align-items: center; justify-content: center; padding: 56px 12px; box-sizing: border-box; }
+.pg-lb-slide img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 4px; user-select: none; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5); }
+.pg-lb-x { position: absolute; top: 10px; right: 14px; z-index: 2; width: 40px; height: 40px; border: none; border-radius: 50%; background: rgba(255, 255, 255, 0.15); color: #fff; font-size: 26px; line-height: 1; cursor: pointer; }
+.pg-lb-nav { position: absolute; top: 50%; z-index: 2; transform: translateY(-50%); width: 40px; height: 40px; border: none; border-radius: 50%; background: rgba(255, 255, 255, 0.15); color: #fff; font-size: 28px; line-height: 1; cursor: pointer; }
+.pg-lb-nav.prev { left: 10px; }
+.pg-lb-nav.next { right: 10px; }
+.pg-lb-count { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 2; color: #fff; font: 600 13px sans-serif; background: rgba(0, 0, 0, 0.45); border-radius: 999px; padding: 4px 12px; }
 </style>

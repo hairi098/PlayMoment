@@ -3,7 +3,7 @@
 // -> otomatis ikut snapshot/autosave Supabase yang sudah ada (tanpa ubah snapshot).
 import { computed } from "vue";
 import { useUndanganStore } from "~/stores/useUndanganStore";
-import { PAGES_VERSION, buildDefaultPages, buildRsvpPage, buildGiftPage, unlinkTokens, refreshAnimations, blankPage, newPageId, newTextElement, newImageElement, newButtonElement, newLayerElement, newRsvpElement, newCountdownElement, newGiftCardElement, newGalleryElement, newMapElement, plainQuoteFrames } from "~/utils/page-defaults";
+import { PAGES_VERSION, buildDefaultPages, buildRsvpPage, buildGiftPage, unlinkTokens, refreshAnimations, blankPage, newPageId, newTextElement, newImageElement, newButtonElement, newLayerElement, newRsvpElement, newCountdownElement, newGiftCardElement, newGalleryElement, newMapElement, plainQuoteFrames, upgradeDefaultAnimations } from "~/utils/page-defaults";
 
 export function usePageEditor() {
   const store = useUndanganStore();
@@ -32,6 +32,7 @@ export function usePageEditor() {
         items.splice(Math.max(1, items.length - 1), 0, buildGiftPage());
       }
       if (!(cur.v >= 6)) refreshAnimations(items); // samakan animasi dengan desain referensi (sekali)
+      if (!(cur.v >= 9)) upgradeDefaultAnimations(items); // animasi bawaan baru utk undangan lama (sekali)
       if (!(cur.v >= 7)) plainQuoteFrames(items); // border emas di halaman Quotes → polos (sekali)
       cur.v = PAGES_VERSION;
     }

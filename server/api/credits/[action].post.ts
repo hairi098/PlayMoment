@@ -9,6 +9,10 @@
  *     → potong credit sesuai paket (Basic 20 · Premium 15 · Prioritas 10), lalu insert undangan.
  *       Kalau insert gagal, credit otomatis dikembalikan.
  *
+ *   delete-invitation  (pemilik undangan / admin)
+ *     body: { id }
+ *     → hapus undangan, lalu kembalikan credit yang dulu dipotong (refund_credits, ref = id undangan).
+ *
  *   grant  (admin saja)
  *     body: { customerId, amount, type?: 'grant' | 'adjust', ref?, note? }
  *     → tambah / koreksi credit. `ref` yang sama untuk type yang sama hanya diproses sekali.
@@ -16,7 +20,7 @@
  * Wajib header `Authorization: Bearer <token>` dari /api/auth/login.
  * Butuh migrasi: supabase/credits-migration.sql
  */
-import { getCreditCost } from "~/config/paket";
+import { getCreditCost, getDefaultMaxUndangan } from "~/config/paket";
 
 const isObj = (v: unknown) =>
   v !== null && typeof v === "object" && !Array.isArray(v);
@@ -52,13 +56,32 @@ export default defineEventHandler(async (event) => {
 
     const { data: customer, error: custErr } = await supabase
       .from("customers")
-      .select("id, nama, email, paket, status, credits")
+      .select("id, nama, email, paket, status, credits, max_undangan")
       .eq("id", customerId)
       .maybeSingle();
     if (custErr) return fail(event, 500, custErr.message);
     if (!customer) return fail(event, 404, "Customer tidak ditemukan.");
     if (customer.status !== "aktif") {
       return fail(event, 403, "Akun belum aktif. Hubungi admin.");
+    }
+
+    // Batas jumlah undangan (Basic 1 · Premium 2 · Prioritas 2, atau kuota yang diatur admin)
+    const maxUndangan =
+      Number(customer.max_undangan) > 0
+        ? Number(customer.max_undangan)
+        : getDefaultMaxUndangan(customer.paket);
+    const { count: usedCount, error: cntErr } = await supabase
+      .from("invitations")
+      .select("id", { count: "exact", head: true })
+      .eq("customer_id", customer.id);
+    if (cntErr) return fail(event, 500, cntErr.message);
+    if ((usedCount ?? 0) >= maxUndangan) {
+      return fail(
+        event,
+        403,
+        `Batas undangan tercapai (${maxUndangan}). Hapus undangan lama atau upgrade paket.`,
+        { limit: maxUndangan },
+      );
     }
 
     const cost = getCreditCost(customer.paket);
@@ -116,6 +139,68 @@ export default defineEventHandler(async (event) => {
     }
 
     return { ok: true, data: invitation, credits: balance, cost };
+  }
+
+  // ── Hapus undangan + refund credit ────────────────────────
+  if (action === "delete-invitation") {
+    const id = body.id ? String(body.id) : "";
+    if (!id) return fail(event, 400, "Id undangan tidak valid.");
+
+    const { data: inv, error: invErr } = await supabase
+      .from("invitations")
+      .select("id, customer_id")
+      .eq("id", id)
+      .maybeSingle();
+    if (invErr) return fail(event, 500, invErr.message);
+    if (!inv) return fail(event, 404, "Undangan tidak ditemukan.");
+
+    // Customer hanya boleh menghapus miliknya sendiri; admin boleh semua
+    if (
+      session.role !== "admin" &&
+      String(inv.customer_id) !== String(session.id)
+    ) {
+      return fail(event, 403, "Akses ditolak.");
+    }
+
+    const ownerId = inv.customer_id;
+    const readCredits = async () => {
+      if (!ownerId) return 0;
+      const { data } = await supabase
+        .from("customers")
+        .select("credits")
+        .eq("id", ownerId)
+        .maybeSingle();
+      return Number(data?.credits ?? 0);
+    };
+    const before = await readCredits();
+
+    // Hapus dulu; kalau gagal, credit tidak disentuh
+    const { error: delErr } = await supabase
+      .from("invitations")
+      .delete()
+      .eq("id", id);
+    if (delErr) return fail(event, 500, delErr.message);
+
+    // Refund memakai ref yang sama dengan saat potong credit (id undangan)
+    let refundFailed = false;
+    if (ownerId) {
+      const { error: refErr } = await supabase.rpc("refund_credits", {
+        p_customer_id: ownerId,
+        p_ref: id,
+      });
+      if (refErr) {
+        console.error("delete-invitation refund:", refErr.message);
+        refundFailed = true;
+      }
+    }
+
+    const after = await readCredits();
+    return {
+      ok: true,
+      credits: after,
+      refunded: Math.max(0, after - before),
+      refundFailed,
+    };
   }
 
   // ── Tambah / koreksi credit (admin) ───────────────────────

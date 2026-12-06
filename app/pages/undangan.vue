@@ -539,6 +539,10 @@
           <p class="modal-desc">
             Undangan <strong>{{ hapusTarget?.judul }}</strong> akan dihapus
             permanen dan tidak bisa dikembalikan.
+            <template v-if="hapusTarget?.customerId">
+              Credit <strong>{{ getCreditCost(hapusTarget.paket) }}</strong>
+              akan dikembalikan ke saldo kamu.
+            </template>
           </p>
           <div class="modal-actions">
             <button class="btn-modal-cancel" @click="hapusTarget = null">
@@ -561,6 +565,7 @@ import DashboardSidebar from "~/components/dashboard/DashboardSidebar.vue";
 import DashboardBottomNav from "~/components/dashboard/DashboardBottomNav.vue";
 import { useAccountStore } from "~/stores/useAccountStore";
 import { getThemeLabel } from "~/config/themes";
+import { getCreditCost } from "~/config/paket";
 import { useCustomerIdentity } from "~/composables/useCustomerIdentity";
 
 // ===== DRAWER =====
@@ -620,10 +625,11 @@ const hapusTarget = ref(null);
 const handleHapus = (inv) => {
   hapusTarget.value = inv;
 };
-const konfirmasiHapus = () => {
+const konfirmasiHapus = async () => {
   if (!hapusTarget.value) return;
-  accountStore.deleteInvitation(hapusTarget.value.id, { notify: true });
+  const target = hapusTarget.value;
   hapusTarget.value = null;
+  await accountStore.deleteInvitation(target.id, { notify: true });
 };
 
 // ===== NAV LOADING =====

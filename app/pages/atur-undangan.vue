@@ -267,7 +267,11 @@ const handleNext = async () => {
   quotaError.value = "";
   if (!canCreateInvitation.value) {
     if (currentCustomer.value?.status === "aktif") {
-      noCredit.value = true;
+      if (quota.value.limitReached) {
+        quotaError.value = `Paket ${currentCustomer.value.paket} maksimal ${quota.value.max} undangan. Hapus undangan lama (credit dikembalikan) atau upgrade paket.`;
+      } else {
+        noCredit.value = true;
+      }
     } else {
       quotaError.value =
         "Akun belum aktif. Pastikan pesanan sudah dikonfirmasi admin.";

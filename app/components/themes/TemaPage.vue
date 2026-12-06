@@ -46,10 +46,11 @@ const isSwipe = computed(() => store.sectionContents.pages?.mode === "swipe");
 const NAV_H = 62; // tinggi bar navigasi bawah (px) pada tipe swipe
 const activeIdx = ref(0);
 
-// Klik "Buka Undangan" → layar penuh di semua device (Fullscreen API harus dipicu klik user). Dilewati di preview/bingkai.
+// Klik "Buka Undangan" → layar penuh di semua device (Fullscreen API harus dipicu klik user). Berlaku juga di halaman preview tema;
+// hanya dilewati kalau ditampilkan di dalam bingkai (demoMode).
 // iPhone Safari tidak mendukung fullscreen untuk halaman web → otomatis diabaikan.
 function enterFullscreen() {
-  if (props.demoMode || props.previewMode || typeof document === "undefined") return;
+  if (props.demoMode || typeof document === "undefined") return;
   const de = document.documentElement;
   const req = de.requestFullscreen || de.webkitRequestFullscreen;
   if (!req || document.fullscreenElement || document.webkitFullscreenElement) return;
@@ -225,9 +226,9 @@ function onAction({ action, href }, i, isCover = false) {
         >
           <!-- swipe: tiap halaman bisa digulir ke bawah sendiri kalau isinya lebih tinggi dari layar -->
           <div v-if="isSwipe" class="tp-slide-in" :style="{ height: secH(p, restMinH) + 'px', background: p.bg?.color || '#fff' }">
-            <PageStage :page="p" :scale="scale" :height="restMinH" :guest="guest" :data="store.undangan" grow :active="isActive(p)" @measure="measured[p.id] = $event" @action="onAction($event, i)" />
+            <PageStage :page="p" :scale="scale" :height="restMinH" :guest="guest" :data="store.undangan" :demo="demoMode || previewMode" grow :active="isActive(p)" @measure="measured[p.id] = $event" @action="onAction($event, i)" />
           </div>
-          <PageStage v-else :page="p" :scale="scale" :height="restMinH" :guest="guest" :data="store.undangan" grow :active="isActive(p)" @measure="measured[p.id] = $event" @action="onAction($event, i)" />
+          <PageStage v-else :page="p" :scale="scale" :height="restMinH" :guest="guest" :data="store.undangan" :demo="demoMode || previewMode" grow :active="isActive(p)" @measure="measured[p.id] = $event" @action="onAction($event, i)" />
         </section>
       </div>
     </div>
@@ -260,7 +261,7 @@ function onAction({ action, href }, i, isCover = false) {
                 :scale="scale"
                 :height="minH"
                 :guest="guest"
-                :data="store.undangan"
+                :data="store.undangan" :demo="demoMode || previewMode"
                 grow
                 @measure="measured[cover.id] = $event"
                 @action="onAction($event, 0, true)"

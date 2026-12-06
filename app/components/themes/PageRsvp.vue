@@ -6,7 +6,7 @@
 //  - ucapan tamu yang tampil                    → store.daftarTamu
 //  - hidup/mati                                 → store.rsvpAktif
 // Di editor (editable) hanya contoh tampilan (tidak mengirim). Di preview tema (belum ada undangan) hanya simulasi.
-import { computed, reactive, ref, watch } from "vue";
+import { computed, onBeforeUnmount, reactive, ref, watch } from "vue";
 import { useUndanganStore } from "~/stores/useUndanganStore";
 import { useAccountStore } from "~/stores/useAccountStore";
 
@@ -69,6 +69,18 @@ const done = ref(false);
 const isButton = computed(() => props.el.display === "button");
 const opened = ref(false);
 const showForm = computed(() => !isButton.value || opened.value);
+// Mode tombol: form tampil sebagai modal (popup) di atas halaman; kunci scroll halaman & Esc menutup
+function onKey(e) { if (e.key === "Escape") opened.value = false; }
+watch(opened, (v) => {
+  if (typeof document === "undefined") return;
+  document.body.style.overflow = v ? "hidden" : "";
+  if (v) window.addEventListener("keydown", onKey); else window.removeEventListener("keydown", onKey);
+});
+onBeforeUnmount(() => {
+  if (typeof document === "undefined") return;
+  document.body.style.overflow = "";
+  window.removeEventListener("keydown", onKey);
+});
 const demoWishes = ref([
   { nama: "Keluarga Besar", ucapan: "Selamat menempuh hidup baru, semoga menjadi keluarga yang sakinah, mawaddah, warahmah.", status: "Hadir" },
   { nama: "Sahabat Kampus", ucapan: "Bahagia selalu untuk kalian berdua!", status: "Hadir" }
@@ -123,12 +135,14 @@ const rootStyle = computed(() => ({ fontFamily: props.el.font, color: props.el.c
 
 <template>
   <div v-if="show" class="pr-root" :class="{ editable }" :style="rootStyle">
-    <div v-if="!showForm" class="pr-open-wrap">
+    <div v-if="isButton" class="pr-open-wrap">
       <p v-if="done" class="pr-msg pr-ok" role="status">{{ el.doneText || "Terima kasih! Konfirmasi Anda sudah kami terima." }}</p>
       <button type="button" class="pr-btn pr-open" @click="opened = true">{{ el.openLabel || "Konfirmasi Kehadiran" }}</button>
     </div>
 
-    <form v-else class="pr-card" novalidate @submit.prevent="submit">
+    <Teleport to="body" :disabled="!isButton">
+    <div v-if="showForm" :class="isButton ? 'pr-overlay' : 'pr-inline'" :style="isButton ? rootStyle : undefined" @click.self="isButton && (opened = false)">
+    <form class="pr-card" :class="{ 'pr-modal': isButton }" novalidate :role="isButton ? 'dialog' : undefined" :aria-modal="isButton ? 'true' : undefined" @submit.prevent="submit">
       <template v-for="f in fields" :key="f.key">
         <label class="pr-field">
           <span class="pr-label">{{ f.label }}<b v-if="f.required"> *</b></span>
@@ -153,6 +167,8 @@ const rootStyle = computed(() => ({ fontFamily: props.el.font, color: props.el.c
       <button type="submit" class="pr-btn" :disabled="busy">{{ busy ? "Mengirim…" : el.label || "Kirim RSVP" }}</button>
       <button v-if="isButton" type="button" class="pr-close" @click="opened = false">Tutup</button>
     </form>
+    </div>
+    </Teleport>
 
     <div v-if="el.showWishes !== false && wishes.length" class="pr-wishes">
       <div class="pr-wtitle">Ucapan &amp; Doa</div>
@@ -181,9 +197,15 @@ const rootStyle = computed(() => ({ fontFamily: props.el.font, color: props.el.c
 .pr-input:focus { border-color: var(--pr-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--pr-accent) 22%, transparent); }
 .pr-area { resize: none; }
 .pr-btn { margin-top: 4px; font: inherit; font-size: 15px; font-weight: 600; color: #fff; background: var(--pr-accent); border: none; border-radius: 999px; padding: 11px 20px; cursor: pointer; transition: transform 0.12s, opacity 0.15s; }
-.pr-open { display: block; width: 100%; margin-top: 0; }
+.pr-open { display: inline-block; width: auto; min-width: 180px; max-width: 100%; margin: 0; font-size: 14px; padding: 9px 22px; }
 .pr-close { font: inherit; font-size: 13px; color: inherit; opacity: 0.7; background: none; border: none; padding: 4px; cursor: pointer; text-decoration: underline; }
-.pr-open-wrap { display: flex; flex-direction: column; gap: 10px; }
+.pr-open-wrap { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.pr-open-wrap .pr-msg { width: 100%; box-sizing: border-box; }
+.pr-inline { width: 100%; }
+/* modal */
+.pr-overlay { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; background: rgba(0, 0, 0, 0.5); text-align: left; overflow-y: auto; }
+.pr-modal { width: 100%; max-width: 420px; max-height: calc(100dvh - 32px); overflow-y: auto; background: #fff; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.3); animation: pr-pop 0.18s ease-out; }
+@keyframes pr-pop { from { opacity: 0; transform: translateY(10px) scale(0.97); } to { opacity: 1; transform: none; } }
 .pr-btn:active { transform: scale(0.98); }
 .pr-btn:disabled { opacity: 0.6; cursor: default; }
 .pr-msg { margin: 0; font-size: 13px; line-height: 1.4; border-radius: 8px; padding: 8px 10px; }

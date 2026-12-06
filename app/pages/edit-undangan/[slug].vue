@@ -113,11 +113,12 @@
       </div>
 
       <!-- ── SHORTCUT MENU ── -->
-      <div class="ep-shortcut-grid">
+      <div class="ep-shortcut-grid" data-tour="shortcuts">
         <button
           v-for="sc in shortcutMenus"
           :key="sc.key"
           class="ep-sc-item"
+          :data-tour="`sc-${sc.key}`"
           @click="sc.action"
         >
           <div class="ep-sc-ico">
@@ -148,8 +149,8 @@
           </button>
         </div>
 
-        <!-- Sound Effect -->
-        <div class="ep-status-card" style="gap: 10px; align-items: center">
+        <!-- Sound Effect (hanya tema tap to open) -->
+        <div v-if="!isPageType" class="ep-status-card" style="gap: 10px; align-items: center">
           <svg
             width="18"
             height="18"
@@ -197,8 +198,8 @@
           </button>
         </div>
 
-        <!-- Sound Typing -->
-        <div class="ep-status-card" style="gap: 10px; align-items: center">
+        <!-- Sound Typing (hanya tema tap to open) -->
+        <div v-if="!isPageType" class="ep-status-card" style="gap: 10px; align-items: center">
           <svg
             width="18"
             height="18"
@@ -247,7 +248,7 @@
       </div>
 
       <!-- ── CUSTOM COLORS ── -->
-      <div class="ep-colors-card">
+      <div v-if="!isPageType" class="ep-colors-card">
         <h3 class="ep-colors-title">Custom Colors Undangan</h3>
         <div class="ep-colors-grid">
           <label v-for="c in customColors" :key="c.key" class="ep-color-item">
@@ -288,52 +289,706 @@
         </Transition>
       </div>
 
-      <!-- ── SECTION LIST ── -->
-      <div v-if="!isPageType" class="ep-section-list">
-        <div
-          v-for="sec in store.themeSections"
-          :key="sec.key"
-          class="ep-sec-card"
-          :class="{ 'ep-sec-off': !store.sectionStates[sec.key]?.active }"
-          draggable="true"
-          @dragstart="onDragStart($event, sec.key)"
-          @dragover.prevent="dragOverKey = sec.key"
-          @drop="onDrop($event, sec.key)"
-          @dragend="onDragEnd"
-          :style="
-            dragOverKey === sec.key
-              ? 'border-color: #7ecec4; background: #f0faf9'
-              : ''
-          "
-        >
-          <!-- Toggle pojok kanan atas -->
+      <!-- ── EDITOR VISUAL (Tema 1): tampil seperti preview, klik objek → form edit ── -->
+      <div v-if="veActive" class="ve-wrap" data-tour="sections">
+        <div class="ve-tabs">
           <button
-            class="ep-toggle ep-toggle-sm ep-sec-toggle-corner"
-            :class="{ 'ep-toggle-on': store.sectionStates[sec.key]?.active }"
-            @click.stop="toggleSection(sec.key)"
+            class="ve-tab"
+            :class="{ 've-tab-on': vePage === 'cover' }"
+            @click="vePage = 'cover'"
           >
-            <span class="ep-toggle-knob"></span>
+            Cover
           </button>
-          <div class="ep-sec-ico-wrap">
-            <img
-              :src="sectionIcons[sec.key]?.img || ''"
-              :alt="sec.name"
-              class="ep-sec-ico-img"
+          <button
+            class="ve-tab"
+            :class="{ 've-tab-on': vePage === 'isi' }"
+            @click="vePage = 'isi'"
+          >
+            Isi Undangan
+          </button>
+        </div>
+        <p class="ve-hint">
+          {{
+            vePage === "cover"
+              ? "Ketuk teks di cover untuk langsung mengubahnya."
+              : "Ketuk objek untuk membuka isinya, lalu ketuk teks atau foto di dalamnya untuk mengubah. Objek pudar = section nonaktif."
+          }}
+        </p>
+        <div class="ve-phone">
+          <ClientOnly>
+            <Tema1
+              v-if="!pageLoading"
+              edit-mode
+              :edit-page="vePage"
+              @edit="onVisualEdit"
+              @edit-image="onVisualEditImage"
+              @edit-text="onVisualEditText"
             />
-          </div>
-          <span class="ep-sec-name">{{ sec.name }}</span>
-          <div class="ep-sec-actions">
-            <button class="ep-edit-btn" @click.stop="openSectionEdit(sec)">
-              Edit
+          </ClientOnly>
+        </div>
+        <div class="ve-chips">
+          <span class="ve-chips-label">Pengaturan:</span>
+          <button class="ve-chip" @click="musikOpen = true">Musik</button>
+          <button v-if="hiddenList.length" class="ve-chip" @click="hiddenOpen = true">
+            Dihapus ({{ hiddenList.length }})
+          </button>
+        </div>
+        <button class="ve-link" @click="veListMode = true">
+          Pakai tampilan daftar
+        </button>
+      </div>
+      <div v-else-if="isVisualType && !isPageType" class="ve-list-head">
+        <button class="ve-link" @click="veListMode = false">
+          ← Kembali ke tampilan visual
+        </button>
+      </div>
+
+      <!-- ── SECTION LIST ── -->
+      <div v-if="!isPageType" class="ep-acc-list">
+        <p v-if="veActive && accSections.length" class="ve-extra-title">Bagian lain (tidak ada objeknya di tampilan)</p>
+        <div
+          v-for="sec in accSections"
+          :key="sec.key"
+          :id="`sec-acc-${sec.key}`"
+          class="ep-acc-item"
+          :class="{
+            'ep-acc-open': isSecOpen(sec.key),
+            'ep-sec-off': !store.sectionStates[sec.key]?.active,
+          }"
+        >
+          <div
+            class="ep-acc-head"
+            draggable="true"
+            @click="openSectionEdit(sec)"
+            @dragstart="onDragStart($event, sec.key)"
+            @dragover.prevent="dragOverKey = sec.key"
+            @drop="onDrop($event, sec.key)"
+            @dragend="onDragEnd"
+            :style="
+              dragOverKey === sec.key
+                ? 'border-color: #7ecec4; background: #f0faf9'
+                : ''
+            "
+          >
+            <div class="ep-acc-ico">
+              <img :src="sectionIcons[sec.key]?.img || ''" :alt="sec.name" />
+            </div>
+            <div class="ep-acc-title">
+              <span class="ep-acc-name">{{ sec.name }}</span>
+              <span class="ep-acc-sub">{{
+                store.sectionStates[sec.key]?.active
+                  ? isSecOpen(sec.key)
+                    ? "Ketuk isi di bawah untuk mengubah"
+                    : "Ketuk untuk melihat & mengedit"
+                  : "Nonaktif — tidak tampil di undangan"
+              }}</span>
+            </div>
+            <button
+              class="ep-toggle ep-toggle-sm"
+              :class="{ 'ep-toggle-on': store.sectionStates[sec.key]?.active }"
+              @click.stop="toggleSection(sec.key)"
+            >
+              <span class="ep-toggle-knob"></span>
             </button>
+            <svg
+              class="ep-acc-chev"
+              width="16"
+              height="16"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="2.5"
+            >
+              <path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6" />
+            </svg>
+          </div>
+          <div v-if="isSecOpen(sec.key)" class="ep-acc-panel">
+        <div class="ep-acc-body" v-if="activeSec">
+          <!-- Form field — accordion expand style -->
+          <div v-if="sectionFields[activeSec.key]" class="sec-form-list">
+            <div
+              v-for="fd in sectionFields[activeSec.key]"
+              :key="fd._group || fd.field"
+            >
+              <!-- Group header pemisah -->
+              <div v-if="fd._group" class="sec-group-header">
+                {{ fd._group }}
+              </div>
+
+              <!-- Field baris biasa -->
+              <div v-else class="sec-field-row-wrap">
+                <!-- Baris utama: label + toggle + tombol edit -->
+                <div class="sec-field-row">
+                  <div
+                    class="sec-field-main"
+                    :class="{ 'is-clickable': fd.type !== 'visibility-only' }"
+                    @click="fd.type !== 'visibility-only' && toggleFieldExpand(fd.field)"
+                  >
+                    <span class="sec-field-name">{{ fd.label }}</span>
+                    <template v-if="fd.type !== 'visibility-only' && !isFieldOpen(fd.field)">
+                      <img
+                        v-if="fd.type === 'image' && getFieldValue(fd)"
+                        :src="getFieldValue(fd)"
+                        class="sec-field-thumb"
+                        alt="preview"
+                      />
+                      <span
+                        v-else
+                        class="sec-field-preview"
+                        :class="{ 'is-empty': !fieldPreview(fd) }"
+                        >{{ fieldPreview(fd) || "Belum diisi — ketuk untuk mengisi" }}</span
+                      >
+                    </template>
+                  </div>
+                  <div class="sec-field-actions">
+                    <button
+                      v-if="fd.type !== 'visibility-only'"
+                      class="ep-edit-btn"
+                      :class="{
+                        'ep-edit-btn-active': isFieldOpen(fd.field),
+                      }"
+                      @click="toggleFieldExpand(fd.field)"
+                    >
+                      <svg
+                        width="12"
+                        height="12"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                        stroke-width="2.5"
+                      >
+                        <path
+                          d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"
+                        />
+                        <path
+                          d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"
+                        />
+                      </svg>
+                    </button>
+                    <button
+                      class="ep-toggle ep-toggle-sm"
+                      :class="{
+                        'ep-toggle-on': isFieldActive(activeSec.key, fd),
+                      }"
+                      @click="toggleField(activeSec.key, fd)"
+                    >
+                      <span class="ep-toggle-knob"></span>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Expand area: muncul saat klik edit -->
+                <div
+                  v-if="isFieldOpen(fd.field)"
+                  class="sec-field-expand"
+                >
+                  <!-- Visibility-only -->
+                  <p v-if="fd.type === 'visibility-only'" class="sec-form-hint">
+                    Aktifkan toggle untuk menampilkan elemen ini di undangan.
+                  </p>
+
+                  <!-- Countdown config: toggle aktif + datetime target + warna bg -->
+                  <div
+                    v-else-if="fd.type === 'countdown-config'"
+                    class="sec-countdown-config"
+                  >
+                    <p class="sec-form-hint">
+                      Aktifkan toggle untuk menampilkan countdown. Isi tanggal &
+                      waktu target di bawah.
+                    </p>
+                    <label class="sec-instagram-label" style="margin-top: 8px"
+                      >Target Tanggal & Waktu</label
+                    >
+                    <input
+                      class="sec-form-input sec-datetime-input"
+                      type="datetime-local"
+                      :value="store.sectionContents[fd._s]?.[fd._kTarget] ?? ''"
+                      @input="
+                        store.sectionContents[fd._s] ??= {};
+                        store.sectionContents[fd._s][fd._kTarget] =
+                          $event.target.value;
+                      "
+                    />
+                    <div class="sec-text-color-row" style="margin-top: 8px">
+                      <label class="sec-text-color-label"
+                        >Warna Background</label
+                      >
+                      <label class="sec-text-color-pick">
+                        <input
+                          type="color"
+                          class="sec-text-color-input"
+                          :value="
+                            store.sectionContents[fd._s]?.[fd._kBg] || '#1a2e45'
+                          "
+                          @input="
+                            store.sectionContents[fd._s] ??= {};
+                            store.sectionContents[fd._s][fd._kBg] =
+                              $event.target.value;
+                          "
+                        />
+                        <span
+                          class="sec-text-color-dot"
+                          :style="{
+                            background:
+                              store.sectionContents[fd._s]?.[fd._kBg] ||
+                              '#1a2e45',
+                          }"
+                        ></span>
+                        <span class="sec-text-color-val">{{
+                          store.sectionContents[fd._s]?.[fd._kBg] || "#1a2e45"
+                        }}</span>
+                      </label>
+                      <button
+                        v-if="store.sectionContents[fd._s]?.[fd._kBg]"
+                        class="sec-text-color-reset"
+                        @click="store.sectionContents[fd._s][fd._kBg] = ''"
+                      >
+                        Reset
+                      </button>
+                    </div>
+                  </div>
+
+                  <!-- Upload foto -->
+                  <div v-else-if="fd.type === 'image'" class="sec-img-field">
+                    <img
+                      v-if="getFieldValue(fd)"
+                      :src="getFieldValue(fd)"
+                      class="sec-img-preview"
+                      alt="preview"
+                    />
+                    <button class="img-upload-btn" @click="openFieldImage(fd)">
+                      <svg
+                        width="15"
+                        height="15"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                        stroke-width="2"
+                      >
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                        <polyline points="17 8 12 3 7 8" />
+                        <line x1="12" y1="3" x2="12" y2="15" />
+                      </svg>
+                      {{ getFieldValue(fd) ? "Ganti Foto" : "Upload Foto" }}
+                    </button>
+                  </div>
+
+                  <!-- List manager (Rundown) -->
+                  <div v-else-if="fd.type === 'list'" class="sec-list-manager">
+                    <div
+                      v-for="(item, i) in getListItems(fd)"
+                      :key="i"
+                      class="sec-list-item"
+                    >
+                      <div class="sec-list-item-fields">
+                        <input
+                          class="sec-form-input sec-list-input-sm"
+                          :value="item.waktu"
+                          placeholder="Waktu (09.00)"
+                          @input="
+                            updateListItem(fd, i, 'waktu', $event.target.value)
+                          "
+                        />
+                        <input
+                          class="sec-form-input"
+                          :value="item.kegiatan"
+                          placeholder="Nama Kegiatan"
+                          @input="
+                            updateListItem(
+                              fd,
+                              i,
+                              'kegiatan',
+                              $event.target.value,
+                            )
+                          "
+                        />
+                      </div>
+                      <button
+                        class="sec-list-remove-btn"
+                        @click="removeListItem(fd, i)"
+                      >
+                        <svg
+                          width="13"
+                          height="13"
+                          fill="none"
+                          viewBox="0 0 24 24"
+                          stroke="currentColor"
+                          stroke-width="2.5"
+                        >
+                          <line x1="18" y1="6" x2="6" y2="18" />
+                          <line x1="6" y1="6" x2="18" y2="18" />
+                        </svg>
+                      </button>
+                    </div>
+                    <button class="sec-list-add-btn" @click="addListItem(fd)">
+                      <svg
+                        width="13"
+                        height="13"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                        stroke-width="2.5"
+                      >
+                        <line x1="12" y1="5" x2="12" y2="19" />
+                        <line x1="5" y1="12" x2="19" y2="12" />
+                      </svg>
+                      Tambah Item
+                    </button>
+                  </div>
+
+                  <!-- Color list -->
+                  <div
+                    v-else-if="fd.type === 'color-list'"
+                    class="sec-list-manager"
+                  >
+                    <div
+                      v-for="(color, i) in getColorList(fd)"
+                      :key="i"
+                      class="sec-color-item"
+                    >
+                      <input
+                        class="sec-form-input"
+                        :value="color"
+                        placeholder="Contoh: Sage Green"
+                        @input="updateColorItem(fd, i, $event.target.value)"
+                      />
+                      <button
+                        class="sec-list-remove-btn"
+                        @click="removeColor(fd, i)"
+                      >
+                        <svg
+                          width="13"
+                          height="13"
+                          fill="none"
+                          viewBox="0 0 24 24"
+                          stroke="currentColor"
+                          stroke-width="2.5"
+                        >
+                          <line x1="18" y1="6" x2="6" y2="18" />
+                          <line x1="6" y1="6" x2="18" y2="18" />
+                        </svg>
+                      </button>
+                    </div>
+                    <button class="sec-list-add-btn" @click="addColor(fd)">
+                      <svg
+                        width="13"
+                        height="13"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                        stroke-width="2.5"
+                      >
+                        <line x1="12" y1="5" x2="12" y2="19" />
+                        <line x1="5" y1="12" x2="19" y2="12" />
+                      </svg>
+                      Tambah Warna
+                    </button>
+                  </div>
+
+                  <!-- Story list (Love Story items) -->
+                  <div
+                    v-else-if="fd.type === 'story-list'"
+                    class="sec-list-manager"
+                  >
+                    <!-- ── Pilih Layout ── -->
+                    <p class="sec-story-layout-title">Pilih Layout Tampilan</p>
+                    <div class="sec-story-layout-grid">
+                      <button
+                        v-for="lo in storyLayouts"
+                        :key="lo.value"
+                        class="sec-story-layout-btn"
+                        :class="{ active: getStoryLayout(fd) === lo.value }"
+                        @click="setStoryLayout(fd, lo.value)"
+                      >
+                        <span
+                          class="sec-story-layout-icon"
+                          v-html="lo.icon"
+                        ></span>
+                        <span class="sec-story-layout-name">{{
+                          lo.label
+                        }}</span>
+                      </button>
+                    </div>
+
+                    <!-- ── Daftar Momen ── -->
+                    <div
+                      v-for="(item, i) in getStoryItems(fd)"
+                      :key="i"
+                      class="sec-story-item"
+                    >
+                      <div class="sec-story-item-header">
+                        <span class="sec-story-item-num"
+                          >Momen {{ i + 1 }}</span
+                        >
+                        <div class="sec-story-item-actions">
+                          <button
+                            class="sec-story-move-btn"
+                            :disabled="i === 0"
+                            @click="moveStoryItem(fd, i, -1)"
+                            title="Naik"
+                          >
+                            ↑
+                          </button>
+                          <button
+                            class="sec-story-move-btn"
+                            :disabled="i >= getStoryItems(fd).length - 1"
+                            @click="moveStoryItem(fd, i, 1)"
+                            title="Turun"
+                          >
+                            ↓
+                          </button>
+                          <button
+                            class="sec-list-remove-btn"
+                            @click="removeStoryItem(fd, i)"
+                          >
+                            <svg
+                              width="13"
+                              height="13"
+                              fill="none"
+                              viewBox="0 0 24 24"
+                              stroke="currentColor"
+                              stroke-width="2.5"
+                            >
+                              <line x1="18" y1="6" x2="6" y2="18" />
+                              <line x1="6" y1="6" x2="18" y2="18" />
+                            </svg>
+                          </button>
+                        </div>
+                      </div>
+
+                      <input
+                        class="sec-form-input"
+                        :value="item.title"
+                        placeholder="Judul (cth: Pertemuan Pertama)"
+                        @input="
+                          updateStoryItem(fd, i, 'title', $event.target.value)
+                        "
+                      />
+                      <input
+                        class="sec-form-input"
+                        :value="item.date"
+                        placeholder="Tanggal (cth: Januari 2020)"
+                        @input="
+                          updateStoryItem(fd, i, 'date', $event.target.value)
+                        "
+                      />
+                      <textarea
+                        class="sec-form-textarea"
+                        rows="2"
+                        :value="item.description"
+                        placeholder="Cerita singkat..."
+                        @input="
+                          updateStoryItem(
+                            fd,
+                            i,
+                            'description',
+                            $event.target.value,
+                          )
+                        "
+                      />
+
+                      <!-- Upload Foto — hanya tampil jika layout pakai foto -->
+                      <template v-if="isStoryPhotoLayout(fd)">
+                        <p class="sec-story-foto-label">Foto Momen</p>
+                        <div class="sec-story-foto-wrap">
+                          <div
+                            v-if="item.image_url"
+                            class="sec-story-foto-preview"
+                          >
+                            <img
+                              :src="item.image_url"
+                              alt="preview"
+                              class="sec-story-foto-img"
+                            />
+                            <button
+                              class="sec-story-foto-remove"
+                              @click="updateStoryItem(fd, i, 'image_url', '')"
+                            >
+                              ✕
+                            </button>
+                          </div>
+                          <button
+                            type="button"
+                            class="sec-story-foto-upload"
+                            @click="openLoveStoryMedia(i, item.image_url)"
+                          >
+                            <svg
+                              width="16"
+                              height="16"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              stroke-width="2"
+                              stroke-linecap="round"
+                            >
+                              <path
+                                d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"
+                              />
+                              <polyline points="17 8 12 3 7 8" />
+                              <line x1="12" y1="3" x2="12" y2="15" />
+                            </svg>
+                            {{ item.image_url ? "Ganti Foto" : "Upload Foto" }}
+                          </button>
+                        </div>
+                      </template>
+                      <div v-else class="sec-story-no-foto">
+                        💡 Pilih layout foto di atas untuk menambahkan gambar
+                      </div>
+                    </div>
+
+                    <button class="sec-list-add-btn" @click="addStoryItem(fd)">
+                      <svg
+                        width="13"
+                        height="13"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                        stroke-width="2.5"
+                      >
+                        <line x1="12" y1="5" x2="12" y2="19" />
+                        <line x1="5" y1="12" x2="19" y2="12" />
+                      </svg>
+                      Tambah Momen
+                    </button>
+                  </div>
+
+                  <!-- Textarea -->
+                  <textarea
+                    v-else-if="fd.multiline"
+                    class="sec-form-textarea"
+                    :rows="fd.rows || 3"
+                    :placeholder="fd.placeholder || fd.label"
+                    :value="getFieldValue(fd)"
+                    @input="onFieldInput(fd, $event.target.value)"
+                  />
+                  <!-- Maps: text tombol + link Google Maps -->
+                  <div
+                    v-else-if="fd.type === 'maps-link'"
+                    class="sec-instagram-wrap"
+                  >
+                    <label class="sec-instagram-label">Teks di Tombol</label>
+                    <input
+                      class="sec-form-input"
+                      type="text"
+                      :placeholder="'Contoh: Buka Google Maps'"
+                      :value="getFieldValue(fd)"
+                      @input="onFieldInput(fd, $event.target.value)"
+                    />
+                    <label class="sec-instagram-label" style="margin-top: 10px"
+                      >Link Google Maps</label
+                    >
+                    <div class="sec-instagram-input-row">
+                      <span
+                        class="sec-instagram-prefix sec-instagram-prefix-link"
+                        >maps.google.com/</span
+                      >
+                      <input
+                        class="sec-form-input sec-instagram-input"
+                        type="text"
+                        placeholder="?q=... atau embed link"
+                        :value="getMapsLinkShort(fd)"
+                        @input="onMapsLinkInput(fd, $event.target.value)"
+                      />
+                    </div>
+                    <p class="sec-instagram-hint">
+                      Full link:
+                      {{ getMapsLinkFull(fd) || "https://maps.google.com/..." }}
+                    </p>
+                  </div>
+
+                  <!-- Instagram: username + link dengan prefix -->
+                  <div
+                    v-else-if="fd.type === 'instagram'"
+                    class="sec-instagram-wrap"
+                  >
+                    <!-- Input 1: Username (tampil di tombol IG) -->
+                    <label class="sec-instagram-label"
+                      >Tampilan di Tombol</label
+                    >
+                    <div class="sec-instagram-input-row">
+                      <span class="sec-instagram-prefix">@</span>
+                      <input
+                        class="sec-form-input sec-instagram-input"
+                        type="text"
+                        :placeholder="fd.placeholder || 'username'"
+                        :value="getIgUsername(fd)"
+                        @input="onIgUsernameInput(fd, $event.target.value)"
+                      />
+                    </div>
+                    <!-- Input 2: Link (prefix otomatis https://instagram.com/) -->
+                    <label class="sec-instagram-label" style="margin-top: 10px"
+                      >Link Instagram</label
+                    >
+                    <div class="sec-instagram-input-row">
+                      <span
+                        class="sec-instagram-prefix sec-instagram-prefix-link"
+                        >instagram.com/</span
+                      >
+                      <input
+                        class="sec-form-input sec-instagram-input"
+                        type="text"
+                        :placeholder="fd.placeholder || 'username'"
+                        :value="getIgUsername(fd)"
+                        @input="onIgUsernameInput(fd, $event.target.value)"
+                      />
+                    </div>
+                    <p class="sec-instagram-hint">
+                      Link: https://instagram.com/{{
+                        getIgUsername(fd) || "username"
+                      }}
+                    </p>
+                  </div>
+
+                  <!-- Default: text input -->
+                  <input
+                    v-else-if="!fd.type || fd.type === 'text' || fd.type === 'maps-link-plain'"
+                    class="sec-form-input"
+                    type="text"
+                    :placeholder="fd.placeholder || fd.label"
+                    :value="getFieldValue(fd)"
+                    @input="onFieldInput(fd, $event.target.value)"
+                  />
+                </div>
+                <!-- /sec-field-expand -->
+              </div>
+              <!-- /sec-field-row-wrap v-else -->
+            </div>
+            <!-- /v-for -->
+          </div>
+          <!-- /sec-form-list -->
+
+          <!-- Kosong jika tidak ada field -->
+          <div v-else class="sec-no-fields">
+            <svg
+              width="32"
+              height="32"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="#d1d5db"
+              stroke-width="1.5"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"
+              />
+            </svg>
+            <p>Tidak ada field yang bisa diedit untuk section ini.</p>
+          </div>
+        
+          <div class="ep-acc-footer">
+            <button class="ep-acc-btn-close" @click="sectionEditOpen = false">Tutup</button>
+            <button class="ep-acc-btn-save" @click="saveSectionEdit">Simpan</button>
+          </div>
+</div>
           </div>
         </div>
       </div>
       <!-- ── EDITOR TIPE HALAMAN (Tema 2): menggantikan daftar section ── -->
-      <PageEditor v-else-if="!pageLoading" @musik="musikOpen = true" />
+      <PageEditor v-else-if="isPageType && !pageLoading" @musik="musikOpen = true" />
 
       <!-- ── MUSIC FOOTER STRIP ── -->
-      <div class="ep-music-strip">
+      <div v-if="!isPageType" class="ep-music-strip">
         <div class="ep-music-strip-header">
           <span class="ep-music-strip-title">Music</span>
           <span class="ep-badge-aktif" v-if="store.musikAktif">Aktif</span>
@@ -960,641 +1615,21 @@
       </template>
     </UModal>
 
-    <!-- ── MODAL: Edit Section ── -->
-    <UModal
-      v-model:open="sectionEditOpen"
-      :title="activeSec?.name || 'Edit Section'"
-      :ui="modalUi"
-    >
+    <!-- ── MODAL: Elemen yang dihapus → kembalikan ── -->
+    <UModal v-model:open="hiddenOpen" title="Elemen yang Dihapus" :ui="modalUi">
       <template #body>
-        <div class="modal-body-pad" v-if="activeSec">
-          <!-- Toggle aktif section -->
-          <div
-            class="modal-toggle-row"
-            style="
-              border: 1.5px solid #7ecec4;
-              border-radius: 12px;
-              padding: 12px 16px;
-              margin-bottom: 16px;
-            "
-          >
-            <div>
-              <span class="modal-row-label">Section</span>
-              <span
-                class="ep-badge-aktif"
-                style="margin-left: 8px"
-                v-if="store.sectionStates[activeSec.key]?.active"
-                >Aktif</span
-              >
-              <span
-                v-else
-                style="
-                  margin-left: 8px;
-                  background: #fee2e2;
-                  color: #ef4444;
-                  font-size: 11px;
-                  font-weight: 700;
-                  padding: 2px 8px;
-                  border-radius: 20px;
-                "
-                >Nonaktif</span
-              >
-            </div>
-            <button
-              class="ep-toggle"
-              :class="{
-                'ep-toggle-on': store.sectionStates[activeSec.key]?.active,
-              }"
-              @click="toggleSection(activeSec.key)"
-            >
-              <span class="ep-toggle-knob"></span>
-            </button>
-          </div>
-
-          <!-- Header info section -->
-          <div class="sec-modal-header">
-            <img
-              v-if="sectionIcons[activeSec.key]?.img"
-              :src="sectionIcons[activeSec.key].img"
-              :alt="activeSec.name"
-              :style="{ width: sectionIcons[activeSec.key].width || '38px', height: 'auto', objectFit: 'contain' }"
-            />
-            <span
-              v-else
-              class="sec-modal-ico"
-              v-html="activeSec.iconSvg"
-              :style="{ color: activeSec.color }"
-            ></span>
-            <div>
-              <p class="sec-modal-title">{{ activeSec.name }}</p>
-              <p class="sec-modal-sub">Isi data untuk section ini</p>
-            </div>
-          </div>
-
-          <!-- Form field — accordion expand style -->
-          <div v-if="sectionFields[activeSec.key]" class="sec-form-list">
-            <div
-              v-for="fd in sectionFields[activeSec.key]"
-              :key="fd._group || fd.field"
-            >
-              <!-- Group header pemisah -->
-              <div v-if="fd._group" class="sec-group-header">
-                {{ fd._group }}
-              </div>
-
-              <!-- Field baris biasa -->
-              <div v-else class="sec-field-row-wrap">
-                <!-- Baris utama: label + toggle + tombol edit -->
-                <div class="sec-field-row">
-                  <span class="sec-field-name">{{ fd.label }}</span>
-                  <div class="sec-field-actions">
-                    <button
-                      v-if="fd.type !== 'visibility-only'"
-                      class="ep-edit-btn"
-                      :class="{
-                        'ep-edit-btn-active': expandedFieldKey === fd.field,
-                      }"
-                      @click="
-                        expandedFieldKey =
-                          expandedFieldKey === fd.field ? null : fd.field
-                      "
-                    >
-                      <svg
-                        width="12"
-                        height="12"
-                        fill="none"
-                        viewBox="0 0 24 24"
-                        stroke="currentColor"
-                        stroke-width="2.5"
-                      >
-                        <path
-                          d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"
-                        />
-                        <path
-                          d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"
-                        />
-                      </svg>
-                    </button>
-                    <button
-                      class="ep-toggle ep-toggle-sm"
-                      :class="{
-                        'ep-toggle-on': isFieldActive(activeSec.key, fd),
-                      }"
-                      @click="toggleField(activeSec.key, fd)"
-                    >
-                      <span class="ep-toggle-knob"></span>
-                    </button>
-                  </div>
-                </div>
-
-                <!-- Expand area: muncul saat klik edit -->
-                <div
-                  v-if="expandedFieldKey === fd.field"
-                  class="sec-field-expand"
-                >
-                  <!-- Visibility-only -->
-                  <p v-if="fd.type === 'visibility-only'" class="sec-form-hint">
-                    Aktifkan toggle untuk menampilkan elemen ini di undangan.
-                  </p>
-
-                  <!-- Countdown config: toggle aktif + datetime target + warna bg -->
-                  <div
-                    v-else-if="fd.type === 'countdown-config'"
-                    class="sec-countdown-config"
-                  >
-                    <p class="sec-form-hint">
-                      Aktifkan toggle untuk menampilkan countdown. Isi tanggal &
-                      waktu target di bawah.
-                    </p>
-                    <label class="sec-instagram-label" style="margin-top: 8px"
-                      >Target Tanggal & Waktu</label
-                    >
-                    <input
-                      class="sec-form-input sec-datetime-input"
-                      type="datetime-local"
-                      :value="store.sectionContents[fd._s]?.[fd._kTarget] ?? ''"
-                      @input="
-                        store.sectionContents[fd._s] ??= {};
-                        store.sectionContents[fd._s][fd._kTarget] =
-                          $event.target.value;
-                      "
-                    />
-                    <div class="sec-text-color-row" style="margin-top: 8px">
-                      <label class="sec-text-color-label"
-                        >Warna Background</label
-                      >
-                      <label class="sec-text-color-pick">
-                        <input
-                          type="color"
-                          class="sec-text-color-input"
-                          :value="
-                            store.sectionContents[fd._s]?.[fd._kBg] || '#1a2e45'
-                          "
-                          @input="
-                            store.sectionContents[fd._s] ??= {};
-                            store.sectionContents[fd._s][fd._kBg] =
-                              $event.target.value;
-                          "
-                        />
-                        <span
-                          class="sec-text-color-dot"
-                          :style="{
-                            background:
-                              store.sectionContents[fd._s]?.[fd._kBg] ||
-                              '#1a2e45',
-                          }"
-                        ></span>
-                        <span class="sec-text-color-val">{{
-                          store.sectionContents[fd._s]?.[fd._kBg] || "#1a2e45"
-                        }}</span>
-                      </label>
-                      <button
-                        v-if="store.sectionContents[fd._s]?.[fd._kBg]"
-                        class="sec-text-color-reset"
-                        @click="store.sectionContents[fd._s][fd._kBg] = ''"
-                      >
-                        Reset
-                      </button>
-                    </div>
-                  </div>
-
-                  <!-- Upload foto -->
-                  <div v-else-if="fd.type === 'image'" class="sec-img-field">
-                    <img
-                      v-if="getFieldValue(fd)"
-                      :src="getFieldValue(fd)"
-                      class="sec-img-preview"
-                      alt="preview"
-                    />
-                    <button class="img-upload-btn" @click="openFieldImage(fd)">
-                      <svg
-                        width="15"
-                        height="15"
-                        fill="none"
-                        viewBox="0 0 24 24"
-                        stroke="currentColor"
-                        stroke-width="2"
-                      >
-                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                        <polyline points="17 8 12 3 7 8" />
-                        <line x1="12" y1="3" x2="12" y2="15" />
-                      </svg>
-                      {{ getFieldValue(fd) ? "Ganti Foto" : "Upload Foto" }}
-                    </button>
-                  </div>
-
-                  <!-- List manager (Rundown) -->
-                  <div v-else-if="fd.type === 'list'" class="sec-list-manager">
-                    <div
-                      v-for="(item, i) in getListItems(fd)"
-                      :key="i"
-                      class="sec-list-item"
-                    >
-                      <div class="sec-list-item-fields">
-                        <input
-                          class="sec-form-input sec-list-input-sm"
-                          :value="item.waktu"
-                          placeholder="Waktu (09.00)"
-                          @input="
-                            updateListItem(fd, i, 'waktu', $event.target.value)
-                          "
-                        />
-                        <input
-                          class="sec-form-input"
-                          :value="item.kegiatan"
-                          placeholder="Nama Kegiatan"
-                          @input="
-                            updateListItem(
-                              fd,
-                              i,
-                              'kegiatan',
-                              $event.target.value,
-                            )
-                          "
-                        />
-                      </div>
-                      <button
-                        class="sec-list-remove-btn"
-                        @click="removeListItem(fd, i)"
-                      >
-                        <svg
-                          width="13"
-                          height="13"
-                          fill="none"
-                          viewBox="0 0 24 24"
-                          stroke="currentColor"
-                          stroke-width="2.5"
-                        >
-                          <line x1="18" y1="6" x2="6" y2="18" />
-                          <line x1="6" y1="6" x2="18" y2="18" />
-                        </svg>
-                      </button>
-                    </div>
-                    <button class="sec-list-add-btn" @click="addListItem(fd)">
-                      <svg
-                        width="13"
-                        height="13"
-                        fill="none"
-                        viewBox="0 0 24 24"
-                        stroke="currentColor"
-                        stroke-width="2.5"
-                      >
-                        <line x1="12" y1="5" x2="12" y2="19" />
-                        <line x1="5" y1="12" x2="19" y2="12" />
-                      </svg>
-                      Tambah Item
-                    </button>
-                  </div>
-
-                  <!-- Color list -->
-                  <div
-                    v-else-if="fd.type === 'color-list'"
-                    class="sec-list-manager"
-                  >
-                    <div
-                      v-for="(color, i) in getColorList(fd)"
-                      :key="i"
-                      class="sec-color-item"
-                    >
-                      <input
-                        class="sec-form-input"
-                        :value="color"
-                        placeholder="Contoh: Sage Green"
-                        @input="updateColorItem(fd, i, $event.target.value)"
-                      />
-                      <button
-                        class="sec-list-remove-btn"
-                        @click="removeColor(fd, i)"
-                      >
-                        <svg
-                          width="13"
-                          height="13"
-                          fill="none"
-                          viewBox="0 0 24 24"
-                          stroke="currentColor"
-                          stroke-width="2.5"
-                        >
-                          <line x1="18" y1="6" x2="6" y2="18" />
-                          <line x1="6" y1="6" x2="18" y2="18" />
-                        </svg>
-                      </button>
-                    </div>
-                    <button class="sec-list-add-btn" @click="addColor(fd)">
-                      <svg
-                        width="13"
-                        height="13"
-                        fill="none"
-                        viewBox="0 0 24 24"
-                        stroke="currentColor"
-                        stroke-width="2.5"
-                      >
-                        <line x1="12" y1="5" x2="12" y2="19" />
-                        <line x1="5" y1="12" x2="19" y2="12" />
-                      </svg>
-                      Tambah Warna
-                    </button>
-                  </div>
-
-                  <!-- Story list (Love Story items) -->
-                  <div
-                    v-else-if="fd.type === 'story-list'"
-                    class="sec-list-manager"
-                  >
-                    <!-- ── Pilih Layout ── -->
-                    <p class="sec-story-layout-title">Pilih Layout Tampilan</p>
-                    <div class="sec-story-layout-grid">
-                      <button
-                        v-for="lo in storyLayouts"
-                        :key="lo.value"
-                        class="sec-story-layout-btn"
-                        :class="{ active: getStoryLayout(fd) === lo.value }"
-                        @click="setStoryLayout(fd, lo.value)"
-                      >
-                        <span
-                          class="sec-story-layout-icon"
-                          v-html="lo.icon"
-                        ></span>
-                        <span class="sec-story-layout-name">{{
-                          lo.label
-                        }}</span>
-                      </button>
-                    </div>
-
-                    <!-- ── Daftar Momen ── -->
-                    <div
-                      v-for="(item, i) in getStoryItems(fd)"
-                      :key="i"
-                      class="sec-story-item"
-                    >
-                      <div class="sec-story-item-header">
-                        <span class="sec-story-item-num"
-                          >Momen {{ i + 1 }}</span
-                        >
-                        <div class="sec-story-item-actions">
-                          <button
-                            class="sec-story-move-btn"
-                            :disabled="i === 0"
-                            @click="moveStoryItem(fd, i, -1)"
-                            title="Naik"
-                          >
-                            ↑
-                          </button>
-                          <button
-                            class="sec-story-move-btn"
-                            :disabled="i >= getStoryItems(fd).length - 1"
-                            @click="moveStoryItem(fd, i, 1)"
-                            title="Turun"
-                          >
-                            ↓
-                          </button>
-                          <button
-                            class="sec-list-remove-btn"
-                            @click="removeStoryItem(fd, i)"
-                          >
-                            <svg
-                              width="13"
-                              height="13"
-                              fill="none"
-                              viewBox="0 0 24 24"
-                              stroke="currentColor"
-                              stroke-width="2.5"
-                            >
-                              <line x1="18" y1="6" x2="6" y2="18" />
-                              <line x1="6" y1="6" x2="18" y2="18" />
-                            </svg>
-                          </button>
-                        </div>
-                      </div>
-
-                      <input
-                        class="sec-form-input"
-                        :value="item.title"
-                        placeholder="Judul (cth: Pertemuan Pertama)"
-                        @input="
-                          updateStoryItem(fd, i, 'title', $event.target.value)
-                        "
-                      />
-                      <input
-                        class="sec-form-input"
-                        :value="item.date"
-                        placeholder="Tanggal (cth: Januari 2020)"
-                        @input="
-                          updateStoryItem(fd, i, 'date', $event.target.value)
-                        "
-                      />
-                      <textarea
-                        class="sec-form-textarea"
-                        rows="2"
-                        :value="item.description"
-                        placeholder="Cerita singkat..."
-                        @input="
-                          updateStoryItem(
-                            fd,
-                            i,
-                            'description',
-                            $event.target.value,
-                          )
-                        "
-                      />
-
-                      <!-- Upload Foto — hanya tampil jika layout pakai foto -->
-                      <template v-if="isStoryPhotoLayout(fd)">
-                        <p class="sec-story-foto-label">Foto Momen</p>
-                        <div class="sec-story-foto-wrap">
-                          <div
-                            v-if="item.image_url"
-                            class="sec-story-foto-preview"
-                          >
-                            <img
-                              :src="item.image_url"
-                              alt="preview"
-                              class="sec-story-foto-img"
-                            />
-                            <button
-                              class="sec-story-foto-remove"
-                              @click="updateStoryItem(fd, i, 'image_url', '')"
-                            >
-                              ✕
-                            </button>
-                          </div>
-                          <button
-                            type="button"
-                            class="sec-story-foto-upload"
-                            @click="openLoveStoryMedia(i, item.image_url)"
-                          >
-                            <svg
-                              width="16"
-                              height="16"
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              stroke="currentColor"
-                              stroke-width="2"
-                              stroke-linecap="round"
-                            >
-                              <path
-                                d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"
-                              />
-                              <polyline points="17 8 12 3 7 8" />
-                              <line x1="12" y1="3" x2="12" y2="15" />
-                            </svg>
-                            {{ item.image_url ? "Ganti Foto" : "Upload Foto" }}
-                          </button>
-                        </div>
-                      </template>
-                      <div v-else class="sec-story-no-foto">
-                        💡 Pilih layout foto di atas untuk menambahkan gambar
-                      </div>
-                    </div>
-
-                    <button class="sec-list-add-btn" @click="addStoryItem(fd)">
-                      <svg
-                        width="13"
-                        height="13"
-                        fill="none"
-                        viewBox="0 0 24 24"
-                        stroke="currentColor"
-                        stroke-width="2.5"
-                      >
-                        <line x1="12" y1="5" x2="12" y2="19" />
-                        <line x1="5" y1="12" x2="19" y2="12" />
-                      </svg>
-                      Tambah Momen
-                    </button>
-                  </div>
-
-                  <!-- Textarea -->
-                  <textarea
-                    v-else-if="fd.multiline"
-                    class="sec-form-textarea"
-                    :rows="fd.rows || 3"
-                    :placeholder="fd.placeholder || fd.label"
-                    :value="getFieldValue(fd)"
-                    @input="onFieldInput(fd, $event.target.value)"
-                  />
-                  <!-- Maps: text tombol + link Google Maps -->
-                  <div
-                    v-else-if="fd.type === 'maps-link'"
-                    class="sec-instagram-wrap"
-                  >
-                    <label class="sec-instagram-label">Teks di Tombol</label>
-                    <input
-                      class="sec-form-input"
-                      type="text"
-                      :placeholder="'Contoh: Buka Google Maps'"
-                      :value="getFieldValue(fd)"
-                      @input="onFieldInput(fd, $event.target.value)"
-                    />
-                    <label class="sec-instagram-label" style="margin-top: 10px"
-                      >Link Google Maps</label
-                    >
-                    <div class="sec-instagram-input-row">
-                      <span
-                        class="sec-instagram-prefix sec-instagram-prefix-link"
-                        >maps.google.com/</span
-                      >
-                      <input
-                        class="sec-form-input sec-instagram-input"
-                        type="text"
-                        placeholder="?q=... atau embed link"
-                        :value="getMapsLinkShort(fd)"
-                        @input="onMapsLinkInput(fd, $event.target.value)"
-                      />
-                    </div>
-                    <p class="sec-instagram-hint">
-                      Full link:
-                      {{ getMapsLinkFull(fd) || "https://maps.google.com/..." }}
-                    </p>
-                  </div>
-
-                  <!-- Instagram: username + link dengan prefix -->
-                  <div
-                    v-else-if="fd.type === 'instagram'"
-                    class="sec-instagram-wrap"
-                  >
-                    <!-- Input 1: Username (tampil di tombol IG) -->
-                    <label class="sec-instagram-label"
-                      >Tampilan di Tombol</label
-                    >
-                    <div class="sec-instagram-input-row">
-                      <span class="sec-instagram-prefix">@</span>
-                      <input
-                        class="sec-form-input sec-instagram-input"
-                        type="text"
-                        :placeholder="fd.placeholder || 'username'"
-                        :value="getIgUsername(fd)"
-                        @input="onIgUsernameInput(fd, $event.target.value)"
-                      />
-                    </div>
-                    <!-- Input 2: Link (prefix otomatis https://instagram.com/) -->
-                    <label class="sec-instagram-label" style="margin-top: 10px"
-                      >Link Instagram</label
-                    >
-                    <div class="sec-instagram-input-row">
-                      <span
-                        class="sec-instagram-prefix sec-instagram-prefix-link"
-                        >instagram.com/</span
-                      >
-                      <input
-                        class="sec-form-input sec-instagram-input"
-                        type="text"
-                        :placeholder="fd.placeholder || 'username'"
-                        :value="getIgUsername(fd)"
-                        @input="onIgUsernameInput(fd, $event.target.value)"
-                      />
-                    </div>
-                    <p class="sec-instagram-hint">
-                      Link: https://instagram.com/{{
-                        getIgUsername(fd) || "username"
-                      }}
-                    </p>
-                  </div>
-
-                  <!-- Default: text input -->
-                  <input
-                    v-else-if="!fd.type || fd.type === 'text' || fd.type === 'maps-link-plain'"
-                    class="sec-form-input"
-                    type="text"
-                    :placeholder="fd.placeholder || fd.label"
-                    :value="getFieldValue(fd)"
-                    @input="onFieldInput(fd, $event.target.value)"
-                  />
-                </div>
-                <!-- /sec-field-expand -->
-              </div>
-              <!-- /sec-field-row-wrap v-else -->
-            </div>
-            <!-- /v-for -->
-          </div>
-          <!-- /sec-form-list -->
-
-          <!-- Kosong jika tidak ada field -->
-          <div v-else class="sec-no-fields">
-            <svg
-              width="32"
-              height="32"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="#d1d5db"
-              stroke-width="1.5"
-            >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"
-              />
-            </svg>
-            <p>Tidak ada field yang bisa diedit untuk section ini.</p>
+        <div class="modal-body-pad">
+          <p v-if="!hiddenList.length" class="sec-form-hint">Tidak ada elemen yang dihapus.</p>
+          <div v-for="[key, label] in hiddenList" :key="key" class="hidden-el-row">
+            <span class="hidden-el-name">{{ label }}</span>
+            <button type="button" class="hidden-el-btn" @click="restoreEl(key)">Kembalikan</button>
           </div>
         </div>
       </template>
       <template #footer>
         <div class="modal-footer-btns">
-          <UButton class="btn-footer-cancel" @click="sectionEditOpen = false"
-            >Batal</UButton
-          >
-          <UButton class="btn-footer-primary" @click="saveSectionEdit"
-            >Simpan</UButton
-          >
+          <UButton class="btn-footer-cancel" @click="hiddenOpen = false">Tutup</UButton>
+          <UButton v-if="hiddenList.length" class="btn-footer-primary" @click="restoreAllEls">Kembalikan semua</UButton>
         </div>
       </template>
     </UModal>
@@ -1607,6 +1642,7 @@
     >
       <template #body>
         <div class="modal-body-pad">
+          <label v-if="activeField?._link" class="modal-field-label">Label / teks tombol</label>
           <textarea
             v-if="activeField"
             class="modal-textarea"
@@ -1615,6 +1651,24 @@
             :placeholder="activeField.placeholder || activeField.label"
             autofocus
           ></textarea>
+          <div v-if="activeField?._link" class="modal-field-group" style="margin-top: 12px">
+            <label class="modal-field-label">{{ activeField._link.label }}</label>
+            <input
+              class="modal-input"
+              type="url"
+              inputmode="url"
+              v-model="linkValue"
+              :placeholder="activeField._link.placeholder"
+            />
+          </div>
+          <button
+            v-if="activeField?._remove"
+            type="button"
+            class="btn-remove-el"
+            @click="removeActiveField"
+          >
+            🗑 Hapus elemen ini
+          </button>
         </div>
       </template>
       <template #footer>
@@ -2813,29 +2867,31 @@
       </template>
     </UModal>
 
-    <!-- ── MODAL: Tutorial ── -->
+    <!-- ── MODAL: Tutorial (pilih topik → tutorial interaktif menyorot objek di layar) ── -->
     <UModal v-model:open="tutorialOpen" title="Tutorial" :ui="modalUi">
       <template #body>
         <div class="modal-body-pad">
+          <p class="tutorial-intro">Pilih topik. Layar akan menuntunmu langkah demi langkah sambil menunjukkan bagian yang dimaksud.</p>
           <div class="tutorial-list">
-            <div v-for="(t, i) in tutorials" :key="i" class="tutorial-item">
-              <div class="tutorial-num">{{ i + 1 }}</div>
-              <div>
+            <button v-for="t in tourTopics" :key="t.key" type="button" class="tutorial-item tutorial-topic" @click="startTour(t.key)">
+              <div class="tutorial-num"><UIcon :name="t.icon" /></div>
+              <div class="tutorial-topic-text">
                 <p class="tutorial-title">{{ t.title }}</p>
                 <p class="tutorial-desc">{{ t.desc }}</p>
               </div>
-            </div>
+              <UIcon name="i-lucide-chevron-right" class="tutorial-chev" />
+            </button>
           </div>
         </div>
       </template>
       <template #footer>
         <div class="modal-footer-btns">
-          <UButton class="btn-footer-primary" @click="tutorialOpen = false"
-            >Mengerti</UButton
-          >
+          <UButton class="btn-footer-primary" @click="tutorialOpen = false">Tutup</UButton>
         </div>
       </template>
     </UModal>
+
+    <EditorTour :topic="activeTour" :type="isPageType ? 'page' : 'scroll'" @close="onTourClose" />
 
     <!-- ── MODAL: Perpanjang ── -->
     <UModal
@@ -3250,7 +3306,9 @@ import { supabase } from "~/lib/supabase";
 import { useCustomerIdentity } from "~/composables/useCustomerIdentity";
 import { useKirimUndangan } from "~/composables/useKirimUndangan";
 import { useColorMode } from "#imports";
-import { isPageTheme } from "~/config/editor-types";
+import { isPageTheme, getEditorType } from "~/config/editor-types";
+import Tema1 from "~/components/themes/Tema1.vue";
+import { TOUR_TOPICS, TOUR_SEEN_KEY, topicsFor } from "~/config/editor-tours";
 
 const kirimOpen = ref(false);
 const {
@@ -3465,8 +3523,9 @@ const temaComponent = computed(
 
 // ── Modal UI config (Nuxt UI)
 const modalUi = {
+  overlay: "!z-[100000]",
   content:
-    "w-[calc(100vw-32px)] max-w-[450px] mx-auto my-auto max-h-[85vh] rounded-2xl !bg-white !text-slate-900 ring-1 ring-slate-200",
+    "!z-[100001] w-[calc(100vw-32px)] max-w-[450px] mx-auto my-auto max-h-[85vh] rounded-2xl !bg-white !text-slate-900 ring-1 ring-slate-200",
   title: "!text-[#1a2e45] dark:!text-[#1a2e45]",
   description: "!text-slate-500 dark:!text-slate-500",
 };
@@ -3476,12 +3535,109 @@ const rsvpOpen = ref(false);
 const pageLoading = ref(true);
 // "scroll" (Tema 1: daftar section) vs "page" (Tema 2: editor per halaman)
 const isPageType = computed(() => isPageTheme(store.temaSlug));
+
+// ── Editor visual (Tema 1): 2 halaman — Cover & Isi Undangan, klik objek → form edit ──
+const isVisualType = computed(() => getEditorType(store.temaSlug) === "visual");
+const veListMode = ref(false); // true = pakai daftar section lama
+const veActive = computed(() => isVisualType.value && !veListMode.value);
+const accSections = computed(() => (veActive.value ? veExtraSections.value : store.themeSections));
+const vePage = ref("cover"); // "cover" | "isi"
+// Section yang tidak punya objek klik di scene (isinya muncul di dalam modal lain)
+// (Opening/Quotes/Penutup dihapus dari panel; teksnya diedit langsung di modal/preview)
+const veExtraSections = computed(() => []);
+function onVisualEdit(key) {
+  if (key === "musik") {
+    musikOpen.value = true;
+    return;
+  }
+  if (key === "rsvp-fields") {
+    rsvpOpen.value = true;
+    return;
+  }
+  const sec = store.themeSections.find((s) => s.key === key);
+  if (sec) openSectionEdit(sec);
+}
+// Klik gambar di dalam modal Tema 1 → buka pemilih foto
+// Klik teks di modal Tema 1 → buka modal "Edit Field Text"
+function onVisualEditText(payload) {
+  activeField.value = {
+    label: payload.label || "Edit Teks",
+    placeholder: payload.placeholder || "Tulis teks…",
+    rows: payload.multiline ? 5 : 2,
+    _commit: payload.commit,
+    _link: payload.link || null,
+    _remove: payload.remove || null,
+  };
+  fieldValue.value = payload.value ?? "";
+  linkValue.value = payload.link?.value ?? "";
+  fieldEditOpen.value = true;
+}
+// Hapus elemen (sebenarnya disembunyikan; bisa dikembalikan lewat tombol "Dihapus")
+function removeActiveField() {
+  const fd = activeField.value;
+  if (!fd?._remove) return;
+  if (!confirm("Hapus elemen ini dari undangan? Bisa dikembalikan lewat tombol \"Dihapus\".")) return;
+  fd._remove();
+  fieldEditOpen.value = false;
+}
+const hiddenOpen = ref(false);
+const hiddenList = computed(() => Object.entries(store.sectionContents?.hiddenEls || {}));
+function restoreEl(key) {
+  if (store.sectionContents?.hiddenEls) delete store.sectionContents.hiddenEls[key];
+  if (!hiddenList.value.length) hiddenOpen.value = false;
+}
+function restoreAllEls() {
+  if (store.sectionContents) store.sectionContents.hiddenEls = {};
+  hiddenOpen.value = false;
+}
+function onVisualEditImage(field) {
+  const f = String(field || "");
+  if (f.startsWith("lovestory:")) {
+    const idx = Number(f.split(":")[1]);
+    const items = store.sectionContents?.lovestory?.items || [];
+    openLoveStoryMedia(idx, items[idx]?.image_url || "");
+    return;
+  }
+  const label =
+    {
+      fotoBride: "Foto Mempelai Wanita",
+      fotoGroom: "Foto Mempelai Pria",
+      logoBank: "Logo Bank",
+      dresscodeImage: "Foto Contoh Dresscode",
+      fotoContact: "Foto Profil",
+      fotoCouple: "Foto Couple (Cover)",
+    }[f] || "Foto";
+  openImageModal(f, store.undangan?.[f] || "", label);
+}
 const pengaturanOpen = ref(false);
 const musikOpen = ref(false);
 const sectionEditOpen = ref(false);
 const fieldEditOpen = ref(false);
 const imageModalOpen = ref(false);
 const tutorialOpen = ref(false);
+// ── Tutorial interaktif (product tour) ──
+const tourType = computed(() => (isPageType.value ? "page" : "scroll"));
+const tourTopics = computed(() => topicsFor(tourType.value));
+const activeTour = ref(null);
+function startTour(key) {
+  const t = tourTopics.value.find((x) => x.key === key);
+  if (!t) return;
+  tutorialOpen.value = false;
+  setTimeout(() => { activeTour.value = t; }, 250); // tunggu modal pilihan tertutup
+}
+function onTourClose() {
+  activeTour.value = null;
+  try { localStorage.setItem(TOUR_SEEN_KEY(tourType.value), "1"); } catch { /* abaikan */ }
+}
+// Pertama kali pembuat undangan masuk editor → tutorial dasar otomatis berjalan
+watch(pageLoading, (loading) => {
+  if (loading || typeof window === "undefined") return;
+  let seen = false;
+  try { seen = !!localStorage.getItem(TOUR_SEEN_KEY(tourType.value)); } catch { seen = true; }
+  if (seen) return;
+  const t = TOUR_TOPICS.find((x) => x.auto && x.types.includes(tourType.value));
+  if (t) setTimeout(() => { if (!activeTour.value) activeTour.value = t; }, 900);
+});
 const perpanjangOpen = ref(false);
 // Preview → buka di tab baru
 async function openPreview() {
@@ -3525,6 +3681,7 @@ async function openPreview() {
 const activeSec = ref(null);
 const activeField = ref(null);
 const fieldValue = ref("");
+const linkValue = ref("");
 
 // ── Drag & drop sections
 const dragKey = ref(null);
@@ -3606,9 +3763,22 @@ function openSectionEdit(sec) {
     galleryModalOpen.value = true;
     return;
   }
+  // Accordion: ketuk section yang sedang terbuka = tutup
+  if (sectionEditOpen.value && activeSec.value?.key === sec.key) {
+    sectionEditOpen.value = false;
+    return;
+  }
   activeSec.value = sec;
-  expandedFieldKey.value = null;
+  Object.keys(expandedFields).forEach((k) => delete expandedFields[k]);
   sectionEditOpen.value = true;
+  nextTick(() => {
+    document
+      .getElementById(`sec-acc-${sec.key}`)
+      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+}
+function isSecOpen(key) {
+  return sectionEditOpen.value && activeSec.value?.key === key;
 }
 
 // ── Per-section field definitions
@@ -3812,19 +3982,10 @@ const sectionFields = {
   quotes: [
     {
       field: "quotesText",
-      label: "Quotes / Ayat (Baris 1)",
+      label: "Quotes / Ayat",
       _t: "sec",
       _s: "quotes",
       _k: "text",
-      multiline: true,
-      rows: 4,
-    },
-    {
-      field: "quotesText2",
-      label: "Quotes / Ayat (Baris 2)",
-      _t: "sec",
-      _s: "quotes",
-      _k: "text2",
       multiline: true,
       rows: 4,
     },
@@ -4807,7 +4968,10 @@ function saveSectionEdit() {
 function saveFieldValue() {
   if (!activeField.value) return;
   const fd = activeField.value;
-  if (fd._t === "und") {
+  if (typeof fd._commit === "function") {
+    fd._commit(String(fieldValue.value ?? "").trim());
+    if (fd._link) fd._link.commit(String(linkValue.value ?? "").trim());
+  } else if (fd._t === "und") {
     store.undangan[fd.field] = fieldValue.value;
   } else if (fd._t === "sec") {
     if (!store.sectionContents) store.sectionContents = {};
@@ -5205,7 +5369,54 @@ function syncPublicSlugFromDomain() {
 }
 
 const expandedRsvpKey = ref(null);
-const expandedFieldKey = ref(null);
+// Banyak field boleh terbuka bersamaan (tidak perlu tutup satu-satu)
+const expandedFields = reactive({});
+function isFieldOpen(key) {
+  return !!expandedFields[key];
+}
+function toggleFieldExpand(key) {
+  expandedFields[key] = !expandedFields[key];
+}
+// Ringkasan nilai yang tampil langsung di baris field (sebelum diklik)
+function fieldPreview(fd) {
+  const clip = (t) => String(t ?? "").replace(/\s+/g, " ").trim();
+  switch (fd.type) {
+    case "image":
+      return getFieldValue(fd) ? "Foto terpasang" : "";
+    case "list": {
+      const arr = getListItems(fd);
+      if (!arr.length) return "";
+      const first = arr
+        .slice(0, 2)
+        .map((i) => clip(`${i.waktu || ""} ${i.kegiatan || ""}`))
+        .filter(Boolean)
+        .join(" · ");
+      return `${arr.length} item${first ? " — " + first : ""}`;
+    }
+    case "story-list": {
+      const arr = getStoryItems(fd);
+      if (!arr.length) return "";
+      const first = arr
+        .slice(0, 2)
+        .map((i) => clip(i.title))
+        .filter(Boolean)
+        .join(" · ");
+      return `${arr.length} momen${first ? " — " + first : ""}`;
+    }
+    case "color-list":
+      return getColorList(fd).filter(Boolean).join(", ");
+    case "countdown-config":
+      return clip(
+        (store.sectionContents?.[fd._s]?.[fd._kTarget] || "").replace("T", " "),
+      );
+    case "instagram": {
+      const u = getIgUsername(fd);
+      return u ? "@" + u : "";
+    }
+    default:
+      return clip(getFieldValue(fd));
+  }
+}
 
 function toggleExpandRsvp(key) {
   expandedRsvpKey.value = expandedRsvpKey.value === key ? null : key;
@@ -5890,6 +6101,119 @@ async function simpanPengaturan() {
 
 .ep-save-btn:active {
   transform: scale(0.97);
+}
+
+
+/* ── SECTION LIST: accordion, isi tampil langsung ── */
+.ve-extra-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: #64748b;
+  margin: 4px 2px 0;
+}
+.ep-acc-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 16px;
+  margin-top: 4px;
+}
+.ep-acc-item {
+  background: #fff;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 14px;
+  overflow: hidden;
+  scroll-margin-top: 70px;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.ep-acc-item.ep-acc-open {
+  border-color: #7ecec4;
+  box-shadow: 0 4px 16px rgba(126, 206, 196, 0.22);
+}
+.ep-acc-item.ep-sec-off .ep-acc-head {
+  opacity: 0.55;
+}
+.ep-acc-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  cursor: pointer;
+  background: #fff;
+  border: 1.5px solid transparent;
+  border-radius: 12px;
+}
+.ep-acc-head:hover {
+  background: #f9fffe;
+}
+.ep-acc-ico {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  background: #f0faf9;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ep-acc-ico img {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+}
+.ep-acc-title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ep-acc-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: #1a2e45;
+}
+.ep-acc-sub {
+  font-size: 11px;
+  color: #94a3b8;
+}
+.ep-acc-chev {
+  flex-shrink: 0;
+  color: #94a3b8;
+  transition: transform 0.2s;
+}
+.ep-acc-open .ep-acc-chev {
+  transform: rotate(180deg);
+}
+.ep-acc-panel {
+  border-top: 1px solid #edf2f7;
+  background: #fafcfc;
+}
+.ep-acc-body {
+  padding: 14px;
+}
+.ep-acc-footer {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+.ep-acc-btn-close,
+.ep-acc-btn-save {
+  flex: 1;
+  border: none;
+  border-radius: 10px;
+  padding: 11px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ep-acc-btn-close {
+  background: #eef2f6;
+  color: #475569;
+}
+.ep-acc-btn-save {
+  background: #1a2e45;
+  color: #fff;
 }
 
 /* ── SECTION LIST ── */
@@ -6820,6 +7144,11 @@ async function simpanPengaturan() {
   gap: 12px;
   align-items: flex-start;
 }
+.tutorial-intro { font-size: 12.5px; color: #6b7280; line-height: 1.55; margin: 0 0 12px; }
+.tutorial-topic { width: 100%; text-align: left; align-items: center; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 10px 12px; cursor: pointer; }
+.tutorial-topic:hover { border-color: #7ecec4; background: #f0faf9; }
+.tutorial-topic-text { flex: 1; min-width: 0; }
+.tutorial-chev { color: #94a3b8; flex-shrink: 0; }
 .tutorial-num {
   width: 28px;
   height: 28px;
@@ -6971,18 +7300,92 @@ async function simpanPengaturan() {
   background: #fff;
   flex-wrap: wrap;
 }
+.sec-field-main {
+  flex: 1 1 140px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.sec-field-main.is-clickable {
+  cursor: pointer;
+}
+.sec-field-preview {
+  font-size: 12px;
+  color: #64748b;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+.sec-field-preview.is-empty {
+  color: #cbd5e1;
+  font-style: italic;
+}
+.sec-field-main.is-clickable:hover .sec-field-preview:not(.is-empty) {
+  color: #0f766e;
+}
+.sec-field-thumb {
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+}
 .sec-field-name {
   font-size: 13px;
   font-weight: 600;
   color: #374151;
-  flex: 1 1 140px;
+  flex: 0 0 auto; /* jangan 1 1 140px: di dalam kolom, basis 140px jadi TINGGI */
   min-width: 0;
   word-break: break-word;
+}
+.btn-remove-el {
+  margin-top: 14px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1.5px solid #fecaca;
+  background: #fef2f2;
+  color: #dc2626;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.btn-remove-el:hover { background: #fee2e2; }
+.hidden-el-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid #f1f5f9;
+}
+.hidden-el-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 13px;
+  color: #374151;
+  word-break: break-word;
+}
+.hidden-el-btn {
+  flex: 0 0 auto;
+  padding: 6px 12px;
+  border: none;
+  border-radius: 8px;
+  background: #1a2e45;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
 }
 .sec-field-actions {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex: 0 0 auto;
+  margin-left: auto;
 }
 .sec-field-expand {
   padding: 0 14px 14px;
@@ -8707,6 +9110,20 @@ async function simpanPengaturan() {
   border-color: #fca5a5;
   box-shadow: 0 8px 30px rgba(153, 27, 27, 0.12);
 }
+
+/* ══ EDITOR VISUAL (Tema 1) ══ */
+.ve-wrap { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 4px 12px 12px; width: 100%; box-sizing: border-box; }
+.ve-tabs { display: flex; gap: 6px; background: #eef7f6; padding: 4px; border-radius: 999px; width: min(100%, 480px); }
+.ve-tab { flex: 1; border: 0; background: transparent; padding: 9px 12px; border-radius: 999px; font-weight: 700; font-size: 13px; color: #4b6b68; cursor: pointer; }
+.ve-tab-on { background: #5bbfb5; color: #fff; box-shadow: 0 2px 8px rgba(91, 191, 181, 0.4); }
+.ve-hint { margin: 0; font-size: 12px; color: #6b7c7a; text-align: center; max-width: 480px; }
+/* kanvas penuh seperti editor tipe halaman (bukan bingkai ponsel): lebar mengikuti layar, maks 480px */
+.ve-phone { position: relative; width: 100%; max-width: 480px; aspect-ratio: 9 / 16; border-radius: 22px; overflow: hidden; background: #1a1a2e; }
+.ve-chips { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; width: min(100%, 480px); }
+.ve-chips-label { font-size: 12px; color: #6b7c7a; }
+.ve-chip { border: 1.5px solid #7ecec4; background: #fff; color: #2f8f85; border-radius: 999px; padding: 5px 12px; font-size: 12px; font-weight: 700; cursor: pointer; }
+.ve-link { border: 0; background: transparent; color: #6b7c7a; font-size: 12px; text-decoration: underline; cursor: pointer; }
+.ve-list-head { display: flex; justify-content: center; padding: 4px 0; }
 </style>
 
 <!-- FIX DARK MODE: tidak scoped, biar berlaku ke :root/html juga -->

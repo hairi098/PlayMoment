@@ -51,10 +51,16 @@ const {
   addElement, addImage, addButton, addRsvp, addCountdown, addGiftCard, addGallery, addMap, addLayer, updateElement, removeElement, moveElement
 } = usePageEditor();
 
+// Tutorial interaktif meminta panel halaman pertama dibuka supaya objek yang dijelaskan terlihat
+function onTourEvent(e) {
+  if (e.detail === "open-first-page" && pages.value[0] && !openId.value) openId.value = pages.value[0].id;
+}
 onMounted(() => {
   ensurePages();
   if (!openId.value && pages.value[0]) openId.value = pages.value[0].id;
+  window.addEventListener("pm-tour", onTourEvent);
 });
+onBeforeUnmount(() => window.removeEventListener("pm-tour", onTourEvent));
 
 // ── halaman terbuka (accordion) — dilacak lewat id supaya aman saat urutan berubah ──
 const openId = ref(null);
@@ -63,7 +69,18 @@ const page = computed(() => pages.value[current.value]);
 watch(() => pages.value.length, () => {
   if (openId.value && current.value < 0) openId.value = pages.value[0]?.id ?? null;
 });
-const toggleOpen = (id) => { openId.value = openId.value === id ? null : id; };
+// Buka halaman lain → panel halaman sebelumnya menutup (layout bergeser), jadi layar langsung digulir ke halaman yang baru dibuka
+function scrollToPage(id) {
+  nextTick(() => requestAnimationFrame(() => {
+    const i = pages.value.findIndex((p) => p.id === id);
+    rootRef.value?.querySelectorAll(".pe-item")[i]?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }));
+}
+const toggleOpen = (id) => {
+  const opening = openId.value !== id;
+  openId.value = opening ? id : null;
+  if (opening) scrollToPage(id);
+};
 
 // ── kanvas: sejajar baris halaman, tinggi mengikuti isi (minimal ukuran mobile default) ──
 const rootRef = ref(null);
@@ -484,14 +501,15 @@ const layoutOpen = ref(false);
 function onPickLayout(newPage) {
   const at = addPage(current.value >= 0 ? current.value : null, newPage);
   openId.value = pages.value[at]?.id ?? openId.value;
-  nextTick(() => rootRef.value?.querySelectorAll(".pe-item")[at]?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  scrollToPage(openId.value);
 }
-function onDup() { openId.value = pages.value[duplicatePage(current.value)]?.id ?? openId.value; }
+function onDup() { openId.value = pages.value[duplicatePage(current.value)]?.id ?? openId.value; scrollToPage(openId.value); }
 function onDel() {
   if (pages.value.length <= 1) return;
   if (!confirm(`Hapus halaman "${page.value?.name}"?`)) return;
   const i = removePage(current.value);
   openId.value = pages.value[i]?.id ?? null;
+  if (openId.value) scrollToPage(openId.value);
 }
 function togglePanel() {
   setPagePanel(current.value, { shape: page.value?.panel?.shape === "arch" ? "none" : "arch" });
@@ -1017,7 +1035,7 @@ function togglePanel() {
 
 <style scoped>
 .pe-root { display: flex; flex-direction: column; gap: 10px; margin: 4px 0 0; width: 100%; }
-.pe-item { border-radius: 12px; transition: box-shadow .15s; }
+.pe-item { scroll-margin-top: 12px; border-radius: 12px; transition: box-shadow .15s; }
 .pe-item.over { box-shadow: 0 -3px 0 #0d9488; }
 .pe-item.over-end { box-shadow: 0 3px 0 #0d9488; }
 .pe-item.dragging { position: relative; z-index: 20; opacity: .92; transition: none; pointer-events: none; filter: drop-shadow(0 8px 14px rgba(26, 46, 69, .28)); }

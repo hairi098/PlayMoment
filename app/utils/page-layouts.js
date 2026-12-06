@@ -3,7 +3,7 @@
 // Mempelai, Acara, Maps, Rundown, Gallery, Gift, dst). Foto sementara memakai placeholder "No Image".
 // Tiap layout = build() yang membuat halaman BARU (id unik). Tambah layout = tambah satu baris L(...) di bawah.
 import {
-  PAGE_FONTS, DEFAULT_TEXT, THEME_FILES, themeAsset, softDecorLayers, newPageId,
+  PAGE_FONTS, DEFAULT_TEXT, staggerAnim, THEME_FILES, themeAsset, softDecorLayers, newPageId,
   newTextElement, newImageElement, newButtonElement, newRsvpElement, newCountdownElement, newGiftCardElement, newGalleryElement, newMapElement, blankPage
 } from "~/utils/page-defaults";
 
@@ -42,7 +42,7 @@ const page = (name, icon, elements, design = {}) => {
     id: newPageId(), name, icon, visible: true,
     bg: { color: d.bgColor, image: d.bgImage },
     panel: { ...d.panel },
-    elements: [...elements, ...softDecorLayers(d.decor)]
+    elements: [...staggerAnim(elements), ...softDecorLayers(d.decor)]
   };
 };
 const NO_PANEL = { shape: "none", color: "#ffffff", alpha: 1, border: "", borderW: 2 };
@@ -60,7 +60,7 @@ function L(category, label, name, icon, els, design) {
   const n = (counter[category] = (counter[category] || 0) + 1);
   LAYOUTS.push({
     key: `${category.toLowerCase().replace(/\s+/g, "")}-${n}`, category, label,
-    build: () => page(name, icon, els(), design)
+    build: () => page(name, icon, els(), design || (category === "Gift" ? { panel: { ...BASE.panel, square: true } } : undefined)) // halaman Gift: panel persegi
   });
 }
 

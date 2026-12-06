@@ -126,20 +126,29 @@ export const useAccountStore = defineStore("account", {
         customer = state.currentUser;
       }
       if (!customer) return { used: 0, max: 0, remaining: 0, canCreate: false };
-      // Sistem credit: jumlah undangan yang bisa dibuat = saldo credit ÷ biaya per undangan paket.
+      // Batas jumlah undangan per paket (Basic 1 · Premium 2 · Prioritas 2).
+      // Admin bisa mengatur per customer lewat customer.maxUndangan; kosong/0 → default paket.
       const credits = Math.max(0, Number(customer.credits ?? 0));
       const cost = getCreditCost(customer.paket);
       const used = state.invitations.filter(
         (i) => String(i.customerId) === String(customer.id),
       ).length;
-      const remaining = Math.floor(credits / cost);
+      const max =
+        Number(customer.maxUndangan) > 0
+          ? Number(customer.maxUndangan)
+          : getDefaultMaxUndangan(customer.paket);
+      const limitReached = used >= max;
+      const remainingByCredit = Math.floor(credits / cost);
+      const remaining = Math.max(0, Math.min(max - used, remainingByCredit));
       return {
         used,
-        max: used + remaining,
+        max,
         remaining,
         credits,
         cost,
-        canCreate: customer.status === "aktif" && credits >= cost,
+        limitReached,
+        canCreate:
+          customer.status === "aktif" && !limitReached && credits >= cost,
       };
     },
   },
@@ -418,6 +427,9 @@ export const useAccountStore = defineStore("account", {
           row.expiry_date = expiry.toISOString();
         }
       }
+      if (patch.paket !== undefined && patch.maxUndangan === undefined) {
+        patch = { ...patch, maxUndangan: getDefaultMaxUndangan(patch.paket) };
+      }
       if (patch.maxUndangan !== undefined) row.max_undangan = patch.maxUndangan;
       if (patch.status !== undefined) row.status = patch.status;
       if (patch.expiryDate !== undefined) row.expiry_date = patch.expiryDate;
@@ -561,7 +573,7 @@ export const useAccountStore = defineStore("account", {
             password: loginPassword,
             hp: order.hp,
             paket: order.paket,
-            maxUndangan: maxUndangan ?? 1,
+            maxUndangan: maxUndangan ?? getDefaultMaxUndangan(order.paket),
             status: "aktif",
           },
           { skipCredits: true },
@@ -970,7 +982,46 @@ export const useAccountStore = defineStore("account", {
       }
     },
 
+    /**
+     * Hapus undangan + kembalikan credit-nya (atomik di server).
+     * Refund = biaya paket saat undangan dibuat (inv.paket → getCreditCost).
+     */
     async deleteInvitation(id, opts = {}) {
+      const target = this.invitations.find((i) => i.id === id);
+      const customerId = target?.customerId;
+      const refund = customerId ? getCreditCost(target.paket) : 0;
+
+      // Undangan milik customer → lewat server supaya hapus & refund satu transaksi
+      if (customerId) {
+        const res = await callCreditsApi(
+          "delete-invitation",
+          { id, customerId, refund },
+          this.currentUser?.sessionToken,
+        );
+        if (!res.ok) {
+          console.error("deleteInvitation:", res.message);
+          useNotify().error("Gagal menghapus undangan", {
+            description: res.message || "Coba lagi.",
+          });
+          return false;
+        }
+        this.invitations = this.invitations.filter((i) => i.id !== id);
+        this._syncCredits(customerId, res.credits);
+        if (opts.notify) {
+          if (res.refundFailed) {
+            useNotify().error("Undangan terhapus, tapi credit gagal dikembalikan", {
+              description: "Hubungi admin untuk pengembalian credit.",
+            });
+          } else {
+            useNotify().success("Undangan berhasil dihapus", {
+              description: `${res.refunded ?? 0} credit dikembalikan · saldo ${res.credits} credit`,
+            });
+          }
+        }
+        return true;
+      }
+
+      // Undangan tanpa customer (data lama/admin) → hapus biasa
       try {
         await adminQuery({
           table: "invitations",
@@ -979,8 +1030,10 @@ export const useAccountStore = defineStore("account", {
           notify: opts.notify ? "Undangan berhasil dihapus" : undefined,
         });
         this.invitations = this.invitations.filter((i) => i.id !== id);
+        return true;
       } catch (err) {
         console.error("deleteInvitation:", err);
+        return false;
       }
     },
 

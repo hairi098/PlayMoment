@@ -5,7 +5,7 @@ import { SOFT_ROMANCE_URLS } from "~/config/soft-romance-assets";
 
 // Naikkan angka ini kalau tampilan default tema berubah → editor membangun ulang halaman default SEKALI
 // untuk data lama yang belum bernomor versi (perubahan manual di data lama akan hilang). Set ke 0 untuk mematikan.
-export const PAGES_VERSION = 8;
+export const PAGES_VERSION = 9;
 
 export const PAGE_STAGE = { width: 360, height: 640 };
 
@@ -122,6 +122,50 @@ function uid(prefix) {
 }
 export const newPageId = () => uid("pg");
 
+// Animasi masuk BAWAAN: setiap elemen sudah beranimasi, jadi pengguna tidak perlu mengatur satu per satu.
+// Dibuat bervariasi sesuai peran supaya terasa profesional (bukan satu animasi untuk semua):
+//   judul/nama besar → fadeInDown · tulisan "&" / skrip → zoomIn · baris pendek → bergantian dari kiri & kanan · paragraf panjang → fadeIn (lembut)
+//   foto → zoomIn (kalau ada 2+ foto di satu halaman: bergantian dari kiri & kanan)
+//   tombol & countdown → zoomIn · peta → fadeIn · galeri → zoomIn per foto (bergantian) · RSVP & kartu gift → fadeInUp
+// Elemen satu halaman muncul bergantian (jeda 0,4 dtk, maks 2,4 dtk). Animasi yang sudah diatur manual
+// (delay > 0 atau bukan bawaan jenisnya) tidak diubah; pilih "Tanpa" di editor untuk mematikannya.
+// Teks mempelai (nama, nama lengkap, orang tua): PRIA masuk dari KIRI, WANITA dari KANAN.
+const brideGroomSide = (text) => {
+  const t = String(text || "");
+  if ([DEFAULT_TEXT.nama2, DEFAULT_TEXT.groomFull, DEFAULT_TEXT.groomOrangTua].includes(t)) return "fadeInLeft";
+  if ([DEFAULT_TEXT.nama1, DEFAULT_TEXT.brideFull, DEFAULT_TEXT.brideOrangTua].includes(t)) return "fadeInRight";
+  return "";
+};
+const TYPE_DEFAULT_ANIM = { text: "fadeIn", image: "zoomIn", button: "zoomIn", rsvp: "fadeInUp", countdown: "zoomIn", giftcard: "fadeInUp", gallery: "zoomIn", map: "fadeIn" };
+export function staggerAnim(elements = []) {
+  const imgCount = elements.filter((e) => e?.type === "image").length;
+  let i = 0;
+  let img = 0;
+  let side = 0;
+  elements.forEach((el) => {
+    if (!el || el.type === "layer") return;
+    const untouched = el.anim && !Number(el.delay) && el.anim === TYPE_DEFAULT_ANIM[el.type];
+    if (untouched) {
+      if (el.type === "text") {
+        const bgSide = brideGroomSide(el.text);
+        if (bgSide) el.anim = bgSide; // mempelai pria masuk dari kiri, mempelai wanita dari kanan
+        else if (el.font === PAGE_FONTS[0].value) el.anim = "zoomIn";
+        else if ((Number(el.size) || 16) >= 26) el.anim = "fadeInDown";
+        else if (String(el.text || "").length <= 45) { el.anim = side % 2 === 0 ? "fadeInLeft" : "fadeInRight"; side += 1; } // baris pendek: bergantian kiri/kanan
+        // paragraf panjang tetap fadeIn (lembut, mudah dibaca)
+      } else if (el.type === "image") {
+        if (el.bind === "fotoGroom") el.anim = "fadeInLeft";
+        else if (el.bind === "fotoBride") el.anim = "fadeInRight";
+        else if (imgCount >= 2) el.anim = img % 2 === 0 ? "fadeInLeft" : "fadeInRight";
+        img += 1;
+      }
+      el.delay = Math.round(Math.min(i * 0.4, 2.4) * 100) / 100;
+    }
+    i += 1;
+  });
+  return elements;
+}
+
 export function newTextElement(patch = {}) {
   return {
     id: uid("el"),
@@ -134,7 +178,7 @@ export function newTextElement(patch = {}) {
     italic: false,
     align: "center",
     mt: 0,
-    anim: "",
+    anim: "fadeIn",
     delay: 0,
     ...patch
   };
@@ -153,7 +197,7 @@ export function newImageElement(patch = {}) {
     frameUrl: "", // opsional: PNG bingkai ornamen (dipilih dari Media)
     look: "", // gaya frame modern (nilai GALLERY_FRAMES: polaroid, hati, dll). Kosong = pakai shape + frame bawaan
     mt: 0,
-    anim: "",
+    anim: "zoomIn",
     delay: 0,
     ...patch
   };
@@ -172,7 +216,7 @@ export function newButtonElement(patch = {}) {
     color: "#ffffff",
     bg: "#96483e",
     mt: 16,
-    anim: "",
+    anim: "zoomIn",
     delay: 0,
     ...patch
   };
@@ -192,7 +236,7 @@ export function newRsvpElement(patch = {}) {
     color: "#4a3a3a",
     bg: "#b76b78",
     mt: 14,
-    anim: "",
+    anim: "fadeInUp",
     delay: 0,
     ...patch
   };
@@ -230,7 +274,7 @@ export function newCountdownElement(patch = {}) {
     color: "#ffffff", // warna teks
     bg: "#b76b78", // warna kotak
     mt: 16,
-    anim: "",
+    anim: "zoomIn",
     delay: 0,
     ...patch
   };
@@ -254,7 +298,7 @@ export function newGiftCardElement(patch = {}) {
     style: "silver",
     showCopy: true, // tombol "Salin" nomor rekening untuk tamu
     mt: 14,
-    anim: "",
+    anim: "fadeInUp",
     delay: 0,
     ...patch
   };
@@ -305,7 +349,7 @@ export function newGalleryElement(patch = {}) {
     frames: [], // (opsional) bentuk khusus per foto: frames[i] menimpa `frame`
     photos: Array(galleryCount(preset)).fill(""), // urutan sesuai slot; kosong = placeholder
     mt: 14,
-    anim: "",
+    anim: "zoomIn",
     delay: 0,
     ...patch
   };
@@ -359,7 +403,7 @@ export function newMapElement(patch = {}) {
     color: "#4a3a3a",
     bg: "#b76b78", // warna tombol
     mt: 14,
-    anim: "",
+    anim: "fadeIn",
     delay: 0,
     ...patch
   };
@@ -452,16 +496,20 @@ export const SOFT_DECOR = [
 ];
 // `only` (opsional) = daftar nama file dekorasi yang dipakai halaman itu; kosong = semua dekorasi tema.
 // Tiap halaman memanggil sendiri → tiap halaman punya salinan dekorasi sendiri (bisa beda dari halaman lain).
-export const softDecorLayers = (only = null) =>
-  SOFT_DECOR.filter((d) => !only || only.includes(d.file)).map(({ file, ...o }) =>
-    newLayerElement({ src: themeAsset(file), front: true, ...o })
-  );
+// `entrance` = true → dekorasi memakai animasi masuk + delay bertingkat (hanya halaman Salam); false → langsung tampil (goyangan loop tetap).
+export const softDecorLayers = (only = null, entrance = false) =>
+  SOFT_DECOR.filter((d) => !only || only.includes(d.file)).map(({ file, ...o }) => {
+    if (!entrance) { delete o.anim; delete o.delay; delete o.dur; }
+    return newLayerElement({ src: themeAsset(file), front: true, ...o });
+  });
 
 // ── Teks default tema: SETIAP teks berdiri sendiri (tidak terhubung ke data undangan / teks lain).
 // Langsung terisi contoh yang rapi, tinggal diklik lalu diganti. Hanya {{nama_tamu}} yang tetap token,
 // karena itu nama tamu dari link (?to=Nama) — bukan teks yang diketik pemilik undangan.
 export const DEFAULT_TEXT = {
   weddingSub: "The Wedding Of",
+  openingDate: "19 . 12 . 26",
+  saveTheDateUrl: "https://calendar.google.com/calendar/render?action=TEMPLATE&text=The+Wedding+of+Anindya+%26+Raka&dates=20261219/20261220",
   nama1: "Anindya",
   nama2: "Raka",
   weddingAmpersand: "&",
@@ -481,7 +529,7 @@ export const DEFAULT_TEXT = {
   waktuResepsi: "11.00 WIB - 14.00 WIB",
   lokasiResepsi: "Gedung Serbaguna Mawar",
   alamatResepsi: "Jl. Melati No. 12, Kelurahan Mawar, Kota Contoh",
-  giftDesc: "Doa restu Anda adalah hadiah terindah bagi kami. Namun jika ingin memberikan tanda kasih, dapat disalurkan melalui rekening berikut.",
+  giftDesc: "Doa restu Anda adalah hadiah terindah bagi kami. Jika berkenan memberi tanda kasih, dapat melalui:",
   penutupDesc: "Merupakan suatu kehormatan dan kebahagiaan bagi kami apabila Bapak/Ibu/Saudara/i berkenan hadir dan memberikan doa restu kepada kedua mempelai.",
   penutupHormat: "Hormat kami,",
   penutupAmpersand: "&"
@@ -524,6 +572,7 @@ export function buildDefaultPages() {
   // Tidak ada desain yang dipaksakan ke seluruh halaman — halaman baru bisa memakai latar/panel/dekorasi berbeda
   // dengan mengisi `design` di pemanggilan page(...) (mis. { bgColor, bgImage, panel: { shape: "none" }, decor: ["flyer.png"] }).
   // decor: null = semua dekorasi tema, [] = tanpa dekorasi, ["file.png", ...] = hanya yang dipilih.
+  // decorAnim: true = dekorasi muncul dengan animasi masuk + delay (default: langsung tampil).
   const BASE_DESIGN = {
     bgColor: "#efe6d8",
     bgImage: themeAsset(THEME_FILES.bgPage),
@@ -538,7 +587,7 @@ export function buildDefaultPages() {
       visible: true,
       bg: { color: d.bgColor, image: d.bgImage },
       panel: { ...d.panel },
-      elements: [...elements, ...softDecorLayers(d.decor)]
+      elements: [...staggerAnim(elements), ...softDecorLayers(d.decor, !!d.decorAnim)]
     };
   };
   const PHOTO = (bind, o = {}) => newImageElement({ bind, shape: "oval", w: 170, h: 220, frame: "none", ...o });
@@ -546,15 +595,27 @@ export function buildDefaultPages() {
 
   const D = DEFAULT_TEXT;
   return [
+    // OPENING (cover): desain asli (flamingo + teratai), TANPA animasi masuk.
     page("Opening", [
-      T(D.weddingSub, { size: 14.4, anim: "fadeInDown", delay: 1.5, dur: 3 }),
-      N(D.nama1, { size: 60, mt: 14, anim: "fadeInLeft", delay: 1.5, dur: 3 }),
-      T(D.weddingAmpersand, { font: script, size: 24, color: accent, anim: "zoomIn", delay: 1.5, dur: 3 }),
-      N(D.nama2, { size: 60, anim: "fadeInRight", delay: 1.5, dur: 3 }),
-      T(D.kepadaYth, { size: 14, mt: 28, anim: "zoomIn", delay: 2, dur: 3 }),
-      T("{{nama_tamu}}", { size: 16, bold: true, color: accent, mt: 4, anim: "zoomIn", delay: 2, dur: 3 }),
-      newButtonElement({ label: D.openingBtnText, action: "next", bg: accent, mt: 18, anim: "fadeInUp", delay: 2, dur: 2 })
+      T(D.weddingSub, { size: 14.4 }),
+      N(D.nama1, { size: 60, mt: 14 }),
+      T(D.weddingAmpersand, { font: script, size: 24, color: accent }),
+      N(D.nama2, { size: 60 }),
+      T(D.kepadaYth, { size: 14, mt: 28 }),
+      T("{{nama_tamu}}", { size: 16, bold: true, color: accent, mt: 4 }),
+      newButtonElement({ label: D.openingBtnText, action: "next", bg: accent, mt: 18 })
     ], { bgImage: themeAsset(THEME_FILES.bgCover) }), // desain cover sendiri
+
+    // SALAM (halaman ke-2): foto lengkung + nama + tanggal + Save the Date. SATU-SATUNYA halaman dengan animasi masuk:
+    // dekorasi muncul bertingkat (sakura, flamingo, teratai — delay 1-5 dtk) dan isi muncul zoom-in setelah delay 3 dtk,
+    // mengikuti desain referensi.
+    page("Salam", [
+      PHOTO("fotoCouple", { shape: "arch", w: 272, h: 310, anim: "zoomIn", delay: 3, dur: 3 }),
+      T(D.weddingSub.toUpperCase(), { size: 14.4, mt: 14, anim: "zoomIn", delay: 3, dur: 3 }),
+      N(`${D.nama1} ${D.weddingAmpersand} ${D.nama2}`, { size: 34, mt: 4, anim: "zoomIn", delay: 3, dur: 3 }),
+      T(D.openingDate, { font: display, size: 14.4, anim: "zoomIn", delay: 3, dur: 3 }),
+      newButtonElement({ label: "Save the Date", action: "link", url: D.saveTheDateUrl, bg: accent, mt: 8, anim: "zoomIn", delay: 3, dur: 2 })
+    ], { panel: { ...BASE_DESIGN.panel, alpha: 0.35, borderW: 2, lock: true, anim: "zoomIn", delay: 3, dur: 3 }, decorAnim: true }), // panel lengkung ikut muncul zoom-in (anim/delay/dur di panel)
 
     page("Quotes", [
       PHOTO("fotoCouple", { w: 190, h: 250 }), // polos, tanpa bingkai emas
@@ -588,27 +649,27 @@ export function buildDefaultPages() {
     ]),
 
     { ...page("Lokasi", [
-      N("Lokasi Acara", { size: 32, anim: "fadeInUp" }),
+      N("Lokasi Acara", { size: 32 }),
       newMapElement({ name: D.lokasiResepsi, address: "Tugu Monas, Jakarta", mt: 16 })
     ]), icon: "map-pin" },
 
     { ...page("Galeri", [
-      N("Galeri Foto", { size: 32, anim: "fadeInUp" }),
+      N("Galeri Foto", { size: 32 }),
       newGalleryElement({ preset: "mosaic6", frame: "round", mt: 16 })
     ]), icon: "images" },
 
     page("RSVP", [
-      N("Konfirmasi Kehadiran", { size: 32, anim: "fadeInUp" }),
+      N("Konfirmasi Kehadiran", { size: 32 }),
       T("Mohon konfirmasi kehadiran Anda untuk membantu persiapan kami.", { size: 13.5, mt: 8 }),
-      newRsvpElement({ bg: accent, color: dark, mt: 14, anim: "fadeInUp", delay: 0.3 })
+      newRsvpElement({ bg: accent, color: dark, mt: 14 })
     ]),
 
     { ...page("Gift", [
-      N("Wedding Gift", { size: 32, anim: "fadeInUp" }),
-      T(D.giftDesc, { size: 13.5, mt: 8 }),
-      newGiftCardElement({ style: "rose", bank: "BANK BCA", number: "1234567890", holder: "a.n. Anindya Putri Maharani", mt: 18 }),
-      newGiftCardElement({ style: "gold", bank: "BANK MANDIRI", number: "0987654321", holder: "a.n. Raka Aditya Pratama", mt: 12 })
-    ]), icon: "gift" },
+      N("Wedding Gift", { size: 30 }),
+      T(D.giftDesc, { size: 13, mt: 8 }),
+      newGiftCardElement({ style: "rose", bank: "BANK BCA", number: "1234567890", holder: "a.n. Anindya Putri", w: 84, mt: 18 }),
+      newGiftCardElement({ style: "gold", bank: "BANK MANDIRI", number: "0987654321", holder: "a.n. Raka Aditya", w: 84, mt: 12 })
+    ], { panel: { ...BASE_DESIGN.panel, square: true } }), icon: "gift" }, // panel persegi (tidak melengkung)
 
     page("Penutup", [
       T(D.penutupDesc, { size: 14 }),
@@ -668,3 +729,19 @@ export function tokenKey(text) {
   return m ? m[1] : "";
 }
 export const hasToken = (text) => /\{\{\s*\w+/.test(String(text ?? ""));
+
+
+// Undangan yang SUDAH tersimpan (tanpa animasi / masih animasi bawaan lama fadeInUp) → diberi animasi bawaan baru, SEKALI.
+// Animasi yang diatur sendiri oleh pengguna (selain fadeInUp bawaan lama) tidak diubah. Halaman Gift → panel persegi.
+export function upgradeDefaultAnimations(pages) {
+  (pages || []).forEach((pg) => {
+    const els = (pg.elements || []).filter((e) => e && e.type !== "layer");
+    els.forEach((e) => {
+      const old = !e.anim || (e.type === "gallery" && e.anim === "fadeIn") || (e.anim === "fadeInUp" && !Number(e.delay) && ["text", "image", "button"].includes(e.type));
+      if (old && TYPE_DEFAULT_ANIM[e.type]) { e.anim = TYPE_DEFAULT_ANIM[e.type]; e.delay = 0; }
+    });
+    staggerAnim(els);
+    if (pg.panel?.shape === "arch" && els.some((e) => e.type === "giftcard")) pg.panel.square = true;
+  });
+  return pages;
+}

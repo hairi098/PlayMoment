@@ -5,7 +5,7 @@
 import { GALLERY_FRAMES } from "~/utils/page-defaults";
 import PageGallery from "~/components/themes/PageGallery.vue";
 
-const model = defineModel({ type: String, default: "round" });
+const model = defineModel({ type: String, default: "rect" });
 defineProps({
   photo: { type: String, default: "" },
   allowNone: { type: Boolean, default: false },

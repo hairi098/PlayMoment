@@ -20,7 +20,8 @@ const props = defineProps({
   thumb: { type: Boolean, default: false }, // true = tampilan mini (pemilih layout): peta digambar tiruan, tanpa iframe
   designer: { type: Boolean, default: false }, // true = dekorasi bisa diklik/digeser (mode desainer tema)
   grow: { type: Boolean, default: false }, // true = tinggi mengikuti isi (dipakai tampilan tamu mode scroll)
-  active: { type: Boolean, default: true } // false = animasi masuk ditahan (mulai saat halaman terlihat di layar)
+  active: { type: Boolean, default: true }, // false = animasi masuk ditahan (mulai saat halaman terlihat di layar)
+  demo: { type: Boolean, default: false } // true = preview tema → galeri kosong memakai foto contoh
 });
 const emit = defineEmits(["edit", "edit-slot", "measure", "action", "layer-move"]);
 
@@ -36,6 +37,19 @@ onMounted(() => {
   emit("measure", rootEl.value.offsetHeight);
 });
 onBeforeUnmount(() => ro?.disconnect());
+
+// Tinggi isi (elemen-elemen) — dipakai untuk menentukan bentuk panel: muat di kapsul atau tidak.
+const innerEl = ref(null);
+const innerH = ref(0);
+let roInner = null;
+onMounted(() => {
+  if (!innerEl.value) return;
+  innerH.value = innerEl.value.offsetHeight;
+  if (typeof ResizeObserver === "undefined") return;
+  roInner = new ResizeObserver(() => { innerH.value = innerEl.value?.offsetHeight || 0; });
+  roInner.observe(innerEl.value);
+});
+onBeforeUnmount(() => roInner?.disconnect());
 
 // Petunjuk untuk user: elemen yang bisa diedit (garis biru) berkedip 5 detik saat halaman ini pertama kali terlihat di editor.
 const hint = ref(false);
@@ -56,7 +70,10 @@ onMounted(() => {
 });
 onBeforeUnmount(() => { hintIo?.disconnect(); clearTimeout(hintTimer); });
 
-const PANEL_TOP = 44;
+// Lengkungan di belakang isi: bentuk kapsul (lengkung atas DAN bawah), tidak menyentuh tepi bawah & samping halaman.
+const PANEL_TOP = 40;
+const PANEL_BOTTOM = 40;
+const PANEL_SIDE = 20;
 const hasPanel = computed(() => props.page.panel?.shape === "arch");
 const animate = computed(() => !props.editable); // animasi hanya di tampilan tamu
 
@@ -75,22 +92,29 @@ const stageStyle = computed(() => {
   };
 });
 
+// Isi muat di dalam kapsul (tinggi halaman dasar) → panel berbentuk kapsul/lengkung penuh.
+// Isi lebih tinggi dari itu (keluar dari kapsul) → panel jadi kotak dengan sudut sedikit melengkung & memanjang mengikuti isi.
+const BOX_RADIUS = 28;
+const PANEL_PAD = 34; // jarak isi ke tepi panel (atas/bawah)
+// panel.lock = true → selalu kapsul/lengkung penuh (tidak pernah berubah jadi kotak), dipakai halaman Salam.
+const contentFits = computed(() => !!props.page.panel?.lock || innerH.value <= props.height - PANEL_TOP - PANEL_BOTTOM - PANEL_PAD * 2 + 2);
 const panelStyle = computed(() => {
   const p = props.page.panel || {};
-  const w = PAGE_STAGE.width;
+  const w = PAGE_STAGE.width - PANEL_SIDE * 2;
   return {
-    left: "0",
-    right: "0",
+    left: `${PANEL_SIDE}px`,
+    right: `${PANEL_SIDE}px`,
     top: `${PANEL_TOP}px`,
-    bottom: "0",
+    bottom: `${PANEL_BOTTOM}px`,
     background: hexA(p.color || "#ffffff", p.alpha ?? 1),
-    borderRadius: `${w / 2}px ${w / 2}px 0 0`,
+    borderRadius: p.square ? `${BOX_RADIUS}px` : `${contentFits.value ? w / 2 : BOX_RADIUS}px`, // square = panel persegi dengan sudut sedikit melengkung (halaman Gift)
     border: p.border ? `${Number(p.borderW) || 2}px solid ${p.border}` : "none",
-    boxSizing: "border-box"
+    boxSizing: "border-box",
+    transition: "border-radius .35s ease"
   };
 });
 const flowStyle = computed(() =>
-  hasPanel.value ? { padding: `${PANEL_TOP + 48}px 34px 32px` } : { padding: "32px 30px" }
+  hasPanel.value ? { padding: `${PANEL_TOP + PANEL_PAD}px 34px ${PANEL_BOTTOM + PANEL_PAD}px` } : { padding: "32px 30px" }
 );
 
 // ── animasi masuk (animate.css) ──
@@ -100,7 +124,7 @@ function animStyle(el) {
   if (!el.anim || !animate.value) return {};
   return {
     animationDelay: `${Number(el.delay) || 0}s`,
-    "--animate-duration": `${Number(el.dur) || 1}s`,
+    "--animate-duration": `${Number(el.dur) || 1.4}s`,
     animationPlayState: props.active ? "running" : "paused" // ditahan sampai halaman terlihat
   };
 }
@@ -149,6 +173,8 @@ function frameStyle(el) {
 const photoStyle = (el) => ({ width: "100%", height: "100%", borderRadius: radius(el), overflow: "hidden", background: "rgba(0,0,0,.06)" });
 
 // ── tombol ──
+// kartu gift boleh lebih sempit dari lebar penuh (el.w = persen) supaya tidak keluar dari lengkung panel
+const giftWrapStyle = (el) => ({ ...rsvpWrapStyle(el), ...(Number(el.w) > 0 && Number(el.w) < 100 ? { width: `${el.w}%`, marginLeft: "auto", marginRight: "auto" } : {}) });
 const rsvpWrapStyle = (el) => ({ marginTop: `${el.mt || 0}px`, ...animStyle(el) });
 const btnWrapStyle = (el) => ({ marginTop: `${el.mt || 0}px`, display: "flex", justifyContent: "center", ...animStyle(el) });
 const btnStyle = (el) => ({
@@ -245,11 +271,11 @@ const showBtn = (el) => props.editable || el.action === "next" || !!buttonHref(e
     </template>
 
     <!-- LAYER 2: panel lengkung -->
-    <div v-if="hasPanel" class="ps-panel" :style="panelStyle" />
+    <div v-if="hasPanel" class="ps-panel" :class="animCls(page.panel || {})" :style="{ ...panelStyle, ...animStyle(page.panel || {}) }" />
 
     <!-- LAYER 3 (paling depan): teks, foto, tombol -->
     <div class="ps-flow" :style="flowStyle">
-      <div class="ps-inner">
+      <div ref="innerEl" class="ps-inner">
         <template v-for="el in flowEls" :key="el.id">
           <div v-if="el.type === 'image'" class="ps-img" :class="[{ editable }, animCls(el)]" :style="imageWrapStyle(el)"
             @click="editable && emit('edit', el.id)">
@@ -266,7 +292,7 @@ const showBtn = (el) => props.editable || el.action === "next" || !!buttonHref(e
             @click="editable && emit('edit', el.id)">
             <PageCountdown :el="el" :editable="editable" />
           </div>
-          <div v-else-if="el.type === 'giftcard'" class="ps-box" :class="[{ editable }, animCls(el)]" :style="rsvpWrapStyle(el)"
+          <div v-else-if="el.type === 'giftcard'" class="ps-box" :class="[{ editable }, animCls(el)]" :style="giftWrapStyle(el)"
             @click="editable && emit('edit', el.id)">
             <PageGiftCard :el="el" :editable="editable" />
           </div>
@@ -274,9 +300,9 @@ const showBtn = (el) => props.editable || el.action === "next" || !!buttonHref(e
             @click="editable && emit('edit', el.id)">
             <PageMap :el="el" :editable="editable" :thumb="thumb" />
           </div>
-          <div v-else-if="el.type === 'gallery'" class="ps-box" :class="[{ editable }, animCls(el)]" :style="rsvpWrapStyle(el)"
+          <div v-else-if="el.type === 'gallery'" class="ps-box" :class="[{ editable }]" :style="{ marginTop: `${el.mt || 0}px` }"
             @click="editable && emit('edit', el.id)">
-            <PageGallery :el="el" :editable="editable" :pick="editable" @slot="emit('edit-slot', { id: el.id, slot: $event })" />
+            <PageGallery :el="el" :editable="editable" :pick="editable" :demo="demo" :animate="animate" :running="active" :samples="data?.galeri" @slot="emit('edit-slot', { id: el.id, slot: $event })" />
           </div>
           <div v-else-if="el.type === 'rsvp'" class="ps-rsvp" :class="[{ editable }, animCls(el)]" :style="rsvpWrapStyle(el)"
             @click="editable && emit('edit', el.id)">
@@ -328,5 +354,17 @@ const showBtn = (el) => props.editable || el.action === "next" || !!buttonHref(e
 @keyframes ps-wave-right { from { transform: rotate(2deg); } to { transform: rotate(-5deg); } }
 @keyframes ps-fly { from { transform: translate(-120%, -60px); } to { transform: translate(420px, 60px); } }
 @keyframes ps-float { from { transform: translateY(0); } to { transform: translateY(-8px); } }
+/* Animasi masuk dibuat HALUS: gerak pendek (bukan 100% lebar elemen seperti bawaan animate.css) + easing lembut */
+@keyframes ps-in-left { from { opacity: 0; transform: translate3d(-34px, 0, 0); } to { opacity: 1; transform: none; } }
+@keyframes ps-in-right { from { opacity: 0; transform: translate3d(34px, 0, 0); } to { opacity: 1; transform: none; } }
+@keyframes ps-in-down { from { opacity: 0; transform: translate3d(0, -24px, 0); } to { opacity: 1; transform: none; } }
+@keyframes ps-in-up { from { opacity: 0; transform: translate3d(0, 24px, 0); } to { opacity: 1; transform: none; } }
+@keyframes ps-in-zoom { from { opacity: 0; transform: scale3d(0.9, 0.9, 1); } to { opacity: 1; transform: none; } }
+.ps-stage .animate__fadeInLeft { animation-name: ps-in-left; }
+.ps-stage .animate__fadeInRight { animation-name: ps-in-right; }
+.ps-stage .animate__fadeInDown { animation-name: ps-in-down; }
+.ps-stage .animate__fadeInUp { animation-name: ps-in-up; }
+.ps-stage .animate__zoomIn { animation-name: ps-in-zoom; }
+.ps-stage .animate__fadeIn, .ps-stage .animate__fadeInLeft, .ps-stage .animate__fadeInRight, .ps-stage .animate__fadeInDown, .ps-stage .animate__fadeInUp, .ps-stage .animate__zoomIn { animation-timing-function: cubic-bezier(0.22, 0.61, 0.36, 1); }
 @media (prefers-reduced-motion: reduce) { .ps-stage * { animation: none !important; } }
 </style>

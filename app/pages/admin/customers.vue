@@ -39,7 +39,7 @@
                 <p class="td-nm" style="font-size:12px">{{ formatExpiryDate(c.expiryDate) }}</p>
                 <p class="td-sub" :class="{ 'cust-expired': isExpired(c.expiryDate) }">{{ expiryLabel(c.expiryDate) }}</p>
               </td>
-              <td style="text-align:center"><p class="td-nm">{{ c.credits ?? 0 }}</p><p class="td-sub">{{ accountStore.invitationCountByCustomer(c) }} undangan · {{ getCreditCost(c.paket) }}/undangan</p></td>
+              <td style="text-align:center"><p class="td-nm">{{ c.credits ?? 0 }}</p><p class="td-sub">{{ accountStore.invitationCountByCustomer(c) }} / {{ accountStore.customerInvitationQuota(c).max }} undangan · {{ getCreditCost(c.paket) }}/undangan</p></td>
               <td>
                 <button class="cust-toggle" :class="{ aktif: c.status==='aktif' }" @click="toggleStatus(c)">
                   {{ c.status==='aktif' ? 'Aktif' : 'Nonaktif' }}
@@ -86,6 +86,7 @@
                 <select class="adm-select" v-model="formData.paket"><option v-for="n in adminPaketNames" :key="n" :value="n">{{ n }}</option></select>
               </div>
               <div v-if="formMode==='add'" class="adm-field"><label class="adm-label">Credit Point Awal</label><input class="adm-input" v-model.number="formData.credits" type="number" min="0" /></div>
+              <div class="adm-field"><label class="adm-label">Kuota Undangan (maks.)</label><input class="adm-input" v-model.number="formData.maxUndangan" type="number" min="1" max="99" /></div>
               <div class="adm-field"><label class="adm-label">Status</label>
                 <select class="adm-select" v-model="formData.status"><option value="aktif">Aktif</option><option value="nonaktif">Nonaktif</option></select>
               </div>
@@ -153,7 +154,7 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
 import { useAccountStore } from '~/stores/useAccountStore'
-import { getAdminPaketFilterOptions, getAdminPaketNames, getCreditCost, getPackageCredits } from '~/config/paket'
+import { getAdminPaketFilterOptions, getAdminPaketNames, getCreditCost, getDefaultMaxUndangan, getPackageCredits } from '~/config/paket'
 
 definePageMeta({ layout: 'admin' })
 
@@ -165,8 +166,9 @@ const search = ref(''); const filterStatus = ref(''); const filterPaket = ref(''
 const page = ref(1); const perPage = 10
 const formOpen = ref(false); const formMode = ref('add'); const editTarget = ref(null)
 const extendOpen = ref(false); const extendTarget = ref(null); const extendDays = ref(30)
-const formData = ref({ nama:'', email:'', password:'', hp:'', paket:'Basic', credits:getPackageCredits('Basic'), status:'aktif', expiryDate:'' })
-watch(() => formData.value.paket, (p) => { if(formMode.value==='add') formData.value.credits = getPackageCredits(p) })
+const formData = ref({ nama:'', email:'', password:'', hp:'', paket:'Basic', credits:getPackageCredits('Basic'), status:'aktif', expiryDate:'', maxUndangan:getDefaultMaxUndangan('Basic') })
+// Ganti paket → kuota & (saat tambah akun) credit mengikuti default paket; admin tetap bisa ubah manual
+watch(() => formData.value.paket, (p) => { formData.value.maxUndangan = getDefaultMaxUndangan(p); if(formMode.value==='add') formData.value.credits = getPackageCredits(p) })
 
 const toDateInputValue = (iso) => { if(!iso) return ''; const d=new Date(iso); return isNaN(d.getTime())?'':d.toISOString().slice(0,10) }
 const formatExpiryDate = (iso) => { if(!iso) return '—'; const d=new Date(iso); return isNaN(d.getTime())?'—':d.toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'}) }
@@ -186,8 +188,8 @@ const paginated = computed(() => filtered.value.slice((page.value-1)*perPage, pa
 
 const openForm = (mode, c=null) => {
   formMode.value=mode; editTarget.value=c
-  formData.value = c ? { nama:c.nama, email:c.email, password:'', hp:c.hp, paket:c.paket, credits:0, status:c.status, expiryDate:toDateInputValue(c.expiryDate) }
-    : { nama:'', email:'', password:'', hp:'', paket:'Basic', credits:getPackageCredits('Basic'), status:'aktif', expiryDate:'' }
+  formData.value = c ? { nama:c.nama, email:c.email, password:'', hp:c.hp, paket:c.paket, credits:0, status:c.status, expiryDate:toDateInputValue(c.expiryDate), maxUndangan:accountStore.customerInvitationQuota(c).max || getDefaultMaxUndangan(c.paket) }
+    : { nama:'', email:'', password:'', hp:'', paket:'Basic', credits:getPackageCredits('Basic'), status:'aktif', expiryDate:'', maxUndangan:getDefaultMaxUndangan('Basic') }
   formOpen.value=true
 }
 const creditOpen = ref(false); const creditTarget = ref(null); const creditAmount = ref(0); const creditNote = ref('')
@@ -211,9 +213,9 @@ const simpan = async () => {
   if(!formData.value.nama||!formData.value.email) { alert('Nama dan email wajib!'); return }
   if(formMode.value==='add'&&(!formData.value.password||formData.value.password.length<8)) { alert('Password minimal 8 karakter'); return }
   if(formMode.value==='add') {
-    await accountStore.addCustomer({ nama:formData.value.nama, email:formData.value.email, hp:formData.value.hp, paket:formData.value.paket, credits:Math.max(0, Math.trunc(Number(formData.value.credits)||0)), password:formData.value.password, status:formData.value.status }, { notify: true })
+    await accountStore.addCustomer({ nama:formData.value.nama, email:formData.value.email, hp:formData.value.hp, paket:formData.value.paket, credits:Math.max(0, Math.trunc(Number(formData.value.credits)||0)), password:formData.value.password, status:formData.value.status, maxUndangan:Math.max(1, Math.trunc(Number(formData.value.maxUndangan)||1)) }, { notify: true })
   } else if(editTarget.value) {
-    const patch = { nama:formData.value.nama, email:formData.value.email, hp:formData.value.hp, paket:formData.value.paket, status:formData.value.status }
+    const patch = { nama:formData.value.nama, email:formData.value.email, hp:formData.value.hp, paket:formData.value.paket, status:formData.value.status, maxUndangan:Math.max(1, Math.trunc(Number(formData.value.maxUndangan)||1)) }
     if(formData.value.password?.trim()) patch.password=formData.value.password.trim()
     if(formData.value.expiryDate) patch.expiryDate=new Date(formData.value.expiryDate).toISOString()
     await accountStore.updateCustomer(editTarget.value.id, patch, { notify: true })
