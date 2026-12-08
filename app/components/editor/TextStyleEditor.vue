@@ -1,0 +1,78 @@
+<script setup>
+// components/editor/TextStyleEditor.vue
+// Editor teks LENGKAP untuk elemen bawaan Tema 1 (cover, judul galeri, dst) — memakai modal yang SAMA dengan "Tambah Halaman":
+// isi teks, font, ukuran, warna, bold, italic, rata, jarak atas, dan animasi masuk (animate.css).
+// Teks disimpan lewat callback `commit` milik pemanggil; gaya & animasi disimpan di store.sectionContents.elStyles[spec]
+// (hanya properti yang diubah) dan dipasang ke elemen oleh Tema1 (applyStyle) — berlaku juga di preview & undangan tamu.
+import { ref, reactive, watch, nextTick } from "vue";
+import { useUndanganStore } from "~/stores/useUndanganStore";
+import PageElementEditModal from "~/components/editor/PageElementEditModal.vue";
+
+const store = useUndanganStore();
+const modal = ref(null);
+const page = reactive({ elements: [] });
+const ID = "txt";
+let cur = null; // { spec, text, init, commit, remove }
+let armed = false;
+
+const STYLE_KEYS = ["font", "size", "color", "bold", "italic", "align", "mt", "anim", "delay", "dur"];
+
+const hex2 = (n) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, "0");
+function toHex(c) {
+  const m = String(c || "").match(/rgba?\(\s*([\d.]+)[ ,]+([\d.]+)[ ,]+([\d.]+)/i);
+  return m ? `#${hex2(m[1])}${hex2(m[2])}${hex2(m[3])}` : "#000000";
+}
+
+// Nilai awal = tampilan elemen saat ini (computed style), ditimpa gaya tersimpan kalau ada
+function initialStyle(dom, saved) {
+  const cs = dom ? getComputedStyle(dom) : null;
+  const align = cs?.textAlign === "end" || cs?.textAlign === "right" ? "right" : cs?.textAlign === "center" ? "center" : "left";
+  const base = {
+    font: cs?.fontFamily || "",
+    size: cs ? Math.round(parseFloat(cs.fontSize) || 16) : 16,
+    color: toHex(cs?.color),
+    bold: cs ? (parseInt(cs.fontWeight, 10) || 400) >= 600 : false,
+    italic: cs?.fontStyle === "italic",
+    align,
+    mt: 0, anim: "", delay: 0, dur: 1.4
+  };
+  return { ...base, ...(saved || {}) };
+}
+
+function open(payload) {
+  const saved = (store.sectionContents?.elStyles || {})[payload.spec];
+  const st = initialStyle(payload.dom, saved);
+  armed = false;
+  cur = { spec: payload.spec, text: payload.value ?? "", init: { ...st }, commit: payload.commit, remove: payload.remove };
+  page.elements = [{ id: ID, type: "text", text: cur.text, ...st }];
+  nextTick(() => {
+    armed = true;
+    modal.value?.openEdit(ID);
+  });
+}
+
+watch(() => page.elements, () => {
+  if (!armed || !cur) return;
+  const el = page.elements.find((e) => e.id === ID);
+  if (!el) { // tombol "Delete Element" → elemen disembunyikan (bisa dikembalikan lewat tombol "Dihapus")
+    cur.remove?.();
+    cur = null;
+    return;
+  }
+  if (el.text !== cur.text) { cur.commit?.(el.text); cur.text = el.text; }
+  const diff = {};
+  STYLE_KEYS.forEach((k) => { if (el[k] !== cur.init[k] && el[k] !== undefined) diff[k] = el[k]; });
+  if (Object.keys(diff).length) {
+    const sc = store.sectionContents;
+    if (!sc.elStyles) sc.elStyles = {};
+    sc.elStyles[cur.spec] = { ...(sc.elStyles[cur.spec] || {}), ...diff };
+    STYLE_KEYS.forEach((k) => { if (k in diff) cur.init[k] = diff[k]; });
+  }
+}, { deep: true });
+
+defineExpose({ open });
+</script>
+
+<template>
+  <PageElementEditModal ref="modal" :page="page" designer />
+</template>

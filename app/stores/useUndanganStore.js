@@ -361,6 +361,9 @@ export const useUndanganStore = defineStore(
       ),
     );
 
+    // ── Urutan section (array key). Kosong = urutan bawaan. Dipakai daftar editor & menu preview Tema 1.
+    const sectionOrder = ref([]);
+
     // ── Sound toggles
     const soundEffectAktif = ref(true);
     const soundTypingAktif = ref(true);
@@ -463,12 +466,20 @@ export const useUndanganStore = defineStore(
     );
 
     // ── Theme sections
-    const themeSections = computed(() =>
-      DEFAULT_SECTIONS.map((s) => ({
+    const themeSections = computed(() => {
+      const base = DEFAULT_SECTIONS.map((s) => ({
         ...s,
         iconSvg: SECTION_ICONS[s.key] || SECTION_ICONS.opening,
-      })),
-    );
+      }));
+      const order = sectionOrder.value;
+      if (!Array.isArray(order) || !order.length) return base;
+      // key yang ada di urutan tersimpan dulu, sisanya (section baru) menyusul sesuai urutan bawaan
+      const rank = (k) => {
+        const i = order.indexOf(k);
+        return i === -1 ? order.length + DEFAULT_SECTIONS.findIndex((s) => s.key === k) : i;
+      };
+      return [...base].sort((a, b) => rank(a.key) - rank(b.key));
+    });
 
     // ── Terapkan warna default tema ke customColors
     function applyTemaColors(slug) {
@@ -490,13 +501,21 @@ export const useUndanganStore = defineStore(
 
     // ── Reorder sections (drag & drop)
     function reorderSections(fromKey, toKey) {
-      const list = [...DEFAULT_SECTIONS];
-      const fromIdx = list.findIndex((s) => s.key === fromKey);
-      const toIdx = list.findIndex((s) => s.key === toKey);
+      const list = themeSections.value.map((s) => s.key);
+      const fromIdx = list.indexOf(fromKey);
+      const toIdx = list.indexOf(toKey);
       if (fromIdx === -1 || toIdx === -1) return;
       const [moved] = list.splice(fromIdx, 1);
       list.splice(toIdx, 0, moved);
-      DEFAULT_SECTIONS.splice(0, DEFAULT_SECTIONS.length, ...list);
+      sectionOrder.value = list;
+    }
+    // Set urutan lengkap sekaligus (dipakai drag handle di daftar editor)
+    function setSectionOrder(keys) {
+      if (!Array.isArray(keys)) return;
+      const known = DEFAULT_SECTIONS.map((s) => s.key);
+      const clean = keys.filter((k, i) => known.includes(k) && keys.indexOf(k) === i);
+      known.forEach((k) => { if (!clean.includes(k)) clean.push(k); });
+      sectionOrder.value = clean;
     }
 
     // ── Update label field RSVP
@@ -616,6 +635,7 @@ export const useUndanganStore = defineStore(
       replaceObject(customColors, INITIAL.customColors);
       replaceObject(textColors, {});
       sectionStates.value = cloneJson(INITIAL.sectionStates);
+      sectionOrder.value = [];
       rsvpFields.value = cloneJson(INITIAL.rsvpFields);
     }
 
@@ -641,6 +661,7 @@ export const useUndanganStore = defineStore(
         customColors,
         textColors,
         sectionStates: sectionStates.value,
+        sectionOrder: sectionOrder.value,
         rsvpFields: rsvpFields.value,
       });
     }
@@ -663,6 +684,7 @@ export const useUndanganStore = defineStore(
       replaceObject(customColors, s.customColors);
       replaceObject(textColors, s.textColors || {});
       sectionStates.value = s.sectionStates;
+      sectionOrder.value = Array.isArray(s.sectionOrder) ? s.sectionOrder : [];
       rsvpFields.value = s.rsvpFields;
     }
 
@@ -698,6 +720,8 @@ export const useUndanganStore = defineStore(
       setTema,
       applyTemaColors,
       reorderSections,
+      setSectionOrder,
+      sectionOrder,
       updateRsvpField,
       updateRsvpFieldFull,
       setRsvpAktif,

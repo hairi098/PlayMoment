@@ -3,7 +3,7 @@
 // -> otomatis ikut snapshot/autosave Supabase yang sudah ada (tanpa ubah snapshot).
 import { computed } from "vue";
 import { useUndanganStore } from "~/stores/useUndanganStore";
-import { PAGES_VERSION, buildDefaultPages, buildRsvpPage, buildGiftPage, unlinkTokens, refreshAnimations, blankPage, newPageId, newTextElement, newImageElement, newButtonElement, newLayerElement, newRsvpElement, newCountdownElement, newGiftCardElement, newGalleryElement, newMapElement, plainQuoteFrames, upgradeDefaultAnimations } from "~/utils/page-defaults";
+import { PAGES_VERSION, buildDefaultPages, buildRsvpPage, buildGiftPage, unlinkTokens, refreshAnimations, blankPage, newPageId, newTextElement, newImageElement, newButtonElement, newInstagramElement, newLayerElement, newRsvpElement, newCountdownElement, newGiftCardElement, newGalleryElement, newMapElement, plainQuoteFrames, upgradeDefaultAnimations } from "~/utils/page-defaults";
 
 export function usePageEditor() {
   const store = useUndanganStore();
@@ -157,6 +157,13 @@ export function usePageEditor() {
     p.elements.push(el);
     return el.id;
   }
+  function addInstagram(pageIndex) {
+    const p = _items()[pageIndex];
+    if (!p) return null;
+    const el = newInstagramElement();
+    p.elements.push(el);
+    return el.id;
+  }
   function addRsvp(pageIndex) {
     const p = _items()[pageIndex];
     if (!p) return null;
@@ -223,6 +230,6 @@ export function usePageEditor() {
     setPageIcon, setPageCustomBg, usePageMainBg, usePageCustomBg, removePageCustomBg,
     addPage, duplicatePage, removePage, movePage, renamePage, setPageBg,
     setPagePanel, setPageVisible, reorderPage,
-    addElement, addImage, addButton, addRsvp, addCountdown, addGiftCard, addGallery, addMap, addLayer, updateElement, removeElement, moveElement
+    addElement, addImage, addButton, addInstagram, addRsvp, addCountdown, addGiftCard, addGallery, addMap, addLayer, updateElement, removeElement, moveElement
   };
 }

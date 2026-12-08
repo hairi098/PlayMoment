@@ -27,6 +27,7 @@ function applyInvitationToStore(store, invitation, { editorId, publicSlug }) {
     if (sectionContents) Object.assign(store.sectionContents, sectionContents);
     const sectionStates = safeObj(data.sectionStates);
     if (sectionStates) store.sectionStates = sectionStates;
+    if (Array.isArray(data.sectionOrder)) store.setSectionOrder(data.sectionOrder);
     const customColors = safeObj(data.customColors);
     if (customColors) Object.assign(store.customColors, customColors);
     const textColors = safeObj(data.textColors);

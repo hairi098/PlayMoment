@@ -178,6 +178,7 @@ const giftWrapStyle = (el) => ({ ...rsvpWrapStyle(el), ...(Number(el.w) > 0 && N
 const rsvpWrapStyle = (el) => ({ marginTop: `${el.mt || 0}px`, ...animStyle(el) });
 const btnWrapStyle = (el) => ({ marginTop: `${el.mt || 0}px`, display: "flex", justifyContent: "center", ...animStyle(el) });
 const btnStyle = (el) => ({
+  ...(el.ig ? { display: "inline-flex", alignItems: "center", gap: "8px" } : {}),
   fontFamily: el.font,
   fontSize: `${el.size}px`,
   color: el.color,
@@ -309,7 +310,7 @@ const showBtn = (el) => props.editable || el.action === "next" || !!buttonHref(e
             <PageRsvp :el="el" :editable="editable" :guest="guest" />
           </div>
           <div v-else-if="el.type === 'button' && showBtn(el)" class="ps-btnwrap" :class="[{ editable }, animCls(el)]" :style="btnWrapStyle(el)">
-            <button type="button" :style="btnStyle(el)" @click="onBtn(el)">{{ labelOf(el) }}</button>
+            <button type="button" :style="btnStyle(el)" @click="onBtn(el)"><svg v-if="el.ig" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.5" cy="6.5" r="0.6" fill="currentColor" /></svg>{{ labelOf(el) }}</button>
           </div>
           <div v-else-if="el.type !== 'button'" class="ps-el" :class="[{ editable }, animCls(el)]" :style="textStyle(el)" @click="editable && emit('edit', el.id)">
             {{ shown(el) || "\u00A0" }}

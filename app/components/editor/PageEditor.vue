@@ -17,7 +17,7 @@ import PageGallery from "~/components/themes/PageGallery.vue";
 import SectionHtmlViewer from "~/components/admin/SectionHtmlViewer.vue";
 import { useAuth } from "~/composables/useAuth";
 import {
-  PAGE_STAGE, PAGE_FONTS, PAGE_FONT_URL, ANIMATE_CSS_URL, IMAGE_SHAPES, ENTRANCES, LOOPS, BTN_ACTIONS, COUNTDOWN_ZONES, GIFT_STYLES, GALLERY_PRESETS, GALLERY_FRAMES, galleryCount, safeUrl, tokenKey, hasToken, pageIconName, parseLatLng
+  PAGE_STAGE, PAGE_FONTS, PAGE_FONT_URL, ANIMATE_CSS_URL, IMAGE_SHAPES, ENTRANCES, LOOPS, BTN_ACTIONS, COUNTDOWN_ZONES, GIFT_STYLES, GALLERY_PRESETS, GALLERY_FRAMES, galleryCount, safeUrl, igUser, tokenKey, hasToken, pageIconName, parseLatLng
 } from "~/utils/page-defaults";
 
 useHead({ link: [{ rel: "stylesheet", href: PAGE_FONT_URL }, ...(ANIMATE_CSS_URL ? [{ rel: "stylesheet", href: ANIMATE_CSS_URL }] : [])] });
@@ -48,7 +48,7 @@ const {
   pages, ensurePages, addPage, duplicatePage, removePage, renamePage, setPageBg,
   setPagePanel, setPageVisible, reorderPage, mode, setMode,
   setPageIcon, setPageCustomBg, usePageMainBg, usePageCustomBg, removePageCustomBg,
-  addElement, addImage, addButton, addRsvp, addCountdown, addGiftCard, addGallery, addMap, addLayer, updateElement, removeElement, moveElement
+  addElement, addImage, addButton, addInstagram, addRsvp, addCountdown, addGiftCard, addGallery, addMap, addLayer, updateElement, removeElement, moveElement
 } = usePageEditor();
 
 // Tutorial interaktif meminta panel halaman pertama dibuka supaya objek yang dijelaskan terlihat
@@ -227,6 +227,7 @@ const editBound = ref(""); // nama field data yang diedit langsung (teks/label t
 const editLocked = ref(false); // teks gabungan beberapa data → tidak diedit di sini
 const editBindImg = ref("");
 const editBindUrl = ref("");
+const editIg = ref(false); // tombol Instagram: kolom link diganti jadi username
 const editingId = ref(null);
 const editingType = ref("text"); // text | image | button | layer | rsvp | countdown | giftcard | gallery | gallery-slot | map
 const draft = reactive({
@@ -247,7 +248,7 @@ function openEdit(id) {
   if (!el) return;
   editingId.value = id;
   editingType.value = el.type || "text";
-  editBound.value = ""; editLocked.value = false; editBindImg.value = ""; editBindUrl.value = "";
+  editBound.value = ""; editLocked.value = false; editBindImg.value = ""; editBindUrl.value = ""; editIg.value = false;
   draft.mt = el.mt || 0;
   draft.anim = el.anim || "";
   draft.delay = el.delay || 0;
@@ -259,10 +260,11 @@ function openEdit(id) {
   } else if (el.type === "button") {
     editBound.value = boundKey(el.label);
     editBindUrl.value = el.bindUrl || "";
+    editIg.value = !!el.ig;
     Object.assign(draft, {
       label: editBound.value ? String(store.undangan[editBound.value] ?? "") : el.label,
       action: el.action || "next", font: el.font, size: el.size, color: el.color, bg: el.bg,
-      url: el.bindUrl ? String(store.undangan[el.bindUrl] ?? "") : el.url || ""
+      url: (el.ig ? igUser : (v) => v)(el.bindUrl ? String(store.undangan[el.bindUrl] ?? "") : el.url || "")
     });
   } else if (el.type === "rsvp") {
     Object.assign(draft, { label: el.label || "Kirim RSVP", doneText: el.doneText || "", showWishes: el.showWishes !== false, rsvpDisplay: el.display === "button" ? "button" : "form", rsvpOpenLabel: el.openLabel || "", font: el.font, color: el.color, bg: el.bg });
@@ -379,7 +381,8 @@ function save() {
     } else if (t === "button") {
       const patch = { ...animPatch };
       if (editBound.value) D[editBound.value] = draft.label; else patch.label = draft.label || "Tombol";
-      if (draft.action !== "next") { if (editBindUrl.value) D[editBindUrl.value] = draft.url; else patch.url = draft.url; }
+      const tujuan = editIg.value ? igUser(draft.url) : draft.url;
+      if (draft.action !== "next") { if (editBindUrl.value) D[editBindUrl.value] = tujuan; else patch.url = tujuan; }
       updateElement(current.value, editingId.value, patch);
     }
     modalOpen.value = false;
@@ -393,8 +396,9 @@ function save() {
     if (editBindImg.value) D[editBindImg.value] = goodUrl(draft.src);
     patch = { ...(editBindImg.value ? {} : { src: goodUrl(draft.src) }), shape: draft.shape, w: clamp(draft.w, 60, 300, 190), h: clamp(draft.h, 60, 400, 250), frame: draft.frame, frameUrl: goodUrl(draft.frameUrl), look: draft.look, ...common };
   } else if (t === "button") {
-    if (editBindUrl.value) D[editBindUrl.value] = draft.url;
-    patch = { label: draft.label || "Tombol", action: draft.action, ...(editBindUrl.value ? {} : { url: draft.url }), font: draft.font, size: clamp(draft.size, 10, 30, 14), color: draft.color, bg: draft.bg, ...common };
+    const tujuan = editIg.value ? igUser(draft.url) : draft.url;
+    if (editBindUrl.value) D[editBindUrl.value] = tujuan;
+    patch = { label: draft.label || "Tombol", action: draft.action, ...(editBindUrl.value ? {} : { url: tujuan }), font: draft.font, size: clamp(draft.size, 10, 30, 14), color: draft.color, bg: draft.bg, ...common };
   } else if (t === "layer") {
     patch = {
       src: goodUrl(draft.src), h: draft.lh, v: draft.lv, x: Number(draft.x) || 0, y: Number(draft.y) || 0, w: clamp(draft.lw, 5, 200, 50),
@@ -433,7 +437,7 @@ function openSlotEdit({ id, slot }) {
   if (!el) return;
   editingId.value = id;
   editingType.value = "gallery-slot";
-  editBound.value = ""; editLocked.value = false; editBindImg.value = ""; editBindUrl.value = "";
+  editBound.value = ""; editLocked.value = false; editBindImg.value = ""; editBindUrl.value = ""; editIg.value = false;
   Object.assign(draft, { gSlot: slot, gSlotSrc: el.photos?.[slot] || "", gSlotFrame: el.frames?.[slot] || el.frame || "round", gApplyAll: false });
   modalOpen.value = true;
 }
@@ -594,6 +598,7 @@ function togglePanel() {
           <button type="button" class="pe-btn" @click="onAdd(addElement)"><UIcon name="i-lucide-type" /> Teks</button>
           <button type="button" class="pe-btn" @click="onAdd(addImage)"><UIcon name="i-lucide-image-plus" /> Foto</button>
           <button type="button" class="pe-btn" @click="onAdd(addButton)"><UIcon name="i-lucide-mouse-pointer-click" /> Tombol</button>
+          <button type="button" class="pe-btn" @click="onAdd(addInstagram)"><UIcon name="i-lucide-instagram" /> Instagram</button>
           <button type="button" class="pe-btn" @click="onAdd(addLayer)"><UIcon name="i-lucide-flower-2" /> Dekorasi</button>
           <button type="button" class="pe-btn" @click="onAdd(addRsvp)"><UIcon name="i-lucide-mail-check" /> RSVP</button>
           <button type="button" class="pe-btn" @click="onAdd(addCountdown)"><UIcon name="i-lucide-timer" /> Countdown</button>
@@ -897,8 +902,9 @@ function togglePanel() {
           <!-- TOMBOL -->
           <template v-else-if="editingType === 'button'">
             <input v-model="draft.label" class="em-input" placeholder="Teks tombol" maxlength="40" />
-            <select v-model="draft.action" class="em-select"><option v-for="a in BTN_ACTIONS" :key="a.value" :value="a.value">{{ a.label }}</option></select>
-            <input v-if="draft.action === 'link'" v-model="draft.url" type="url" class="em-input" placeholder="https://maps.app.goo.gl/…" />
+            <select v-if="!editIg" v-model="draft.action" class="em-select"><option v-for="a in BTN_ACTIONS" :key="a.value" :value="a.value">{{ a.label }}</option></select>
+            <input v-if="editIg" v-model="draft.url" type="text" class="em-input" placeholder="Username Instagram, mis. @namakamu" maxlength="60" />
+            <input v-else-if="draft.action === 'link'" v-model="draft.url" type="url" class="em-input" placeholder="https://maps.app.goo.gl/…" />
             <input v-if="draft.action === 'wa'" v-model="draft.url" type="tel" class="em-input" placeholder="Nomor WhatsApp, mis. 0812xxxx" />
             <div class="em-row">
               <label class="em-lbl">Warna tombol <input v-model="draft.bg" type="color" class="em-color" /></label>
@@ -1084,6 +1090,9 @@ function togglePanel() {
 .em-tog.wide { flex: 1; padding: 0 10px; }
 .em-tog.on { background: #0d9488; border-color: #0d9488; color: #fff; }
 .em-select { flex: 1; min-width: 0; height: 36px; border: 1px solid #cbd5e1; border-radius: 10px; padding: 0 10px; font-size: 14px; background: #fff; color: #1a2e45; }
+/* dropdown di kolom (em-body) jangan ikut flex:1 vertikal; penuh lebar, teks panjang dipotong rapi */
+.em-body > .em-select { flex: none; width: 100%; max-width: 100%; text-overflow: ellipsis; }
+@media (max-width: 640px) { .em-select, .em-input { font-size: 16px; } }
 .em-input { width: 100%; height: 38px; border: 1px solid #cbd5e1; border-radius: 10px; padding: 0 12px; font-size: 14px; background: #fff; color: #1a2e45; }
 .em-media { display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 14px; border-radius: 10px; background: #0d9488; color: #fff; font-size: 13px; font-weight: 600; flex-shrink: 0; }
 .em-bigpv { display: flex; align-items: center; justify-content: center; margin-bottom: 4px; }

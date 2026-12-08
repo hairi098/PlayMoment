@@ -2,6 +2,15 @@
 import { ref, computed, onMounted, onUnmounted, watch, nextTick } from "vue";
 import { useUndanganStore } from "@/stores/useUndanganStore";
 import { useAccountStore } from "@/stores/useAccountStore";
+import LayoutPicker from "./LayoutPicker.vue";
+import { PAGE_FONT_URL } from "~/utils/page-defaults";
+import { templatesFor, plainPage, isTplKey, effectiveLayout } from "~/utils/section-templates";
+import SectionTemplate from "./SectionTemplate.vue";
+import SectionQuotes from "./SectionQuotes.vue";
+import TextStyleEditor from "~/components/editor/TextStyleEditor.vue";
+
+// Font untuk layout "Elegan Terbuka" (Great Vibes, Cormorant Garamond, Work Sans) — sama dengan editor Tambah Halaman
+useHead({ link: [{ rel: "stylesheet", href: PAGE_FONT_URL }] });
 // createError adalah auto-import Nuxt 3, tidak perlu import manual
 
 const store = useUndanganStore();
@@ -15,6 +24,7 @@ const props = defineProps<{ editMode?: boolean; editPage?: "cover" | "isi" }>();
 const emit = defineEmits<{
   (e: "edit", key: string): void;
   (e: "edit-image", field: string): void;
+  (e: "save"): void;
   (e: "edit-text", payload: {
     value: string;
     multiline: boolean;
@@ -26,6 +36,16 @@ const emit = defineEmits<{
   }): void;
 }>();
 const isEditMode = computed(() => !!props.editMode);
+
+// ── Aktif/nonaktif section langsung dari modal (mode editor visual)
+function isSecActive(key: string): boolean {
+  return (store.sectionStates as any)?.[key]?.active !== false;
+}
+function toggleSec(key: string) {
+  const st = store.sectionStates as any;
+  if (!st[key]) st[key] = { active: true };
+  st[key].active = !isSecActive(key);
+}
 
 // ── SOUND EFFECTS ──
 // Suara pop/bubble ala game
@@ -298,6 +318,185 @@ const modalMaps = ref(false);
 const modalRundown = ref(false);
 const modalContact = ref(false);
 
+// ── Simpan / Batal di modal (mode editor) ──
+// Snapshot diambil saat modal dibuka; Batal mengembalikan, Simpan meneruskan ke editor.
+let editSnap: any = null;
+function takeEditSnap() {
+  editSnap = JSON.parse(
+    JSON.stringify({
+      und: store.undangan,
+      sc: store.sectionContents,
+      ss: store.sectionStates,
+    }),
+  );
+}
+function restoreInto(target: any, src: any) {
+  Object.keys(target).forEach((k) => {
+    if (!(k in src)) delete target[k];
+  });
+  Object.assign(target, JSON.parse(JSON.stringify(src)));
+}
+function editCancel(setter: () => void) {
+  if (editSnap) {
+    restoreInto(store.undangan, editSnap.und);
+    restoreInto(store.sectionContents, editSnap.sc);
+    restoreInto(store.sectionStates, editSnap.ss);
+  }
+  editSnap = null;
+  closeModal(setter);
+}
+function editSave(setter: () => void) {
+  emit("save");
+  editSnap = null;
+  closeModal(setter);
+}
+watch(
+  [modalProfile, modalGift, modalGallery, modalRsvp, modalEvent, modalLoveStory, modalDresscode, modalMaps, modalRundown, modalContact],
+  (vals, old) => {
+    if (!props.editMode) return;
+    if (vals.some((v, i) => v && !old[i])) takeEditSnap();
+  },
+);
+// ── Layout per modal (disimpan di sectionContents[section].layout)
+function secLay(key: string, def = "default"): string {
+  return (store.sectionContents as any)?.[key]?.layout || def;
+}
+function setSecLay(key: string, v: string) {
+  const sc = store.sectionContents as any;
+  if (!sc[key]) sc[key] = {};
+  // Template dari editor "Tambah Halaman": halaman polos (tanpa desain) disimpan di sectionContents[key].tpl
+  if (isTplKey(v)) {
+    const t = templatesFor(key).find((x) => x.key === v);
+    if (t && sc[key].tpl?.key !== v) sc[key].tpl = { key: v, page: plainPage(t, key, store.undangan, sc[key]) };
+  }
+  sc[key].layout = v;
+}
+// Layout efektif tiap modal: SELALU template (pilihan user, atau template bawaan section kalau belum memilih).
+// Isi modal dirender SectionTemplate (semua elemen bisa diklik, editor sama dengan "Tambah Halaman"); markup bawaan lama disembunyikan lewat CSS.
+function effLay(key: string): string {
+  return effectiveLayout(key, secLay(key, ""));
+}
+function isTpl(key: string): boolean {
+  return isTplKey(effLay(key));
+}
+const TPL: Record<string, ReturnType<typeof templatesFor>> = {};
+["mempelai", "acara", "lovestory", "rsvp", "gift", "dresscode", "maps", "rundown", "contact"].forEach((k) => { TPL[k] = templatesFor(k); });
+const SEC_LAYOUTS: Record<string, { key: string; label: string; kind?: string; category?: string }[]> = {
+  mempelai: [
+    { key: "open", label: "Elegan Terbuka", kind: "mempelai-round" },
+    { key: "default", label: "Bertumpuk", kind: "mempelai-default" },
+    { key: "side", label: "Berdampingan", kind: "mempelai-side" },
+    { key: "round", label: "Foto Bulat", kind: "mempelai-round" },
+    { key: "arch", label: "Foto Lengkung", kind: "mempelai-round" },
+    { key: "polaroid", label: "Polaroid", kind: "mempelai-side" },
+    { key: "row", label: "Foto Samping", kind: "contact-side" },
+    { key: "frame", label: "Bingkai Ganda", kind: "mempelai-default" },
+    { key: "minimal", label: "Minimal", kind: "mempelai-default" },
+    { key: "nofoto", label: "Tanpa Foto", kind: "mempelai-text" },
+  ],
+  acara: [
+    { key: "open", label: "Elegan Terbuka", kind: "acara-minimal" },
+    { key: "default", label: "Kartu", kind: "acara-default" },
+    { key: "minimal", label: "Minimal", kind: "acara-minimal" },
+    { key: "elegan", label: "Elegan", kind: "acara-elegan" },
+    { key: "dark", label: "Gelap", kind: "acara-default" },
+    { key: "ribbon", label: "Pita Atas", kind: "acara-default" },
+    { key: "soft", label: "Gradasi Lembut", kind: "acara-default" },
+    { key: "bold", label: "Judul Besar", kind: "acara-minimal" },
+  ],
+  lovestory: [
+    { key: "open", label: "Elegan Terbuka", kind: "lovestory-teks-klasik" },
+    { key: "foto-atas", label: "Foto Atas", kind: "lovestory-foto-atas" },
+    { key: "foto-lebar", label: "Foto Lebar", kind: "lovestory-foto-atas" },
+    { key: "foto-kanan", label: "Foto Kanan", kind: "lovestory-foto-kanan" },
+    { key: "foto-bingkai", label: "Foto Bingkai", kind: "lovestory-foto-kanan" },
+    { key: "foto-kiri", label: "Foto Kiri", kind: "lovestory-foto-kiri" },
+    { key: "foto-bulat", label: "Foto Bulat", kind: "lovestory-foto-kiri" },
+    { key: "teks-klasik", label: "Teks Klasik", kind: "lovestory-teks-klasik" },
+    { key: "teks-quote", label: "Teks Quote", kind: "lovestory-teks-quote" },
+    { key: "teks-timeline", label: "Timeline", kind: "lovestory-teks-timeline" },
+  ],
+  rsvp: [
+    { key: "open", label: "Elegan Terbuka", kind: "rsvp-plain" },
+    { key: "default", label: "Kartu", kind: "rsvp-default" },
+    { key: "compact", label: "Ringkas", kind: "rsvp-compact" },
+    { key: "plain", label: "Polos", kind: "rsvp-plain" },
+    { key: "zebra", label: "Belang", kind: "rsvp-compact" },
+    { key: "outline", label: "Garis Aksen", kind: "rsvp-default" },
+    { key: "soft", label: "Lembut", kind: "rsvp-default" },
+  ],
+  gift: [
+    { key: "open", label: "Elegan Terbuka", kind: "gift-flat" },
+    { key: "default", label: "Kartu Bank", kind: "gift-default" },
+    { key: "flat", label: "Flat", kind: "gift-flat" },
+    { key: "compact", label: "Ringkas", kind: "gift-compact" },
+    { key: "dark", label: "Gelap", kind: "gift-default" },
+    { key: "gold", label: "Emas", kind: "gift-default" },
+    { key: "glass", label: "Kaca", kind: "gift-flat" },
+  ],
+  dresscode: [
+    { key: "open", label: "Elegan Terbuka", kind: "dresscode-text" },
+    { key: "default", label: "Standar", kind: "dresscode-default" },
+    { key: "center", label: "Tengah", kind: "dresscode-center" },
+    { key: "big", label: "Foto Besar", kind: "dresscode-big" },
+    { key: "soft", label: "Latar Lembut", kind: "dresscode-default" },
+    { key: "ticket", label: "Tiket", kind: "dresscode-center" },
+    { key: "plain", label: "Polos", kind: "dresscode-default" },
+    { key: "nofoto", label: "Tanpa Foto", kind: "dresscode-text" },
+  ],
+  maps: [
+    { key: "open", label: "Elegan Terbuka", kind: "maps-default" },
+    { key: "default", label: "Standar", kind: "maps-default" },
+    { key: "tall", label: "Peta Tinggi", kind: "maps-tall" },
+    { key: "compact", label: "Kompak", kind: "maps-compact" },
+    { key: "round", label: "Sudut Bulat", kind: "maps-default" },
+    { key: "frame", label: "Bingkai", kind: "maps-default" },
+    { key: "wide", label: "Lebar Penuh", kind: "maps-tall" },
+  ],
+  rundown: [
+    { key: "open", label: "Elegan Terbuka", kind: "rundown-default" },
+    { key: "default", label: "Timeline", kind: "rundown-default" },
+    { key: "cards", label: "Kartu", kind: "rundown-cards" },
+    { key: "compact", label: "Ringkas", kind: "rundown-compact" },
+    { key: "zebra", label: "Belang", kind: "rundown-compact" },
+    { key: "bold", label: "Jam Besar", kind: "rundown-cards" },
+    { key: "pill", label: "Jam Pil", kind: "rundown-default" },
+  ],
+  contact: [
+    { key: "open", label: "Elegan Terbuka", kind: "contact-text" },
+    { key: "default", label: "Tengah", kind: "contact-default" },
+    { key: "side", label: "Samping", kind: "contact-side" },
+    { key: "card", label: "Kartu", kind: "contact-card" },
+    { key: "dark", label: "Kartu Gelap", kind: "contact-card" },
+    { key: "outline", label: "Garis", kind: "contact-card" },
+    { key: "soft", label: "Gradasi Lembut", kind: "contact-card" },
+    { key: "nofoto", label: "Tanpa Foto", kind: "contact-text" },
+  ],
+};
+const galeriLayoutOptions: { key: string; label: string; kind?: string; category?: string }[] = [
+  { key: "2col", label: "2 Kolom", kind: "g2col" },
+  { key: "1col", label: "1 Kolom Lebar", kind: "g1col" },
+  { key: "3col", label: "3 Kolom", kind: "g3col" },
+  { key: "masonry", label: "Masonry", kind: "gmasonry" },
+  { key: "hero", label: "Hero + Grid", kind: "ghero" },
+  { key: "5foto", label: "5 Foto", kind: "g5foto" },
+  { key: "mosaic", label: "Mosaik", kind: "gmosaic" },
+  { key: "bento", label: "Bento", kind: "gbento" },
+  { key: "polaroid", label: "Polaroid", kind: "gpolaroid" },
+  { key: "film", label: "Strip Film", kind: "gfilm" },
+  { key: "slider", label: "Geser (Slider)", kind: "gslider" },
+  { key: "stagger", label: "Bertingkat", kind: "gstagger" },
+  { key: "arch", label: "Lengkung", kind: "garch" },
+  { key: "circle", label: "Bulat", kind: "gcircle" },
+];
+// Kategori filter (chip + dropdown "Kategori") — sama seperti pemilih layout "Tambah Halaman"
+const OPEN_LAYOUT_KEYS = new Set(["open", "nofoto", "minimal", "plain", "compact", "zebra", "teks-klasik", "teks-quote", "teks-timeline"]);
+Object.values(SEC_LAYOUTS).forEach((arr) =>
+  arr.forEach((o) => { o.category = OPEN_LAYOUT_KEYS.has(o.key) ? "Tanpa Kotak" : "Berkotak"; }),
+);
+const GALERI_GRID_KEYS = new Set(["2col", "1col", "3col", "masonry", "5foto"]);
+galeriLayoutOptions.forEach((o) => { o.category = GALERI_GRID_KEYS.has(o.key) ? "Grid" : "Kreatif"; });
+
 // ── PETUNJUK EDITOR: elemen yang bisa diedit berkedip 5 detik setiap halaman/modal baru tampil,
 // setelah itu hanya garis cyan saat di-hover (sama seperti editor tipe halaman).
 // Class dipasang di <body> karena modal Tema 1 di-Teleport ke luar root.
@@ -432,6 +631,16 @@ const galleries = computed(() => {
 
 // Layout galeri dari store
 const galeriLayout = computed(() => store.undangan.galeriLayout || "2col");
+const GAL_COUNT: Record<string, number> = {
+  "1col": 5, "2col": 8, "3col": 6, masonry: 8, hero: 7, "5foto": 5,
+  mosaic: 7, bento: 6, polaroid: 6, film: 8, slider: 8, stagger: 8, arch: 6, circle: 6,
+};
+const galeriKey = computed(() =>
+  GAL_COUNT[galeriLayout.value] ? galeriLayout.value : "2col",
+);
+const galleryShown = computed(() =>
+  galleries.value.slice(0, GAL_COUNT[galeriKey.value]),
+);
 
 // ── GIFT / REKENING: dari store
 const gifts = computed(() => [
@@ -963,11 +1172,17 @@ function assetSectionKey(key: string): string {
   return assetToSection[key] || key;
 }
 
+// Urutan kartu di menu preview mengikuti urutan section yang diatur di editor (drag di daftar section)
+const menuAssets = computed(() => {
+  const order = (store.themeSections as any[]).map((x) => x.key);
+  const rank = (k: string) => {
+    const i = order.indexOf(assetSectionKey(k));
+    return i === -1 ? order.length : i;
+  };
+  return [...template.value.assets].sort((a: any, b: any) => rank(a.key) - rank(b.key));
+});
+
 const clickAsset = (key: string) => {
-  if (isEditMode.value && key === "gallery") {
-    emit("edit", "galeri"); // galeri = foto, diedit lewat editor foto
-    return;
-  }
   playClickSound();
   switch (key) {
     case "profile":
@@ -1122,6 +1337,40 @@ function applyHidden(el: any, spec: any) {
   else tgt.removeAttribute("data-el-hidden");
 }
 
+// ── GAYA TEKS (font, ukuran, warna, bold, italic, rata, jarak, animasi) per elemen v-edit ──
+// Disimpan di store.sectionContents.elStyles[spec] oleh TextStyleEditor; dipasang ke elemen di editor, preview, dan undangan tamu.
+const textEd = ref<any>(null);
+function applyStyle(el: any, spec: any) {
+  if (!el?.style) return;
+  (el.__animCls || []).forEach((c: string) => el.classList.remove(c));
+  el.__animCls = [];
+  (el.__styled || []).forEach((p: string) => el.style.removeProperty(p));
+  el.__styled = [];
+  const m = (store.sectionContents as any)?.elStyles;
+  const st = typeof spec === "string" && m ? m[spec] : null;
+  if (!st) return;
+  const set = (p: string, v: string) => { el.style.setProperty(p, v); el.__styled.push(p); };
+  if (st.font) set("font-family", st.font);
+  if (st.size) set("font-size", `${Number(st.size)}px`);
+  if (st.color) set("color", st.color);
+  if (st.bold !== undefined) set("font-weight", st.bold ? "700" : "400");
+  if (st.italic !== undefined) set("font-style", st.italic ? "italic" : "normal");
+  if (st.align) set("text-align", st.align);
+  if (Number(st.mt) > 0) set("margin-top", `${Number(st.mt)}px`);
+  if (st.anim && /^[A-Za-z]{2,32}$/.test(st.anim)) {
+    void el.offsetWidth; // paksa animasi mulai ulang saat diubah
+    el.__animCls = ["animate__animated", `animate__${st.anim}`];
+    el.__animCls.forEach((c: string) => el.classList.add(c));
+    set("animation-delay", `${Number(st.delay) || 0}s`);
+    set("--animate-duration", `${Number(st.dur) || 1.4}s`);
+  }
+}
+watch(
+  () => (store.sectionContents as any)?.elStyles,
+  () => editEls.forEach((el) => applyStyle(el, el.__editSpec)),
+  { deep: true },
+);
+
 // v-edit="spec"  → klik teks (mode editor) membuka modal edit di editor.
 // Nilai disimpan lewat callback commit → editWrite(spec, nilai).
 const vEdit = {
@@ -1133,6 +1382,7 @@ const vEdit = {
     el.setAttribute("data-vedit", "");
     editEls.add(el);
     nextTick(() => applyHidden(el, el.__editSpec));
+    applyStyle(el, el.__editSpec);
     if (!props.editMode) return;
     el.classList.add("te-edit");
     const openEditor = () => {
@@ -1140,6 +1390,17 @@ const vEdit = {
       const text = (el.innerText || "").replace(/\u00a0/g, " ").trim();
       const linkSpec = el.getAttribute("data-link-spec");
       const canRemove = typeof spec === "string" && !el.hasAttribute("data-nodelete");
+      // Teks biasa → editor lengkap (font, warna, bold, animasi, dst). Teks dengan link (mis. Instagram) tetap memakai form lama.
+      if (!linkSpec && typeof spec === "string" && textEd.value) {
+        textEd.value.open({
+          spec,
+          dom: el,
+          value: text,
+          commit: (v: string) => { if (v !== text) editWrite(spec, v); },
+          remove: canRemove ? () => hideEl(spec, el.getAttribute("data-label") || text) : undefined,
+        });
+        return;
+      }
       emit("edit-text", {
         value: text,
         multiline: /\n/.test(el.innerText || "") || (!linkSpec && text.length > 60),
@@ -1182,6 +1443,7 @@ const vEdit = {
   updated(el: any, binding: any) {
     el.__editSpec = binding.value;
     applyHidden(el, el.__editSpec);
+    applyStyle(el, el.__editSpec);
   },
 };
 // v-edit-img="'fotoBride'" → klik gambar membuka pemilih foto editor
@@ -1206,6 +1468,16 @@ const vEditImg = {
     el.__imgField = binding.value;
   },
 };
+
+// Quotes (komponen SectionQuotes): ketuk teks → buka form edit di editor
+function onQuotesEdit({ key, value }: { key: string; value: string }) {
+  emit("edit-text", {
+    value,
+    multiline: key === "text",
+    label: key === "text" ? "Quotes / Ayat" : "Nama Surah / Sumber Ayat",
+    commit: (v: string) => { if (v !== value) editWrite(`sec.quotes.${key}`, v); },
+  });
+}
 
 // Ayat/quotes: satu teks utuh (text + text2 lama digabung supaya tidak terpisah)
 const quotesFull = computed(() => {
@@ -1243,6 +1515,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
     :class="{ 'edit-mode': isEditMode }"
     :data-hv="hidVer"
   >
+    <TextStyleEditor v-if="isEditMode" ref="textEd" />
     <div
       class="drawer"
       :class="{ 'light-on': lightIsOn }"
@@ -1721,7 +1994,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
 
           <!-- List menu -->
           <div class="menu-panel-body">
-            <template v-for="asset in template.assets" :key="asset.key">
+            <template v-for="asset in menuAssets" :key="asset.key">
               <button
                 v-if="store.sectionStates[assetSectionKey(asset.key)]?.active !== false"
                 class="menu-card"
@@ -1745,19 +2018,6 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                      : asset.key === 'maps' ? ((store.sectionContents as any).maps?.judul || 'Lokasi Acara')
                      : asset.key === 'rundown' ? ((store.sectionContents as any).rundown?.judul || 'Rundown Acara')
                      : asset.key }}
-                  </div>
-                  <div class="menu-card-desc">
-                    {{ asset.key === 'profile' ? ((store.sectionContents as any).mempelai?.desc || '')
-                     : asset.key === 'gift' ? ((store.sectionContents as any).gift?.desc || '')
-                     : asset.key === 'gallery' ? ((store.sectionContents as any).galeri?.subJudul || '')
-                     : asset.key === 'rsvp' ? ((store.sectionContents as any).rsvp?.desc || '')
-                     : asset.key === 'event' ? ((store.sectionContents as any).acara?.desc || '')
-                     : asset.key === 'lovestory' ? ((store.sectionContents as any).lovestory?.desc || '')
-                     : asset.key === 'dresscode' ? ((store.sectionContents as any).dresscode?.description || '')
-                     : asset.key === 'maps' ? ((store.sectionContents as any).maps?.desc || '')
-                     : asset.key === 'rundown' ? ((store.sectionContents as any).rundown?.desc || '')
-                     : asset.key === 'contact' ? ((store.sectionContents as any).contact?.labelContact || '')
-                     : '' }}
                   </div>
                 </div>
                 <svg class="menu-card-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none"
@@ -1853,6 +2113,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
     <Teleport to="body">
       <div
         class="teleport-modal-root"
+        :class="{ 'is-edit': isEditMode }"
         :style="{
           '--c-tombol': store.customColors.tombol || '#7c3aed',
           '--c-popup': store.customColors.popup || '#1a2e45',
@@ -1872,7 +2133,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                 class="modal-custom-header"
                 :style="{ background: store.customColors.popup || '#1a2e45' }"
               >
-                <span class="modal-custom-header-title">{{
+                <span class="modal-custom-header-title" v-edit="'sec.galeri.judul'">{{
                   (store.sectionContents as any).galeri?.judul || "Gallery"
                 }}</span>
                 <button
@@ -1889,6 +2150,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                   <h3
                     v-if="isVisible('galeri', 'galeriJudul')"
                     class="text-base font-bold mb-1 modal-section-item-title"
+                    v-edit="'sec.galeri.judul'"
                   >
                     {{
                       (store.sectionContents as any).galeri?.judul ||
@@ -1898,6 +2160,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                   <p
                     v-if="isVisible('galeri', 'galeriSubJudul')"
                     class="text-xs text-gray-500 italic"
+                    v-edit="'sec.galeri.subJudul'"
                   >
                     {{
                       (store.sectionContents as any).galeri?.subJudul ||
@@ -1906,124 +2169,44 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                   </p>
                 </div>
 
-                <!-- Layout: 1 kolom -->
-                <div v-if="galeriLayout === '1col'" class="flex flex-col gap-2">
-                  <img
-                    v-for="(img, i) in galleries"
-                    :src="img.image_url"
-                    alt="foto galeri"
-                    class="rounded-md w-full object-cover"
-                    style="max-height: 260px"
-                    :key="i"
-                  />
-                </div>
+                <!-- Pilih layout (mode editor) -->
+                <LayoutPicker
+                  v-if="isEditMode"
+                  :options="galeriLayoutOptions"
+                  :model-value="galeriLayout"
+                  @update:model-value="store.undangan.galeriLayout = $event"
+                />
 
-                <!-- Layout: 2 kolom (default) -->
-                <div
-                  v-else-if="galeriLayout === '2col'"
-                  class="grid grid-cols-2 gap-2"
-                >
-                  <img
-                    v-for="(img, i) in galleries"
-                    :src="img.image_url"
-                    alt="foto galeri"
-                    class="rounded-md w-full object-cover aspect-square"
+                <!-- Galeri: satu markup, tampilan diatur CSS per layout -->
+                <div class="gal" :class="`gal-${galeriKey}`">
+                  <figure
+                    v-for="(img, i) in galleryShown"
                     :key="i"
-                  />
-                </div>
-
-                <!-- Layout: masonry -->
-                <div
-                  v-else-if="galeriLayout === 'masonry'"
-                  class="columns-2 gap-2 space-y-2"
-                >
-                  <img
-                    v-for="(img, i) in galleries"
-                    :src="img.image_url"
-                    alt="foto galeri"
-                    class="rounded-md w-full break-inside-avoid"
-                    :key="i"
-                  />
-                </div>
-
-                <!-- Layout: 3 kolom -->
-                <div
-                  v-else-if="galeriLayout === '3col'"
-                  class="grid grid-cols-3 gap-1"
-                >
-                  <img
-                    v-for="(img, i) in galleries"
-                    :src="img.image_url"
-                    alt="foto galeri"
-                    class="rounded-md w-full object-cover aspect-square"
-                    :key="i"
-                  />
-                </div>
-
-                <!-- Layout: hero + grid -->
-                <div
-                  v-else-if="galeriLayout === 'hero'"
-                  class="flex flex-col gap-2"
-                >
-                  <img
-                    :src="galleries[0]?.image_url"
-                    alt="foto galeri hero"
-                    class="rounded-md w-full object-cover"
-                    style="height: 220px"
-                  />
-                  <div class="grid grid-cols-2 gap-2">
+                    class="gal-item"
+                    :class="`gal-i${i + 1}`"
+                  >
                     <img
-                      v-for="(img, i) in galleries.slice(1, 7)"
+                      v-edit-img="'galeri:' + i"
                       :src="img.image_url"
                       alt="foto galeri"
-                      class="rounded-md w-full object-cover aspect-square"
-                      :key="i"
+                      loading="lazy"
+                      draggable="false"
                     />
-                  </div>
+                  </figure>
                 </div>
-
-                <!-- Layout: 5 foto (2x2 + 1 bawah) -->
-                <div
-                  v-else-if="galeriLayout === '5foto'"
-                  class="flex flex-col gap-2"
+              </div>
+              <div v-if="isEditMode" class="te-edit-footer">
+                <div class="te-edit-footer-row">
+                  <button class="te-ft-btn te-ft-cancel" @click.stop="editCancel(() => (modalGallery = false))">Batal</button>
+                  <button class="te-ft-btn te-ft-save" @click.stop="editSave(() => (modalGallery = false))">Simpan</button>
+                </div>
+                <button
+                  class="te-ft-off"
+                  :class="{ 'te-ft-off-on': !isSecActive('galeri') }"
+                  @click.stop="toggleSec('galeri')"
                 >
-                  <div class="grid grid-cols-2 gap-2">
-                    <img
-                      v-for="(img, i) in galleries.slice(0, 2)"
-                      :src="img.image_url"
-                      :key="'5a' + i"
-                      alt="foto galeri"
-                      class="rounded-md w-full object-cover aspect-square"
-                    />
-                  </div>
-                  <div class="grid grid-cols-2 gap-2">
-                    <img
-                      v-for="(img, i) in galleries.slice(2, 4)"
-                      :src="img.image_url"
-                      :key="'5b' + i"
-                      alt="foto galeri"
-                      class="rounded-md w-full object-cover aspect-square"
-                    />
-                  </div>
-                  <img
-                    v-if="galleries[4]"
-                    :src="galleries[4].image_url"
-                    alt="foto galeri"
-                    class="rounded-md w-full object-cover"
-                    style="max-height: 220px"
-                  />
-                </div>
-
-                <!-- Fallback -->
-                <div v-else class="columns-2 gap-2 space-y-2">
-                  <img
-                    v-for="(img, i) in galleries"
-                    :src="img.image_url"
-                    alt="foto galeri"
-                    class="rounded-md w-full break-inside-avoid"
-                    :key="i"
-                  />
-                </div>
+                  {{ isSecActive('galeri') ? 'Nonaktifkan section' : 'Aktifkan section kembali' }}
+                </button>
               </div>
             </div>
           </div>
@@ -2053,7 +2236,19 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                   ✕
                 </button>
               </div>
-              <div class="modal-body-inner mp-new-body">
+              <div class="modal-body-inner mp-new-body"
+                :data-lay="effLay('mempelai')">
+                <LayoutPicker
+                  v-if="isEditMode"
+                  :options="SEC_LAYOUTS.mempelai"
+                  :model-value="effLay('mempelai')"
+                  @update:model-value="setSecLay('mempelai', $event)"
+                :templates="TPL.mempelai"
+                  section="mempelai"
+                />
+                <!-- Quotes: paling atas isi Mempelai, tampil polos (ketuk untuk mengubah di mode editor) -->
+                <SectionQuotes :editable="isEditMode" @edit="onQuotesEdit" />
+                <SectionTemplate section="mempelai" :editable="isEditMode" />
                 <!-- Deskripsi / intro -->
                 <p class="mp-new-intro" v-edit="'sec.mempelai.desc'" v-if="isVisible('mempelai', 'mempelaiDesc')">
                   {{
@@ -2061,25 +2256,6 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                     "Dua pribadi yang berbeda, tapi saling melengkapi dalam satu cerita"
                   }}
                 </p>
-
-                <!-- Quotes ayat — ditampilkan/disembunyikan via section toggle quotes -->
-                <div
-                  v-if="store.sectionStates.quotes?.active !== false"
-                  class="mp-new-quotes-wrap"
-                >
-                  <div class="mp-new-quotes-box">
-                    <p class="mp-new-quotes-text" v-if="isVisible('quotes', 'quotesText')">
-                      "<span v-edit="'sec.quotes.text'">{{ quotesFull }}</span>"
-                    </p>
-                    <p class="mp-new-quotes-source" v-if="isVisible('quotes', 'quotesSource')">
-                      —
-                      <span v-edit="'sec.quotes.source'">{{
-                        (store.sectionContents as any).quotes?.source ||
-                        "QS. Ar-Rum: 21"
-                      }}</span>
-                    </p>
-                  </div>
-                </div>
 
                 <!-- Card Bride -->
                 <div class="mp-new-card mp-new-card--bride">
@@ -2161,6 +2337,19 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                   </div>
                 </div>
               </div>
+              <div v-if="isEditMode" class="te-edit-footer">
+                <div class="te-edit-footer-row">
+                  <button class="te-ft-btn te-ft-cancel" @click.stop="editCancel(() => (modalProfile = false))">Batal</button>
+                  <button class="te-ft-btn te-ft-save" @click.stop="editSave(() => (modalProfile = false))">Simpan</button>
+                </div>
+                <button
+                  class="te-ft-off"
+                  :class="{ 'te-ft-off-on': !isSecActive('mempelai') }"
+                  @click.stop="toggleSec('mempelai')"
+                >
+                  {{ isSecActive('mempelai') ? 'Nonaktifkan section' : 'Aktifkan section kembali' }}
+                </button>
+              </div>
             </div>
           </div>
         </Transition>
@@ -2186,7 +2375,17 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                   ✕
                 </button>
               </div>
-              <div class="modal-body-inner">
+              <div class="modal-body-inner"
+                :data-lay="effLay('acara')">
+                <LayoutPicker
+                  v-if="isEditMode"
+                  :options="SEC_LAYOUTS.acara"
+                  :model-value="effLay('acara')"
+                  @update:model-value="setSecLay('acara', $event)"
+                :templates="TPL.acara"
+                  section="acara"
+                />
+                <SectionTemplate section="acara" :editable="isEditMode" />
                 <!-- Deskripsi acara — selalu tampil -->
                 <p class="text-sm text-gray-500 text-center italic mb-3" v-edit="'sec.acara.desc'" v-if="isVisible('acara', 'acaraDesc')">
                   {{
@@ -2301,6 +2500,19 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                   </div>
                 </div>
               </div>
+              <div v-if="isEditMode" class="te-edit-footer">
+                <div class="te-edit-footer-row">
+                  <button class="te-ft-btn te-ft-cancel" @click.stop="editCancel(() => (modalEvent = false))">Batal</button>
+                  <button class="te-ft-btn te-ft-save" @click.stop="editSave(() => (modalEvent = false))">Simpan</button>
+                </div>
+                <button
+                  class="te-ft-off"
+                  :class="{ 'te-ft-off-on': !isSecActive('acara') }"
+                  @click.stop="toggleSec('acara')"
+                >
+                  {{ isSecActive('acara') ? 'Nonaktifkan section' : 'Aktifkan section kembali' }}
+                </button>
+              </div>
             </div>
           </div>
         </Transition>
@@ -2329,7 +2541,17 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                   ✕
                 </button>
               </div>
-              <div class="modal-body-inner">
+              <div class="modal-body-inner"
+                :data-lay="effLay('lovestory')">
+                <LayoutPicker
+                  v-if="isEditMode"
+                  :options="SEC_LAYOUTS.lovestory"
+                  :model-value="effLay('lovestory')"
+                  @update:model-value="setSecLay('lovestory', $event)"
+                :templates="TPL.lovestory"
+                  section="lovestory"
+                />
+                <SectionTemplate section="lovestory" :editable="isEditMode" />
                 <p class="text-sm text-gray-500 mb-4 text-center italic" v-edit="'sec.lovestory.desc'">
                   {{
                     (store.sectionContents as any).lovestory?.desc ||
@@ -2340,7 +2562,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
 
                 <!-- ── Layout: foto-atas (default) ── -->
                 <div
-                  v-if="loveStoryLayout === 'foto-atas'"
+                  v-if="['foto-atas', 'foto-lebar'].includes(loveStoryLayout)"
                   class="modal-story-timeline"
                 >
                   <div
@@ -2370,7 +2592,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
 
                 <!-- ── Layout: foto-kanan ── -->
                 <div
-                  v-else-if="loveStoryLayout === 'foto-kanan'"
+                  v-else-if="['foto-kanan', 'foto-bingkai'].includes(loveStoryLayout)"
                   class="modal-story-timeline"
                 >
                   <div
@@ -2402,7 +2624,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
 
                 <!-- ── Layout: foto-kiri ── -->
                 <div
-                  v-else-if="loveStoryLayout === 'foto-kiri'"
+                  v-else-if="['foto-kiri', 'foto-bulat'].includes(loveStoryLayout)"
                   class="modal-story-timeline"
                 >
                   <div
@@ -2556,6 +2778,19 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                   </div>
                 </div>
               </div>
+              <div v-if="isEditMode" class="te-edit-footer">
+                <div class="te-edit-footer-row">
+                  <button class="te-ft-btn te-ft-cancel" @click.stop="editCancel(() => (modalLoveStory = false))">Batal</button>
+                  <button class="te-ft-btn te-ft-save" @click.stop="editSave(() => (modalLoveStory = false))">Simpan</button>
+                </div>
+                <button
+                  class="te-ft-off"
+                  :class="{ 'te-ft-off-on': !isSecActive('lovestory') }"
+                  @click.stop="toggleSec('lovestory')"
+                >
+                  {{ isSecActive('lovestory') ? 'Nonaktifkan section' : 'Aktifkan section kembali' }}
+                </button>
+              </div>
             </div>
           </div>
         </Transition>
@@ -2583,7 +2818,17 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                   ✕
                 </button>
               </div>
-              <div class="modal-body-inner">
+              <div class="modal-body-inner"
+                :data-lay="effLay('rsvp')">
+                <LayoutPicker
+                  v-if="isEditMode"
+                  :options="SEC_LAYOUTS.rsvp"
+                  :model-value="effLay('rsvp')"
+                  @update:model-value="setSecLay('rsvp', $event)"
+                :templates="TPL.rsvp"
+                  section="rsvp"
+                />
+                <SectionTemplate section="rsvp" :editable="isEditMode" />
                 <button v-if="isEditMode" class="te-pill" @click.stop="emit('edit', 'rsvp-fields')">⚙ Atur kolom form RSVP</button>
                 <!-- Deskripsi & batas konfirmasi -->
                 <div
@@ -2780,6 +3025,19 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                   </div>
                 </div>
               </div>
+              <div v-if="isEditMode" class="te-edit-footer">
+                <div class="te-edit-footer-row">
+                  <button class="te-ft-btn te-ft-cancel" @click.stop="editCancel(() => (modalRsvp = false))">Batal</button>
+                  <button class="te-ft-btn te-ft-save" @click.stop="editSave(() => (modalRsvp = false))">Simpan</button>
+                </div>
+                <button
+                  class="te-ft-off"
+                  :class="{ 'te-ft-off-on': !isSecActive('rsvp') }"
+                  @click.stop="toggleSec('rsvp')"
+                >
+                  {{ isSecActive('rsvp') ? 'Nonaktifkan section' : 'Aktifkan section kembali' }}
+                </button>
+              </div>
             </div>
           </div>
         </Transition>
@@ -2807,7 +3065,17 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                   ✕
                 </button>
               </div>
-              <div class="modal-body-inner">
+              <div class="modal-body-inner"
+                :data-lay="effLay('gift')">
+                <LayoutPicker
+                  v-if="isEditMode"
+                  :options="SEC_LAYOUTS.gift"
+                  :model-value="effLay('gift')"
+                  @update:model-value="setSecLay('gift', $event)"
+                :templates="TPL.gift"
+                  section="gift"
+                />
+                <SectionTemplate section="gift" :editable="isEditMode" />
                 <p class="text-sm text-gray-500 mb-4 leading-relaxed" v-edit="'sec.gift.desc'" v-if="isVisible('gift', 'giftDesc')">
                   {{
                     (store.sectionContents as any).gift?.desc ||
@@ -2894,6 +3162,19 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                   </div>
                 </div>
               </div>
+              <div v-if="isEditMode" class="te-edit-footer">
+                <div class="te-edit-footer-row">
+                  <button class="te-ft-btn te-ft-cancel" @click.stop="editCancel(() => (modalGift = false))">Batal</button>
+                  <button class="te-ft-btn te-ft-save" @click.stop="editSave(() => (modalGift = false))">Simpan</button>
+                </div>
+                <button
+                  class="te-ft-off"
+                  :class="{ 'te-ft-off-on': !isSecActive('gift') }"
+                  @click.stop="toggleSec('gift')"
+                >
+                  {{ isSecActive('gift') ? 'Nonaktifkan section' : 'Aktifkan section kembali' }}
+                </button>
+              </div>
             </div>
           </div>
         </Transition>
@@ -2922,7 +3203,17 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                   ✕
                 </button>
               </div>
-              <div class="modal-body-inner">
+              <div class="modal-body-inner"
+                :data-lay="effLay('dresscode')">
+                <LayoutPicker
+                  v-if="isEditMode"
+                  :options="SEC_LAYOUTS.dresscode"
+                  :model-value="effLay('dresscode')"
+                  @update:model-value="setSecLay('dresscode', $event)"
+                :templates="TPL.dresscode"
+                  section="dresscode"
+                />
+                <SectionTemplate section="dresscode" :editable="isEditMode" />
                 <div class="bg-white text-black rounded-lg p-5">
                   <img
                     v-edit-img="'dresscodeImage'"
@@ -2952,6 +3243,19 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                   </p>
                 </div>
               </div>
+              <div v-if="isEditMode" class="te-edit-footer">
+                <div class="te-edit-footer-row">
+                  <button class="te-ft-btn te-ft-cancel" @click.stop="editCancel(() => (modalDresscode = false))">Batal</button>
+                  <button class="te-ft-btn te-ft-save" @click.stop="editSave(() => (modalDresscode = false))">Simpan</button>
+                </div>
+                <button
+                  class="te-ft-off"
+                  :class="{ 'te-ft-off-on': !isSecActive('dresscode') }"
+                  @click.stop="toggleSec('dresscode')"
+                >
+                  {{ isSecActive('dresscode') ? 'Nonaktifkan section' : 'Aktifkan section kembali' }}
+                </button>
+              </div>
             </div>
           </div>
         </Transition>
@@ -2979,7 +3283,17 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                   ✕
                 </button>
               </div>
-              <div class="modal-body-inner">
+              <div class="modal-body-inner"
+                :data-lay="effLay('maps')">
+                <LayoutPicker
+                  v-if="isEditMode"
+                  :options="SEC_LAYOUTS.maps"
+                  :model-value="effLay('maps')"
+                  @update:model-value="setSecLay('maps', $event)"
+                :templates="TPL.maps"
+                  section="maps"
+                />
+                <SectionTemplate section="maps" :editable="isEditMode" />
                 <div class="bg-white text-black rounded-lg p-4">
                   <p
                     v-if="mapLocation.desc"
@@ -3032,6 +3346,19 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                   </a>
                 </div>
               </div>
+              <div v-if="isEditMode" class="te-edit-footer">
+                <div class="te-edit-footer-row">
+                  <button class="te-ft-btn te-ft-cancel" @click.stop="editCancel(() => (modalMaps = false))">Batal</button>
+                  <button class="te-ft-btn te-ft-save" @click.stop="editSave(() => (modalMaps = false))">Simpan</button>
+                </div>
+                <button
+                  class="te-ft-off"
+                  :class="{ 'te-ft-off-on': !isSecActive('maps') }"
+                  @click.stop="toggleSec('maps')"
+                >
+                  {{ isSecActive('maps') ? 'Nonaktifkan section' : 'Aktifkan section kembali' }}
+                </button>
+              </div>
             </div>
           </div>
         </Transition>
@@ -3059,7 +3386,17 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                   ✕
                 </button>
               </div>
-              <div class="modal-body-inner">
+              <div class="modal-body-inner"
+                :data-lay="effLay('rundown')">
+                <LayoutPicker
+                  v-if="isEditMode"
+                  :options="SEC_LAYOUTS.rundown"
+                  :model-value="effLay('rundown')"
+                  @update:model-value="setSecLay('rundown', $event)"
+                :templates="TPL.rundown"
+                  section="rundown"
+                />
+                <SectionTemplate section="rundown" :editable="isEditMode" />
                 <div class="modal-rundown-wrap">
                   <p v-if="rundownData.desc || isEditMode" v-edit="'sec.rundown.desc'" class="modal-rundown-desc">
                     {{ rundownData.desc }}
@@ -3097,6 +3434,19 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                   </div>
                 </div>
               </div>
+              <div v-if="isEditMode" class="te-edit-footer">
+                <div class="te-edit-footer-row">
+                  <button class="te-ft-btn te-ft-cancel" @click.stop="editCancel(() => (modalRundown = false))">Batal</button>
+                  <button class="te-ft-btn te-ft-save" @click.stop="editSave(() => (modalRundown = false))">Simpan</button>
+                </div>
+                <button
+                  class="te-ft-off"
+                  :class="{ 'te-ft-off-on': !isSecActive('rundown') }"
+                  @click.stop="toggleSec('rundown')"
+                >
+                  {{ isSecActive('rundown') ? 'Nonaktifkan section' : 'Aktifkan section kembali' }}
+                </button>
+              </div>
             </div>
           </div>
         </Transition>
@@ -3125,7 +3475,17 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                   ✕
                 </button>
               </div>
-              <div class="modal-body-inner">
+              <div class="modal-body-inner"
+                :data-lay="effLay('contact')">
+                <LayoutPicker
+                  v-if="isEditMode"
+                  :options="SEC_LAYOUTS.contact"
+                  :model-value="effLay('contact')"
+                  @update:model-value="setSecLay('contact', $event)"
+                :templates="TPL.contact"
+                  section="contact"
+                />
+                <SectionTemplate section="contact" :editable="isEditMode" />
                 <div class="modal-contact-wrap">
                   <div class="modal-contact-avatar-wrap" v-if="isVisible('contact', 'fotoContact')">
                     <img
@@ -3210,6 +3570,19 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                     <span v-edit="'sec.contact.wa'">{{ (store.sectionContents as any).contact?.wa || '' }}</span>
                   </div>
                 </div>
+              </div>
+              <div v-if="isEditMode" class="te-edit-footer">
+                <div class="te-edit-footer-row">
+                  <button class="te-ft-btn te-ft-cancel" @click.stop="editCancel(() => (modalContact = false))">Batal</button>
+                  <button class="te-ft-btn te-ft-save" @click.stop="editSave(() => (modalContact = false))">Simpan</button>
+                </div>
+                <button
+                  class="te-ft-off"
+                  :class="{ 'te-ft-off-on': !isSecActive('contact') }"
+                  @click.stop="toggleSec('contact')"
+                >
+                  {{ isSecActive('contact') ? 'Nonaktifkan section' : 'Aktifkan section kembali' }}
+                </button>
               </div>
             </div>
           </div>
@@ -5729,6 +6102,18 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
   /* Agar CSS vars custom color tetap jalan */
 }
 
+/* ══ EDITOR VISUAL: modal objek tidak dibatasi tinggi 75dvh — isi panjang tidak terpotong.
+   Kotak tumbuh mengikuti isi sampai hampir penuh layar; kalau masih lebih panjang,
+   header tetap, body yang scroll. ══ */
+.teleport-modal-root.is-edit .cmodal-backdrop { padding: 12px; }
+.teleport-modal-root.is-edit .cmodal-box,
+.teleport-modal-root.is-edit .cmodal-box--gift {
+  max-height: calc(100dvh - 24px);
+}
+@media (min-width: 600px) and (max-aspect-ratio: 4/3) {
+  .teleport-modal-root.is-edit .cmodal-box { max-height: calc(100dvh - 64px); }
+}
+
 /* ══ MODAL BACKDROP & BOX (global, di-teleport ke body) ══ */
 .cmodal-backdrop {
   position: fixed !important;
@@ -6221,6 +6606,229 @@ body.te-hint .te-edit-img { animation: te-blink 1.2s ease-in-out infinite; }
 }
 .te-edit-img { cursor: pointer; }
 .te-edit-img:hover { filter: brightness(.85); }
+.modal-custom-close { margin-left: auto; flex-shrink: 0; }
+.te-edit-footer { flex-shrink: 0; padding: 12px 16px 14px; border-top: 1px solid rgba(0,0,0,.08); background: #fff; display: flex; flex-direction: column; gap: 10px; }
+.te-edit-footer-row { display: flex; gap: 10px; }
+.te-ft-btn { flex: 1; padding: 11px 12px; border-radius: 12px; font-size: 14px; font-weight: 800; cursor: pointer; border: 1.5px solid transparent; }
+.te-ft-cancel { background: #f3f4f6; color: #374151; border-color: #e5e7eb; }
+.te-ft-save { background: var(--c-tombol, #7c3aed); color: #fff; }
+.te-ft-off { width: 100%; padding: 9px 12px; border-radius: 12px; border: 1.5px dashed #fca5a5; background: #fef2f2; color: #dc2626; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+.te-ft-off-on { border-color: #86efac; background: #f0fdf4; color: #15803d; }
+/* ══ VARIAN LAYOUT MODAL (dipilih lewat LayoutPicker) ══ */
+/* Mempelai */
+.mp-new-body[data-lay="side"] { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: start; }
+.mp-new-body[data-lay="side"] > * + * { margin-top: 0; }
+.mp-new-body[data-lay="side"] > .mp-new-intro,
+.mp-new-body[data-lay="side"] > .mp-new-quotes-wrap,
+.mp-new-body[data-lay="side"] > .tl-picker { grid-column: 1 / -1; }
+.mp-new-body[data-lay="side"] .mp-new-card-name { font-size: 15px; }
+.mp-new-body[data-lay="side"] .mp-new-card-bio { font-size: 11px; }
+.mp-new-body[data-lay="round"] .mp-new-card { padding-top: 16px; }
+.mp-new-body[data-lay="round"] .mp-new-card-photo-wrap { width: 128px; height: 128px; border-radius: 50%; border: 3px solid var(--c-border, #1a2e45); }
+.mp-new-body[data-lay="round"] .mp-new-card-photo { aspect-ratio: 1 / 1; height: 100%; }
+/* Acara */
+.modal-body-inner[data-lay="minimal"] .shadow-md.rounded-xl { background: transparent !important; box-shadow: none !important; border: none !important; border-left: 3px solid var(--c-border, #1a2e45) !important; border-radius: 0 !important; }
+.modal-body-inner[data-lay="elegan"] .shadow-md.rounded-xl { border: 3px double var(--c-border, #1a2e45) !important; border-radius: 6px !important; box-shadow: none !important; font-family: Georgia, "Times New Roman", serif; }
+/* RSVP */
+.modal-body-inner[data-lay="compact"] .shadow-sm.p-4 { padding: 8px 12px !important; }
+.modal-body-inner[data-lay="plain"] .shadow-sm.p-4 { box-shadow: none !important; border: none !important; border-bottom: 1px solid #e5e7eb !important; border-radius: 0 !important; background: transparent !important; }
+/* Gift */
+.modal-body-inner[data-lay="flat"] .gift-bank-card { background: #fff !important; border: 1.5px solid var(--c-border, #1a2e45) !important; box-shadow: none !important; }
+.modal-body-inner[data-lay="flat"] .gift-bank-chip { display: none !important; }
+.modal-body-inner[data-lay="flat"] .gift-bank-name,
+.modal-body-inner[data-lay="flat"] .gift-bank-number,
+.modal-body-inner[data-lay="flat"] .gift-bank-holder { color: #1f2937 !important; }
+.modal-body-inner[data-lay="compact"] .gift-bank-card { padding: 12px !important; }
+.modal-body-inner[data-lay="compact"] .gift-bank-chip { display: none !important; }
+/* Dresscode */
+.modal-body-inner[data-lay="center"] .rounded-lg.p-5 { text-align: center; }
+.modal-body-inner[data-lay="center"] .rounded-lg.p-5 .flex-wrap { justify-content: center; }
+.modal-body-inner[data-lay="big"] .rounded-lg.p-5 img { height: 260px !important; }
+/* Maps */
+.modal-body-inner[data-lay="tall"] .maps-iframe-wrapper { height: 360px !important; }
+.modal-body-inner[data-lay="compact"] .maps-iframe-wrapper { height: 150px !important; }
+/* Rundown */
+.modal-body-inner[data-lay="cards"] .modal-timeline-item { border: 1.5px solid var(--c-border, #1a2e45); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; background: #fff; }
+.modal-body-inner[data-lay="cards"] .modal-timeline-connector { display: none; }
+.modal-body-inner[data-lay="compact"] .modal-timeline-connector { display: none; }
+.modal-body-inner[data-lay="compact"] .modal-timeline-item { padding-top: 4px; padding-bottom: 4px; border-bottom: 1px solid #e5e7eb; }
+/* Contact */
+.modal-body-inner[data-lay="side"] .modal-contact-wrap { flex-direction: row !important; text-align: left !important; align-items: center !important; gap: 14px; }
+.modal-body-inner[data-lay="card"] .modal-contact-wrap { border: 1.5px solid var(--c-border, #1a2e45); border-radius: 14px; padding: 18px 14px; background: #fff; box-shadow: 0 4px 14px rgba(0, 0, 0, .08); }
+/* ══ GALERI — satu sistem, banyak layout ══ */
+.gal { display: grid; gap: 8px; }
+.gal-item { margin: 0; position: relative; overflow: hidden; border-radius: 10px; background: #eef1f5; }
+.gal-item img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; }
+.gal-2col { grid-template-columns: 1fr 1fr; }
+.gal-2col .gal-item { aspect-ratio: 1 / 1; }
+.gal-1col { grid-template-columns: 1fr; gap: 10px; }
+.gal-1col .gal-item { aspect-ratio: 16 / 10; border-radius: 14px; box-shadow: 0 6px 18px rgba(0, 0, 0, .12); }
+.gal-3col { grid-template-columns: repeat(3, 1fr); gap: 5px; }
+.gal-3col .gal-item { aspect-ratio: 1 / 1; border-radius: 6px; }
+.gal-masonry { display: block; column-count: 2; column-gap: 8px; }
+.gal-masonry .gal-item { break-inside: avoid; margin-bottom: 8px; }
+.gal-masonry .gal-i1 { aspect-ratio: 3 / 4; } .gal-masonry .gal-i2 { aspect-ratio: 1 / 1; }
+.gal-masonry .gal-i3 { aspect-ratio: 4 / 5; } .gal-masonry .gal-i4 { aspect-ratio: 4 / 3; }
+.gal-masonry .gal-i5 { aspect-ratio: 1 / 1; } .gal-masonry .gal-i6 { aspect-ratio: 3 / 4; }
+.gal-masonry .gal-i7 { aspect-ratio: 4 / 3; } .gal-masonry .gal-i8 { aspect-ratio: 4 / 5; }
+.gal-hero { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.gal-hero .gal-item { aspect-ratio: 1 / 1; border-radius: 8px; }
+.gal-hero .gal-i1 { grid-column: 1 / -1; aspect-ratio: 16 / 10; border-radius: 14px; }
+.gal-5foto { grid-template-columns: 1fr 1fr; }
+.gal-5foto .gal-item { aspect-ratio: 1 / 1; }
+.gal-5foto .gal-i5 { grid-column: 1 / -1; aspect-ratio: 16 / 9; }
+.gal-mosaic { grid-template-columns: repeat(3, 1fr); grid-auto-rows: 96px; gap: 6px; }
+.gal-mosaic .gal-item { border-radius: 8px; }
+.gal-mosaic .gal-i1 { grid-column: span 2; grid-row: span 2; }
+.gal-mosaic .gal-i4 { grid-row: span 2; }
+.gal-mosaic .gal-i5 { grid-column: span 2; }
+.gal-bento { grid-template-columns: repeat(4, 1fr); grid-auto-rows: 82px; gap: 6px; }
+.gal-bento .gal-item { border-radius: 14px; }
+.gal-bento .gal-i1 { grid-column: span 2; grid-row: span 2; }
+.gal-bento .gal-i2 { grid-column: span 2; }
+.gal-bento .gal-i5, .gal-bento .gal-i6 { grid-column: span 2; }
+.gal-polaroid { grid-template-columns: 1fr 1fr; gap: 18px 14px; padding: 8px 6px 4px; }
+.gal-polaroid .gal-item { background: #fff; padding: 7px 7px 28px; border-radius: 3px; overflow: visible; box-shadow: 0 5px 16px rgba(0, 0, 0, .2); }
+.gal-polaroid .gal-item img { position: static; aspect-ratio: 1 / 1; height: auto; border-radius: 1px; }
+.gal-polaroid .gal-item:nth-child(odd) { transform: rotate(-2.2deg); }
+.gal-polaroid .gal-item:nth-child(even) { transform: rotate(1.8deg); }
+.gal-polaroid .gal-item:nth-child(3n) { transform: rotate(-.8deg); }
+.gal-film { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 24px 10px; border-radius: 12px; scrollbar-width: none;
+  background:
+    linear-gradient(90deg, rgba(255,255,255,.75) 0 8px, transparent 8px 16px) top 7px left 0 / 16px 7px repeat-x,
+    linear-gradient(90deg, rgba(255,255,255,.75) 0 8px, transparent 8px 16px) bottom 7px left 0 / 16px 7px repeat-x,
+    #16181d; }
+.gal-film::-webkit-scrollbar { display: none; }
+.gal-film .gal-item { flex: 0 0 58%; aspect-ratio: 4 / 5; scroll-snap-align: center; border-radius: 3px; }
+.gal-slider { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 4px 2px 10px; scrollbar-width: none; }
+.gal-slider::-webkit-scrollbar { display: none; }
+.gal-slider .gal-item { flex: 0 0 84%; aspect-ratio: 4 / 5; scroll-snap-align: center; border-radius: 18px; box-shadow: 0 8px 22px rgba(0, 0, 0, .18); }
+.gal-stagger { grid-template-columns: 1fr 1fr; align-items: start; gap: 10px; padding-bottom: 30px; }
+.gal-stagger .gal-item { aspect-ratio: 3 / 4; border-radius: 12px; }
+.gal-stagger .gal-item:nth-child(even) { margin-top: 30px; margin-bottom: -30px; }
+.gal-arch { grid-template-columns: 1fr 1fr; gap: 12px; }
+.gal-arch .gal-item { aspect-ratio: 3 / 4; border-radius: 999px 999px 12px 12px; border: 2px solid rgba(0, 0, 0, .06); }
+.gal-circle { grid-template-columns: repeat(3, 1fr); gap: 12px 10px; padding: 4px; }
+.gal-circle .gal-item { aspect-ratio: 1 / 1; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 4px 14px rgba(0, 0, 0, .18); }
+/* ── Varian tambahan ── */
+/* Mempelai */
+.mp-new-body[data-lay="arch"] .mp-new-card-photo-wrap { width: 62%; margin-top: 16px; border-radius: 999px 999px 0 0; border: 2px solid var(--c-border, #1a2e45); border-bottom: none; }
+.mp-new-body[data-lay="arch"] .mp-new-card-photo { aspect-ratio: 3 / 4; }
+.mp-new-body[data-lay="polaroid"] .mp-new-card { padding: 14px; }
+.mp-new-body[data-lay="polaroid"] .mp-new-card-photo-wrap { width: 78%; background: #fff; padding: 8px 8px 26px; border: none; box-shadow: 0 6px 18px rgba(0, 0, 0, .2); }
+.mp-new-body[data-lay="polaroid"] .mp-new-card--bride .mp-new-card-photo-wrap { transform: rotate(-2deg); }
+.mp-new-body[data-lay="polaroid"] .mp-new-card--groom .mp-new-card-photo-wrap { transform: rotate(2deg); }
+.mp-new-body[data-lay="polaroid"] .mp-new-card-photo { aspect-ratio: 1 / 1; }
+.mp-new-body[data-lay="row"] .mp-new-card { flex-direction: row; align-items: stretch; }
+.mp-new-body[data-lay="row"] .mp-new-card-photo-wrap { width: 40%; flex-shrink: 0; border-bottom: none; border-right: 1px solid var(--c-border, #1a2e45); }
+.mp-new-body[data-lay="row"] .mp-new-card-photo { height: 100%; aspect-ratio: auto; }
+.mp-new-body[data-lay="row"] .mp-new-card-info { flex: 1; align-items: flex-start; text-align: left; justify-content: center; }
+.mp-new-body[data-lay="frame"] .mp-new-card { border: 3px double var(--c-border, #1a2e45); border-radius: 6px; padding: 8px; }
+.mp-new-body[data-lay="frame"] .mp-new-card-photo-wrap { border: 1px solid var(--c-border, #1a2e45); }
+/* ── Template dari "Tambah Halaman": isi bawaan disembunyikan, hanya pemilih layout + template yang tampil ── */
+.modal-body-inner[data-lay^="tpl-"] > :not(.tl-picker):not(.sec-tpl),
+.mp-new-body[data-lay^="tpl-"] > :not(.tl-picker):not(.sec-tpl):not(.sq-wrap) { display: none !important; }
+.modal-body-inner[data-lay^="tpl-"], .mp-new-body[data-lay^="tpl-"] { background: transparent !important; box-shadow: none !important; }
+/* ── Layout "Elegan Terbuka": meniru gaya layout "Tambah Halaman" (tanpa kotak/border; judul serif mauve, foto lengkung, teks lembut) ── */
+.modal-body-inner[data-lay="open"],
+.mp-new-body[data-lay="open"] { --op-accent: #b76b78; --op-dark: #4a3a3a; font-family: 'Work Sans', 'Lato', sans-serif; color: var(--op-dark); text-align: center; }
+.modal-body-inner[data-lay="open"] .text-gray-700,
+.modal-body-inner[data-lay="open"] .text-gray-600,
+.modal-body-inner[data-lay="open"] .text-gray-500,
+.modal-body-inner[data-lay="open"] .text-black,
+.mp-new-body[data-lay="open"] .mp-new-card-bio,
+.mp-new-body[data-lay="open"] .mp-new-intro,
+.mp-new-body[data-lay="open"] .mp-new-quotes-text { color: var(--op-dark) !important; font-style: normal; }
+/* judul = serif mauve */
+.modal-body-inner[data-lay="open"] .modal-section-item-title,
+.modal-body-inner[data-lay="open"] .modal-story-title,
+.modal-body-inner[data-lay="open"] .maps-venue-name,
+.modal-body-inner[data-lay="open"] .modal-contact-name,
+.modal-body-inner[data-lay="open"] .modal-timeline-activity,
+.modal-body-inner[data-lay="open"] h3,
+.mp-new-body[data-lay="open"] .mp-new-card-name { font-family: 'Cormorant Garamond', 'Playfair Display', serif !important; color: var(--op-accent) !important; font-weight: 700 !important; letter-spacing: .01em; }
+.modal-body-inner[data-lay="open"] .modal-section-item-title,
+.modal-body-inner[data-lay="open"] h3 { font-size: 30px !important; line-height: 1.1; }
+.mp-new-body[data-lay="open"] .mp-new-card-name { font-size: 30px; }
+.mp-new-body[data-lay="open"] .mp-new-card-label { color: var(--op-dark); letter-spacing: .18em; }
+.modal-body-inner[data-lay="open"] .w-12.h-0\.5 { background: var(--op-accent) !important; opacity: .6; }
+/* tanpa kotak */
+.mp-new-body[data-lay="open"] .mp-new-card { background: transparent !important; border: none; border-radius: 0; overflow: visible; padding: 6px 0 22px; }
+.mp-new-body[data-lay="open"] .mp-new-card-info { padding: 14px 8px 4px; gap: 6px; }
+.mp-new-body[data-lay="open"] .mp-new-quotes-wrap { background: transparent; padding: 0; }
+.mp-new-body[data-lay="open"] .mp-new-card-ig { border: none; padding: 0; border-radius: 0; color: var(--op-accent); text-decoration: underline; text-underline-offset: 3px; }
+.modal-body-inner[data-lay="open"] .shadow-md.rounded-xl,
+.modal-body-inner[data-lay="open"] .shadow-sm.p-4,
+.modal-body-inner[data-lay="open"] .rounded-lg.p-5 { background: transparent !important; box-shadow: none !important; border: none !important; border-radius: 0 !important; padding: 12px 0 26px !important; }
+/* foto lengkung, bersih tanpa bingkai/bayangan */
+.mp-new-body[data-lay="open"] .mp-new-card-photo-wrap { width: 62%; border: none; border-radius: 999px 999px 0 0; box-shadow: none; }
+.mp-new-body[data-lay="open"] .mp-new-card-photo { aspect-ratio: 3 / 4; }
+.modal-body-inner[data-lay="open"] .rounded-lg.p-5 > img { border-radius: 999px 999px 0 0 !important; width: 62% !important; height: 240px !important; margin-left: auto; margin-right: auto; box-shadow: none; }
+.modal-body-inner[data-lay="open"] .modal-story-item { background: transparent; box-shadow: none; border-radius: 0; overflow: visible; }
+.modal-body-inner[data-lay="open"] .modal-story-img { border-radius: 999px 999px 0 0; width: 62%; height: 220px; margin: 0 auto; }
+.modal-body-inner[data-lay="open"] .modal-story-content { padding: 10px 4px 0; text-align: center; }
+.modal-body-inner[data-lay="open"] .maps-iframe-wrapper { border-radius: 24px !important; box-shadow: none; }
+/* gift & kontak & timeline: teks saja */
+.modal-body-inner[data-lay="open"] .gift-bank-card { background: transparent !important; box-shadow: none !important; border-radius: 0 !important; min-height: 0; padding: 10px 0 22px; align-items: center; text-align: center; }
+.modal-body-inner[data-lay="open"] .gift-bank-chip { display: none !important; }
+.modal-body-inner[data-lay="open"] .gift-bank-top { justify-content: center; }
+.modal-body-inner[data-lay="open"] .gift-bank-name,
+.modal-body-inner[data-lay="open"] .gift-bank-number,
+.modal-body-inner[data-lay="open"] .gift-bank-holder { color: var(--op-dark) !important; }
+.modal-body-inner[data-lay="open"] .modal-contact-wrap { border: none; box-shadow: none; background: transparent; }
+.modal-body-inner[data-lay="open"] .modal-timeline-item { border: none; background: transparent; box-shadow: none; }
+.modal-body-inner[data-lay="open"] .modal-timeline-time { color: var(--op-accent); font-family: 'Cormorant Garamond', serif; font-weight: 700; }
+.mp-new-body[data-lay="nofoto"] .mp-new-card-photo-wrap { display: none !important; }
+.mp-new-body[data-lay="nofoto"] .mp-new-card { padding-top: 18px; padding-bottom: 18px; }
+.modal-body-inner[data-lay="nofoto"] .rounded-lg.p-5 > img { display: none !important; }
+.modal-body-inner[data-lay="nofoto"] .modal-contact-avatar-wrap { display: none !important; }
+.mp-new-body[data-lay="minimal"] .mp-new-card { background: transparent !important; border: none; }
+.mp-new-body[data-lay="minimal"] .mp-new-card-photo-wrap { border: none; border-radius: 14px; width: 70%; }
+/* Acara */
+.modal-body-inner[data-lay="dark"] .shadow-md.rounded-xl { background: var(--c-popup, #1a2e45) !important; border-color: transparent !important; }
+.modal-body-inner[data-lay="dark"] .shadow-md.rounded-xl * { color: #fff !important; }
+.modal-body-inner[data-lay="ribbon"] .shadow-md.rounded-xl { border-top: 8px solid var(--c-border, #1a2e45) !important; border-radius: 6px 6px 14px 14px !important; }
+.modal-body-inner[data-lay="soft"] .shadow-md.rounded-xl { background: linear-gradient(160deg, #fff 0%, color-mix(in srgb, var(--c-tombol, #7c3aed) 12%, #fff) 100%) !important; border-radius: 22px !important; }
+.modal-body-inner[data-lay="bold"] .shadow-md.rounded-xl { box-shadow: none !important; border: 2px solid var(--c-border, #1a2e45) !important; }
+.modal-body-inner[data-lay="bold"] .shadow-md.rounded-xl .text-lg { font-size: 24px !important; letter-spacing: .06em; text-transform: uppercase; }
+/* Love story */
+.modal-body-inner[data-lay="foto-lebar"] .modal-story-img { height: 230px; }
+.modal-body-inner[data-lay="foto-bingkai"] .modal-story-item { padding: 8px; border: 3px double var(--c-border, #1a2e45); border-radius: 8px; box-shadow: none; }
+.modal-body-inner[data-lay="foto-bingkai"] .modal-story-img--side { border-radius: 4px; }
+.modal-body-inner[data-lay="foto-bulat"] .modal-story-item { align-items: center; padding: 12px; }
+.modal-body-inner[data-lay="foto-bulat"] .modal-story-img--side { width: 92px; height: 92px; min-height: 0; border-radius: 50%; border: 3px solid var(--c-tombol, #7c3aed); }
+/* RSVP */
+.modal-body-inner[data-lay="zebra"] .shadow-sm.p-4 { border-radius: 0 !important; box-shadow: none !important; border: none !important; }
+.modal-body-inner[data-lay="zebra"] .space-y-4 > .shadow-sm.p-4:nth-child(odd), .modal-body-inner[data-lay="zebra"] .shadow-sm.p-4:nth-of-type(odd) { background: #f3f4f6 !important; }
+.modal-body-inner[data-lay="outline"] .shadow-sm.p-4 { box-shadow: none !important; border: 1.5px solid var(--c-border, #1a2e45) !important; border-left-width: 6px !important; border-radius: 10px !important; }
+.modal-body-inner[data-lay="soft"] .shadow-sm.p-4 { box-shadow: none !important; border: none !important; border-radius: 16px !important; background: color-mix(in srgb, var(--c-tombol, #7c3aed) 8%, #fff) !important; }
+/* Gift */
+.modal-body-inner[data-lay="dark"] .gift-bank-card { background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%) !important; }
+.modal-body-inner[data-lay="dark"] .gift-bank-name, .modal-body-inner[data-lay="dark"] .gift-bank-number, .modal-body-inner[data-lay="dark"] .gift-bank-holder { color: #f1f5f9 !important; }
+.modal-body-inner[data-lay="gold"] .gift-bank-card { background: linear-gradient(135deg, #f7e7b4 0%, #e6c36a 45%, #b8892b 100%) !important; box-shadow: 0 8px 22px rgba(184, 137, 43, .35) !important; }
+.modal-body-inner[data-lay="gold"] .gift-bank-name, .modal-body-inner[data-lay="gold"] .gift-bank-number, .modal-body-inner[data-lay="gold"] .gift-bank-holder { color: #3b2a07 !important; }
+.modal-body-inner[data-lay="glass"] .gift-bank-card { background: linear-gradient(135deg, rgba(255,255,255,.85), rgba(255,255,255,.55)) !important; border: 1.5px solid rgba(255, 255, 255, .9) !important; backdrop-filter: blur(6px); box-shadow: 0 8px 24px rgba(0, 0, 0, .12) !important; }
+/* Dresscode */
+.modal-body-inner[data-lay="soft"] .rounded-lg.p-5 { background: color-mix(in srgb, var(--c-tombol, #7c3aed) 8%, #fff) !important; border-radius: 20px !important; }
+.modal-body-inner[data-lay="ticket"] .rounded-lg.p-5 { border: 2px dashed var(--c-border, #1a2e45); border-radius: 12px !important; text-align: center; }
+.modal-body-inner[data-lay="ticket"] .rounded-lg.p-5 .flex-wrap { justify-content: center; }
+.modal-body-inner[data-lay="plain"] .rounded-lg.p-5 { background: transparent !important; box-shadow: none !important; padding: 0 !important; }
+/* Maps */
+.modal-body-inner[data-lay="round"] .maps-iframe-wrapper { border-radius: 28px !important; box-shadow: 0 8px 22px rgba(0, 0, 0, .18); }
+.modal-body-inner[data-lay="frame"] .maps-iframe-wrapper { border: 6px solid #fff; outline: 2px solid var(--c-border, #1a2e45); border-radius: 6px !important; box-shadow: 0 6px 18px rgba(0, 0, 0, .18); }
+.modal-body-inner[data-lay="wide"] .maps-iframe-wrapper { aspect-ratio: 4 / 3 !important; border-radius: 0 !important; margin-left: -4px; margin-right: -4px; width: calc(100% + 8px); }
+/* Rundown */
+.modal-body-inner[data-lay="zebra"] .modal-timeline-item { padding: 8px 10px; border-radius: 10px; }
+.modal-body-inner[data-lay="zebra"] .modal-timeline-item:nth-child(odd) { background: #f3f4f6; }
+.modal-body-inner[data-lay="zebra"] .modal-timeline-connector { display: none; }
+.modal-body-inner[data-lay="bold"] .modal-timeline-time { font-size: 20px; font-weight: 800; }
+.modal-body-inner[data-lay="bold"] .modal-timeline-left { width: 76px; }
+.modal-body-inner[data-lay="pill"] .modal-timeline-time { background: var(--c-tombol, #7c3aed); color: #fff; padding: 3px 10px; border-radius: 999px; font-size: 12px; display: inline-block; }
+/* Contact */
+.modal-body-inner[data-lay="dark"] .modal-contact-wrap { background: var(--c-popup, #1a2e45); border-radius: 18px; padding: 22px 14px; }
+.modal-body-inner[data-lay="dark"] .modal-contact-name, .modal-body-inner[data-lay="dark"] .modal-contact-role { color: #fff !important; }
+.modal-body-inner[data-lay="outline"] .modal-contact-wrap { border: 2px solid var(--c-border, #1a2e45); border-radius: 18px; padding: 22px 14px; }
+.modal-body-inner[data-lay="soft"] .modal-contact-wrap { background: linear-gradient(160deg, #fff 0%, color-mix(in srgb, var(--c-tombol, #7c3aed) 14%, #fff) 100%); border-radius: 22px; padding: 22px 14px; }
 .te-pill { display: inline-block; margin: 0 0 10px; padding: 6px 12px; border-radius: 999px; border: 1.5px dashed #7c3aed; background: #f5f3ff; color: #6d28d9; font-size: 12px; font-weight: 700; cursor: pointer; }
 .te-add { display: block; width: 100%; margin: 8px 0; padding: 10px; border-radius: 10px; border: 1.5px dashed #7c3aed; background: #f5f3ff; color: #6d28d9; font-size: 13px; font-weight: 700; cursor: pointer; }
 .te-del { position: absolute; top: 4px; right: 4px; z-index: 5; width: 24px; height: 24px; border-radius: 50%; border: none; background: #ef4444; color: #fff; font-size: 12px; line-height: 1; cursor: pointer; }

@@ -4,7 +4,7 @@
 // Tiap layout = build() yang membuat halaman BARU (id unik). Tambah layout = tambah satu baris L(...) di bawah.
 import {
   PAGE_FONTS, DEFAULT_TEXT, staggerAnim, THEME_FILES, themeAsset, softDecorLayers, newPageId,
-  newTextElement, newImageElement, newButtonElement, newRsvpElement, newCountdownElement, newGiftCardElement, newGalleryElement, newMapElement, blankPage
+  newTextElement, newImageElement, newButtonElement, newInstagramElement, newRsvpElement, newCountdownElement, newGiftCardElement, newGalleryElement, newMapElement, blankPage
 } from "~/utils/page-defaults";
 
 const DARK = "#4a3a3a";
@@ -28,6 +28,7 @@ const PHOTO = (o = {}) => {
   if (e.frame === "ornate") e.frame = PHOTO_FRAME;
   return e;
 };
+const IG = (bind, o = {}) => newInstagramElement({ bindUrl: bind, bg: ACCENT, mt: 10, ...o }); // tersembunyi di undangan kalau IG belum diisi
 const BTN = (label, o = {}) => newButtonElement({ label, action: "link", bg: ACCENT, mt: 14, ...o });
 
 const BASE = {
@@ -272,9 +273,9 @@ L("Profil", "Profil Teks", "Profil", "users", () => [
 
 // ───────── Mempelai (15): dua, wanita, pria × bentuk foto ─────────
 L("Mempelai", "Dua Mempelai", "Mempelai", "users", () => [
-  PHOTO(), N(D.brideFull, { size: 30, mt: 12 }), T(D.brideOrangTua, { size: 13, mt: 4 }),
+  PHOTO(), N(D.brideFull, { size: 30, mt: 12 }), T(D.brideOrangTua, { size: 13, mt: 4 }), IG("instagramBride", { mt: 8 }),
   T(D.weddingAmpersand, { font: SCRIPT, size: 26, color: ACCENT, mt: 10 }),
-  PHOTO({ mt: 8 }), N(D.groomFull, { size: 30, mt: 12 }), T(D.groomOrangTua, { size: 13, mt: 4 })
+  PHOTO({ mt: 8 }), N(D.groomFull, { size: 30, mt: 12 }), T(D.groomOrangTua, { size: 13, mt: 4 }), IG("instagramGroom", { mt: 8 })
 ]);
 L("Mempelai", "Dua Mempelai Kecil", "Mempelai", "users", () => [
   PHOTO({ w: 130, h: 160, shape: "arch" }), N(D.brideFull, { size: 26, mt: 8 }), T(D.brideOrangTua, { size: 12 }),
@@ -297,11 +298,11 @@ L("Mempelai", "Pria Polos", "Mempelai Pria", "users", () => [
 ], { panel: NO_PANEL });
 L("Mempelai", "Wanita Judul", "Mempelai Wanita", "users", () => [
   T("Mempelai Wanita", { size: 13, color: ACCENT, bold: true, mt: 10 }), PHOTO({ w: 200, h: 200, shape: "rect", frame: "ornate", mt: 10 }),
-  N(D.brideFull, { size: 30, mt: 14 }), T(D.brideOrangTua, { size: 13, mt: 6 })
+  N(D.brideFull, { size: 30, mt: 14 }), T(D.brideOrangTua, { size: 13, mt: 6 }), IG("instagramBride")
 ]);
 L("Mempelai", "Pria Judul", "Mempelai Pria", "users", () => [
   T("Mempelai Pria", { size: 13, color: ACCENT, bold: true, mt: 10 }), PHOTO({ w: 200, h: 200, shape: "rect", frame: "ornate", mt: 10 }),
-  N(D.groomFull, { size: 30, mt: 14 }), T(D.groomOrangTua, { size: 13, mt: 6 })
+  N(D.groomFull, { size: 30, mt: 14 }), T(D.groomOrangTua, { size: 13, mt: 6 }), IG("instagramGroom")
 ]);
 L("Mempelai", "Pasangan 1 Foto", "Mempelai", "users", () => [
   PHOTO({ w: 230, h: 170, shape: "rect", frame: "ornate" }),
@@ -313,10 +314,10 @@ L("Mempelai", "Pasangan Teks", "Mempelai", "users", () => [
   N(D.groomFull, { size: 32, mt: 10 }), T(D.groomOrangTua, { size: 13 })
 ], { panel: NO_PANEL });
 L("Mempelai", "Wanita Lengkung Besar", "Mempelai Wanita", "users", () => [
-  PHOTO({ shape: "arch", w: 230, h: 300 }), N(D.brideFull, { size: 30, mt: 12 }), T(D.brideOrangTua, { size: 13, mt: 4 })
+  PHOTO({ shape: "arch", w: 230, h: 300 }), N(D.brideFull, { size: 30, mt: 12 }), T(D.brideOrangTua, { size: 13, mt: 4 }), IG("instagramBride")
 ]);
 L("Mempelai", "Pria Lengkung Besar", "Mempelai Pria", "users", () => [
-  PHOTO({ shape: "arch", w: 230, h: 300 }), N(D.groomFull, { size: 30, mt: 12 }), T(D.groomOrangTua, { size: 13, mt: 4 })
+  PHOTO({ shape: "arch", w: 230, h: 300 }), N(D.groomFull, { size: 30, mt: 12 }), T(D.groomOrangTua, { size: 13, mt: 4 }), IG("instagramGroom")
 ]);
 
 // ───────── Love Story (6) ─────────

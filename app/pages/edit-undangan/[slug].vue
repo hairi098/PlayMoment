@@ -264,8 +264,12 @@
             <span class="ep-color-lbl">{{ c.label }}</span>
           </label>
         </div>
-        <a href="#" class="ep-colors-tutorial">Tutorial</a>
-        <button class="ep-save-btn" @click="simpanWarna">
+        <a href="#" class="ep-colors-tutorial" @click.prevent="startTour('warna')">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M10 8.5l5 3.5-5 3.5z" /></svg>
+          Lihat tutorial
+        </a>
+        <button type="button" class="ep-save-btn" @click="simpanWarna">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5" /></svg>
           Simpan Perubahan
         </button>
         <Transition name="color-saved">
@@ -323,6 +327,7 @@
               @edit="onVisualEdit"
               @edit-image="onVisualEditImage"
               @edit-text="onVisualEditText"
+              @save="persistEditorSnapshot"
             />
           </ClientOnly>
         </div>
@@ -332,57 +337,75 @@
           <button v-if="hiddenList.length" class="ve-chip" @click="hiddenOpen = true">
             Dihapus ({{ hiddenList.length }})
           </button>
+          <button
+            class="ve-chip"
+            :class="{ 've-chip-on': veToggleOpen }"
+            @click="veToggleOpen = !veToggleOpen"
+          >
+            Aktif/Nonaktif Section
+          </button>
         </div>
-        <button class="ve-link" @click="veListMode = true">
+        <div v-if="veToggleOpen" class="ve-toggle-panel">
+          <p class="ve-toggle-note">
+            Matikan section yang tidak mau ditampilkan di undangan. Objeknya akan pudar di tampilan ini.
+          </p>
+          <div
+            v-for="sec in veToggleSections"
+            :key="sec.key"
+            class="ve-toggle-row"
+            :class="{ 've-toggle-off': store.sectionStates[sec.key]?.active === false }"
+          >
+            <span class="ve-toggle-name">{{ secDisplayName(sec) }}</span>
+            <button
+              class="ep-toggle ep-toggle-sm"
+              :class="{ 'ep-toggle-on': store.sectionStates[sec.key]?.active !== false }"
+              @click="toggleSection(sec.key)"
+            >
+              <span class="ep-toggle-knob"></span>
+            </button>
+          </div>
+        </div>
+        <button type="button" class="ve-btn" @click="veListMode = true">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" /></svg>
           Pakai tampilan daftar
         </button>
       </div>
       <div v-else-if="isVisualType && !isPageType" class="ve-list-head">
-        <button class="ve-link" @click="veListMode = false">
-          ← Kembali ke tampilan visual
+        <button type="button" class="ve-btn" @click="veListMode = false">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7" /></svg>
+          Kembali ke tampilan visual
         </button>
       </div>
 
-      <!-- ── SECTION LIST ── -->
-      <div v-if="!isPageType" class="ep-acc-list">
+      <!-- ── SECTION LIST (tampilan sama seperti daftar halaman: geser ikon panah untuk ubah urutan) ── -->
+      <div v-if="!isPageType" ref="accListEl" class="ep-acc-list">
         <p v-if="veActive && accSections.length" class="ve-extra-title">Bagian lain (tidak ada objeknya di tampilan)</p>
         <div
-          v-for="sec in accSections"
+          v-for="(sec, i) in accSections"
           :key="sec.key"
           :id="`sec-acc-${sec.key}`"
           class="ep-acc-item"
           :class="{
             'ep-acc-open': isSecOpen(sec.key),
             'ep-sec-off': !store.sectionStates[sec.key]?.active,
+            'ep-acc-over': accOverTop === i,
+            'ep-acc-over-end': accOverTop === accSections.length && i === accSections.length - 1,
+            'ep-acc-dragging': accDragFrom === i,
           }"
+          :style="accDragFrom === i ? { transform: `translateY(${accDragDy}px)` } : null"
         >
-          <div
-            class="ep-acc-head"
-            draggable="true"
-            @click="openSectionEdit(sec)"
-            @dragstart="onDragStart($event, sec.key)"
-            @dragover.prevent="dragOverKey = sec.key"
-            @drop="onDrop($event, sec.key)"
-            @dragend="onDragEnd"
-            :style="
-              dragOverKey === sec.key
-                ? 'border-color: #7ecec4; background: #f0faf9'
-                : ''
-            "
-          >
-            <div class="ep-acc-ico">
-              <img :src="sectionIcons[sec.key]?.img || ''" :alt="sec.name" />
-            </div>
-            <div class="ep-acc-title">
-              <span class="ep-acc-name">{{ sec.name }}</span>
-              <span class="ep-acc-sub">{{
-                store.sectionStates[sec.key]?.active
-                  ? isSecOpen(sec.key)
-                    ? "Ketuk isi di bawah untuk mengubah"
-                    : "Ketuk untuk melihat & mengedit"
-                  : "Nonaktif — tidak tampil di undangan"
-              }}</span>
-            </div>
+          <div class="ep-acc-head" @click="openSectionEdit(sec)">
+            <span
+              class="ep-acc-handle"
+              title="Geser untuk ubah urutan"
+              aria-label="Geser untuk ubah urutan section"
+              @pointerdown="onAccHandleDown(i, $event)"
+              @click.stop
+              @contextmenu.prevent
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 16-4 4-4-4" /><path d="M17 20V4" /><path d="m3 8 4-4 4 4" /><path d="M7 4v16" /></svg>
+            </span>
+            <span class="ep-acc-name">{{ secDisplayName(sec) }}</span>
             <button
               class="ep-toggle ep-toggle-sm"
               :class="{ 'ep-toggle-on': store.sectionStates[sec.key]?.active }"
@@ -390,22 +413,83 @@
             >
               <span class="ep-toggle-knob"></span>
             </button>
-            <svg
-              class="ep-acc-chev"
-              width="16"
-              height="16"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              stroke-width="2.5"
+            <button
+              type="button"
+              class="ep-acc-editbtn"
+              :class="{ 'ep-acc-editbtn-on': isSecOpen(sec.key) }"
+              @click.stop="openSectionEdit(sec)"
             >
-              <path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6" />
-            </svg>
+              {{ isSecOpen(sec.key) ? "Tutup" : "Edit" }}
+            </button>
           </div>
           <div v-if="isSecOpen(sec.key)" class="ep-acc-panel">
         <div class="ep-acc-body" v-if="activeSec">
+          <!-- Tema 1: Cover tampil langsung sebagai visual (ketuk teks/foto di cover untuk mengubah) -->
+          <div v-if="isVisualType && activeSec.key === 'opening'" class="ep-cover-body">
+            <p class="ve-hint">Ketuk teks di cover untuk langsung mengubahnya.</p>
+            <div class="ve-phone">
+              <ClientOnly>
+                <Tema1
+                  v-if="!pageLoading"
+                  edit-mode
+                  edit-page="cover"
+                  @edit="onVisualEdit"
+                  @edit-image="onVisualEditImage"
+                  @edit-text="onVisualEditText"
+                  @save="persistEditorSnapshot"
+                />
+              </ClientOnly>
+            </div>
+          </div>
+          <!-- Tema 1: tampilkan isi modal langsung (semua elemen bisa diklik, editor lengkap), bukan form per kolom -->
+          <div v-else-if="isVisualType && TPL_SECTIONS.includes(activeSec.key)" class="ep-tpl-body">
+            <!-- Judul modal: cukup input judul saja -->
+            <input
+              class="ep-tpl-name"
+              :value="modalTitleInput(activeSec.key)"
+              maxlength="40"
+              placeholder="Judul modal"
+              aria-label="Judul modal"
+              @input="setModalTitle(activeSec.key, $event.target.value)"
+            />
+            <!-- Pilih layout (template halaman) untuk section ini -->
+            <LayoutPicker
+              :key="`lp-${activeSec.key}`"
+              :options="[]"
+              :templates="templatesFor(activeSec.key)"
+              :model-value="secLayout(activeSec.key)"
+              :section="activeSec.key"
+              @update:model-value="setSecLayout(activeSec.key, $event)"
+            />
+            <!-- Quotes tampil paling atas isi Mempelai (visual saja, ketuk untuk mengubah) -->
+            <SectionQuotes v-if="activeSec.key === 'mempelai'" editable @edit="onQuotesEditList" />
+            <SectionTemplate :key="activeSec.key" :section="activeSec.key" editable />
+          </div>
+          <!-- Galeri: tampil inline seperti section lain (judul + layout + foto) -->
+          <div v-else-if="activeSec.key === 'galeri'" class="ep-tpl-body ep-gal-inline">
+            <!-- Judul modal, judul halaman & deskripsi: teks biasa seperti di tampilan visual, ketuk untuk mengubah -->
+            <div class="ep-gal-head" :style="{ background: store.customColors?.popup || '#1a2e45' }">
+              <button type="button" class="ep-gal-text ep-gal-htitle" @click="editGalText('judul', 'Judul Modal Galeri', 'Gallery')">
+                {{ store.sectionContents?.galeri?.judul || "Gallery" }}
+              </button>
+            </div>
+            <button type="button" class="ep-gal-text ep-gal-h3" @click="editGalText('judul', 'Judul Galeri', 'Galeri Foto')">
+              {{ store.sectionContents?.galeri?.judul || "Galeri Foto" }}
+            </button>
+            <button type="button" class="ep-gal-text ep-gal-desc" @click="editGalText('subJudul', 'Deskripsi Galeri', 'Momen indah yang kami abadikan bersama', true)">
+              {{ store.sectionContents?.galeri?.subJudul || "Momen indah yang kami abadikan bersama" }}
+            </button>
+            <LayoutPicker
+              :options="GALLERY_PICKER_OPTIONS"
+              :gallery-urls="galeriSlots"
+              :model-value="galeriLayout"
+              @update:model-value="galeriLayout = $event"
+            />
+            <!-- Tampilan galeri persis seperti di undangan: ketuk foto untuk mengganti -->
+            <SectionGallery :slots="galeriSlots" :layout="galeriLayout" @pick="openGalleryMedia" />
+          </div>
           <!-- Form field — accordion expand style -->
-          <div v-if="sectionFields[activeSec.key]" class="sec-form-list">
+          <div v-else-if="sectionFields[activeSec.key]" class="sec-form-list">
             <div
               v-for="fd in sectionFields[activeSec.key]"
               :key="fd._group || fd.field"
@@ -978,7 +1062,7 @@
         
           <div class="ep-acc-footer">
             <button class="ep-acc-btn-close" @click="sectionEditOpen = false">Tutup</button>
-            <button class="ep-acc-btn-save" @click="saveSectionEdit">Simpan</button>
+            <button v-if="!(isVisualType && (TPL_SECTIONS.includes(activeSec.key) || activeSec.key === 'opening'))" class="ep-acc-btn-save" @click="saveSectionEdit">Simpan</button>
           </div>
 </div>
           </div>
@@ -1479,138 +1563,96 @@
     </UModal>
 
     <!-- ── MODAL: Music ── -->
-    <UModal v-model:open="musikOpen" title="Music" :ui="modalUi">
+    <UModal v-model:open="musikOpen" title="Musik Undangan" :ui="modalUi">
       <template #body>
-        <div class="modal-body-pad">
-          <!-- Toggle Fitur Music -->
-          <div
-            class="modal-toggle-row"
-            style="border: 1.5px solid #7ecec4; border-radius: 12px; padding: 12px 16px; margin-bottom: 20px;"
-          >
-            <div>
-              <span class="modal-row-label">Fitur Music</span>
-              <span class="ep-badge-aktif" v-if="store.musikAktif" style="margin-left: 8px">Aktif</span>
-              <span class="ep-badge-nonaktif" v-else style="margin-left: 8px">Nonaktif</span>
-            </div>
-            <button class="ep-toggle" :class="{ 'ep-toggle-on': store.musikAktif }" @click="store.musikAktif = !store.musikAktif">
+        <div class="mz">
+          <!-- Status & saklar musik -->
+          <div class="mz-status" :class="{ off: !store.musikAktif }">
+            <span class="mz-status-ico" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></svg>
+            </span>
+            <span class="mz-status-txt">
+              <span class="mz-status-label">{{ store.musikAktif ? "Musik latar aktif" : "Musik latar nonaktif" }}</span>
+              <span class="mz-status-now">{{ store.musikAktif ? (store.undangan.musik || "Belum memilih lagu") : "Tidak ada musik yang diputar" }}</span>
+            </span>
+            <button
+              type="button"
+              class="ep-toggle"
+              :class="{ 'ep-toggle-on': store.musikAktif }"
+              :aria-pressed="store.musikAktif"
+              aria-label="Aktifkan musik latar"
+              @click="store.musikAktif = !store.musikAktif"
+            >
               <span class="ep-toggle-knob"></span>
             </button>
           </div>
 
-          <!-- Search Bar -->
-          <div class="musik-search-row">
-            <input
-              class="musik-search-input"
-              v-model="musikSearch"
-              placeholder="Cari Music..."
-            />
-            <button class="musik-search-btn" @click="musikSearch = ''">
-              <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="white" stroke-width="2.5">
-                <circle cx="11" cy="11" r="8" />
-                <line x1="21" y1="21" x2="16.65" y2="16.65" />
-              </svg>
+          <!-- Pencarian -->
+          <label class="mz-search">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M21 21l-4.3-4.3" /></svg>
+            <input v-model="musikSearch" type="search" placeholder="Cari judul atau artis…" autocomplete="off" />
+            <button v-if="musikSearch" type="button" class="mz-search-clear" aria-label="Hapus pencarian" @click.prevent="musikSearch = ''">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
             </button>
+          </label>
+          <div class="mz-meta">
+            <span>{{ musikSearch.trim() ? `${filteredLagu.length} hasil` : `${allLagu.length} lagu tersedia` }}</span>
+            <span v-if="playingUrl" class="mz-meta-play">Sedang preview</span>
           </div>
 
-          <!-- Lagu List -->
-          <div class="musik-list">
-            <div
+          <!-- Daftar lagu -->
+          <ul v-if="filteredLagu.length" class="mz-list">
+            <li
               v-for="lagu in filteredLagu"
-              :key="lagu.title"
-              class="musik-item"
-              :class="{
-                'musik-item-selected': store.undangan.musik === lagu.title,
-              }"
+              :key="lagu.url || lagu.title"
+              class="mz-item"
+              :class="{ 'is-selected': store.undangan.musik === lagu.title }"
             >
-              <div class="musik-item-left">
-                <button
-                  class="musik-play-btn"
-                  :class="{ 'is-playing': playingUrl === lagu.url }"
-                  @click.stop="togglePlay(lagu)"
-                  :title="playingUrl === lagu.url ? 'Pause' : 'Preview'"
-                >
-                  <!-- Pause icon -->
-                  <svg v-if="playingUrl === lagu.url" width="14" height="14" fill="#7ecec4" viewBox="0 0 24 24">
-                    <rect x="6" y="4" width="4" height="16" rx="1"/>
-                    <rect x="14" y="4" width="4" height="16" rx="1"/>
-                  </svg>
-                  <!-- Play icon -->
-                  <svg v-else width="14" height="14" fill="none" viewBox="0 0 24 24">
-                    <circle cx="12" cy="12" r="10" stroke="#7ecec4" stroke-width="2"/>
-                    <polygon points="10 8 16 12 10 16 10 8" fill="#7ecec4"/>
-                  </svg>
-                </button>
-                <div
-                  style="
-                    display: flex;
-                    flex-direction: column;
-                    gap: 1px;
-                    min-width: 0;
-                  "
-                >
-                  <span class="musik-title">{{ lagu.title }}</span>
-                  <span
-                    v-if="lagu.artis && lagu.artis !== '-'"
-                    style="font-size: 10px; color: #9ca3af; font-weight: 500"
-                    >{{ lagu.artis }}</span
-                  >
-                </div>
-              </div>
-              <div
-                style="
-                  display: flex;
-                  align-items: center;
-                  gap: 6px;
-                  flex-shrink: 0;
-                "
+              <button
+                type="button"
+                class="mz-play"
+                :class="{ 'is-playing': playingUrl === lagu.url }"
+                :aria-label="playingUrl === lagu.url ? `Jeda ${lagu.title}` : `Putar ${lagu.title}`"
+                @click.stop="togglePlay(lagu)"
               >
-                <span
-                  v-if="lagu.durasi && lagu.durasi !== '-'"
-                  style="font-size: 10px; color: #a0aec0; font-weight: 600"
-                  >{{ lagu.durasi }}</span
-                >
-                <button
-                  class="musik-pilih-btn"
-                  :class="{
-                    'musik-pilih-active': store.undangan.musik === lagu.title,
-                  }"
-                  @click="
-                    store.undangan.musik = lagu.title;
-                    store.undangan.musikUrl = lagu.url;
-                  "
-                >
-                  {{
-                    store.undangan.musik === lagu.title ? "✓ Dipilih" : "Pilih"
-                  }}
-                </button>
-              </div>
-            </div>
-            <div
-              v-if="filteredLagu.length === 0"
-              style="
-                text-align: center;
-                padding: 24px 0;
-                color: #9ca3af;
-                font-size: 13px;
-              "
-            >
-              Belum ada musik. Upload di <strong>Admin → Kelola Asset</strong>.
-            </div>
+                <svg v-if="playingUrl === lagu.url" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.2" /><rect x="14" y="5" width="4" height="14" rx="1.2" /></svg>
+                <svg v-else width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.2v13.6a1 1 0 0 0 1.52.85l11-6.8a1 1 0 0 0 0-1.7l-11-6.8A1 1 0 0 0 8 5.2z" /></svg>
+              </button>
+              <span class="mz-info">
+                <span class="mz-title">{{ lagu.title }}</span>
+                <span class="mz-sub">
+                  <span v-if="playingUrl === lagu.url" class="mz-eq" aria-hidden="true"><i></i><i></i><i></i></span>
+                  <template v-if="lagu.artis && lagu.artis !== '-'">{{ lagu.artis }}</template>
+                  <template v-if="lagu.artis && lagu.artis !== '-' && lagu.durasi && lagu.durasi !== '-'"> · </template>
+                  <template v-if="lagu.durasi && lagu.durasi !== '-'">{{ lagu.durasi }}</template>
+                </span>
+              </span>
+              <button
+                type="button"
+                class="mz-pick"
+                :class="{ 'is-active': store.undangan.musik === lagu.title }"
+                @click="store.undangan.musik = lagu.title; store.undangan.musikUrl = lagu.url"
+              >
+                <svg v-if="store.undangan.musik === lagu.title" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5" /></svg>
+                {{ store.undangan.musik === lagu.title ? "Dipilih" : "Pilih" }}
+              </button>
+            </li>
+          </ul>
+          <div v-else class="mz-empty">
+            <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></svg>
+            <p v-if="musikSearch.trim()">Tidak ada lagu untuk “{{ musikSearch }}”.</p>
+            <p v-else>Belum ada musik. Upload di <strong>Admin → Kelola Asset</strong>.</p>
           </div>
 
-          <button class="musik-load-more" @click="loadMoreMusik">
-            Load More
+          <button v-if="!musikSearch.trim() && visibleCount < allLagu.length" type="button" class="mz-more" @click="loadMoreMusik">
+            Tampilkan lebih banyak ({{ allLagu.length - visibleCount }})
           </button>
         </div>
       </template>
       <template #footer>
         <div class="modal-footer-btns">
-          <UButton class="btn-footer-cancel" @click="musikOpen = false; if(_previewAudio){_previewAudio.pause();_previewAudio=null;playingUrl=''}"
-            >Batal</UButton
-          >
-          <UButton class="btn-footer-primary" @click="musikOpen = false; if(_previewAudio){_previewAudio.pause();_previewAudio=null;playingUrl=''}"
-            >Simpan Perubahan</UButton
-          >
+          <UButton class="btn-footer-cancel" @click="musikOpen = false">Batal</UButton>
+          <UButton class="btn-footer-primary" @click="musikOpen = false">Simpan Perubahan</UButton>
         </div>
       </template>
     </UModal>
@@ -1661,720 +1703,27 @@
               :placeholder="activeField._link.placeholder"
             />
           </div>
+        </div>
+      </template>
+      <template #footer>
+        <div class="modal-footer-stack">
+          <div class="modal-footer-btns">
+            <UButton class="btn-footer-cancel" @click="fieldEditOpen = false"
+              >Batal</UButton
+            >
+            <UButton class="btn-footer-primary" @click="saveFieldValue"
+              >Simpan</UButton
+            >
+          </div>
           <button
             v-if="activeField?._remove"
             type="button"
             class="btn-remove-el"
+            style="margin-top: 0"
             @click="removeActiveField"
           >
             🗑 Hapus elemen ini
           </button>
-        </div>
-      </template>
-      <template #footer>
-        <div class="modal-footer-btns">
-          <UButton class="btn-footer-cancel" @click="fieldEditOpen = false"
-            >Batal</UButton
-          >
-          <UButton class="btn-footer-primary" @click="saveFieldValue"
-            >Simpan</UButton
-          >
-        </div>
-      </template>
-    </UModal>
-
-    <!-- ══ MODAL: Gallery ══ -->
-    <UModal v-model:open="galleryModalOpen" title="Gallery" :ui="modalUi">
-      <template #body>
-        <div class="gal-modal-body">
-          <!-- Toggle aktif -->
-          <div class="gal-feature-row">
-            <div class="gal-feature-left">
-              <span class="gal-feature-label">Fitur Gallery</span>
-              <span
-                class="gal-badge-aktif"
-                v-if="store.sectionStates['galeri']?.active"
-                >Aktif</span
-              >
-              <span class="gal-badge-nonaktif" v-else>Nonaktif</span>
-            </div>
-            <button
-              class="ep-toggle ep-toggle-sm"
-              :class="{ 'ep-toggle-on': store.sectionStates['galeri']?.active }"
-              @click="toggleSection('galeri')"
-            >
-              <span class="ep-toggle-knob"></span>
-            </button>
-          </div>
-
-          <!-- Header info section -->
-          <div class="sec-modal-header" style="margin: 0 0 12px">
-            <span class="sec-modal-ico" style="color: #f59e0b">
-              <svg
-                width="22"
-                height="22"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                stroke-width="1.8"
-              >
-                <rect x="3" y="3" width="18" height="18" rx="3" />
-                <circle cx="8.5" cy="8.5" r="1.5" />
-                <polyline points="21 15 16 10 5 21" />
-              </svg>
-            </span>
-            <div>
-              <p class="sec-modal-title">
-                {{ store.sectionContents["galeri"]?.judul || "Gallery" }}
-              </p>
-              <p class="sec-modal-sub">Isi data untuk section ini</p>
-            </div>
-          </div>
-
-          <!-- Judul & Deskripsi toggle rows -->
-          <div class="gal-field-row">
-            <span class="gal-field-label">Judul / Heading</span>
-            <div class="gal-field-actions">
-              <button
-                class="ep-edit-btn"
-                :class="{ 'ep-edit-btn-active': galExpand === 'judul' }"
-                @click="galExpand = galExpand === 'judul' ? null : 'judul'"
-              >
-                <svg
-                  width="12"
-                  height="12"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  stroke-width="2.5"
-                >
-                  <path
-                    d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"
-                  />
-                  <path
-                    d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"
-                  />
-                </svg>
-              </button>
-              <button
-                class="ep-toggle ep-toggle-sm"
-                :class="{
-                  'ep-toggle-on': isFieldActive('galeri', 'judul'),
-                }"
-                @click="toggleField('galeri', 'judul')"
-              >
-                <span class="ep-toggle-knob"></span>
-              </button>
-            </div>
-          </div>
-          <div v-if="galExpand === 'judul'" class="sec-field-expand">
-            <input
-              class="sec-form-input"
-              :value="store.sectionContents['galeri']?.['judul'] ?? ''"
-              @input="
-                store.sectionContents['galeri'] ??= {};
-                store.sectionContents['galeri']['judul'] = $event.target.value;
-              "
-              placeholder="Momen Berharga Kami"
-            />
-          </div>
-
-          <div class="gal-field-row">
-            <span class="gal-field-label">Deskripsi</span>
-            <div class="gal-field-actions">
-              <button
-                class="ep-edit-btn"
-                :class="{ 'ep-edit-btn-active': galExpand === 'deskripsi' }"
-                @click="
-                  galExpand = galExpand === 'deskripsi' ? null : 'deskripsi'
-                "
-              >
-                <svg
-                  width="12"
-                  height="12"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  stroke-width="2.5"
-                >
-                  <path
-                    d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"
-                  />
-                  <path
-                    d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"
-                  />
-                </svg>
-              </button>
-              <button
-                class="ep-toggle ep-toggle-sm"
-                :class="{
-                  'ep-toggle-on': isFieldActive('galeri', 'subJudul'),
-                }"
-                @click="toggleField('galeri', 'subJudul')"
-              >
-                <span class="ep-toggle-knob"></span>
-              </button>
-            </div>
-          </div>
-          <div v-if="galExpand === 'deskripsi'" class="sec-field-expand">
-            <textarea
-              class="sec-form-input"
-              rows="2"
-              :value="store.sectionContents['galeri']?.['subJudul'] ?? ''"
-              @input="
-                store.sectionContents['galeri'] ??= {};
-                store.sectionContents['galeri']['subJudul'] =
-                  $event.target.value;
-              "
-              placeholder="Setiap momen adalah kenangan indah..."
-            ></textarea>
-          </div>
-
-          <!-- ── Atur isi gallery ── -->
-          <p class="gal-section-title">Atur isi gallery</p>
-
-          <!-- Ganti Layout → buka modal layout -->
-          <button class="gal-layout-btn" @click="layoutModalOpen = true">
-            <svg
-              width="14"
-              height="14"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              stroke-width="2"
-            >
-              <rect x="3" y="3" width="7" height="7" rx="1" />
-              <rect x="14" y="3" width="7" height="7" rx="1" />
-              <rect x="3" y="14" width="7" height="7" rx="1" />
-              <rect x="14" y="14" width="7" height="7" rx="1" />
-            </svg>
-            Ganti Layout Foto
-          </button>
-
-          <!-- Grid foto: tampilan ikut layout yang dipilih -->
-          <div class="gal-grid-wrap">
-            <!-- 1 Kolom -->
-            <div
-              v-if="galeriLayout === '1col'"
-              class="gal-dyn-grid gal-dyn-1col"
-            >
-              <div
-                v-for="(url, i) in galeriSlots"
-                :key="i"
-                class="gal-slot"
-                @click="openGalleryMedia(i)"
-              >
-                <img v-if="url" :src="url" class="gal-slot-img" />
-                <div v-else class="gal-slot-empty">
-                  <svg
-                    width="22"
-                    height="22"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="#9ca3af"
-                    stroke-width="1.5"
-                  >
-                    <rect x="3" y="3" width="18" height="18" rx="3" />
-                    <circle cx="8.5" cy="8.5" r="1.5" />
-                    <polyline points="21 15 16 10 5 21" /></svg
-                  ><span>Pilih Foto</span>
-                </div>
-                <button
-                  v-if="url"
-                  class="gal-slot-del"
-                  @click.stop="removeGaleriSlot(i)"
-                >
-                  <svg
-                    width="9"
-                    height="9"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="white"
-                    stroke-width="3"
-                  >
-                    <line x1="18" y1="6" x2="6" y2="18" />
-                    <line x1="6" y1="6" x2="18" y2="18" />
-                  </svg>
-                </button>
-              </div>
-            </div>
-
-            <!-- 2 Kolom (default) -->
-            <div
-              v-else-if="galeriLayout === '2col'"
-              class="gal-dyn-grid gal-dyn-2col"
-            >
-              <div
-                v-for="(url, i) in galeriSlots"
-                :key="i"
-                class="gal-slot"
-                @click="openGalleryMedia(i)"
-              >
-                <img v-if="url" :src="url" class="gal-slot-img" />
-                <div v-else class="gal-slot-empty">
-                  <svg
-                    width="22"
-                    height="22"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="#9ca3af"
-                    stroke-width="1.5"
-                  >
-                    <rect x="3" y="3" width="18" height="18" rx="3" />
-                    <circle cx="8.5" cy="8.5" r="1.5" />
-                    <polyline points="21 15 16 10 5 21" /></svg
-                  ><span>Pilih Foto</span>
-                </div>
-                <button
-                  v-if="url"
-                  class="gal-slot-del"
-                  @click.stop="removeGaleriSlot(i)"
-                >
-                  <svg
-                    width="9"
-                    height="9"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="white"
-                    stroke-width="3"
-                  >
-                    <line x1="18" y1="6" x2="6" y2="18" />
-                    <line x1="6" y1="6" x2="18" y2="18" />
-                  </svg>
-                </button>
-              </div>
-            </div>
-
-            <!-- Masonry (simulasi dengan 2 kolom beda tinggi) -->
-            <div
-              v-else-if="galeriLayout === 'masonry'"
-              class="gal-dyn-grid gal-dyn-masonry"
-            >
-              <div
-                v-for="(url, i) in galeriSlots"
-                :key="i"
-                class="gal-slot"
-                :class="i % 3 === 0 ? 'gal-slot-tall' : 'gal-slot-short'"
-                @click="openGalleryMedia(i)"
-              >
-                <img v-if="url" :src="url" class="gal-slot-img" />
-                <div v-else class="gal-slot-empty">
-                  <svg
-                    width="22"
-                    height="22"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="#9ca3af"
-                    stroke-width="1.5"
-                  >
-                    <rect x="3" y="3" width="18" height="18" rx="3" />
-                    <circle cx="8.5" cy="8.5" r="1.5" />
-                    <polyline points="21 15 16 10 5 21" /></svg
-                  ><span>Pilih Foto</span>
-                </div>
-                <button
-                  v-if="url"
-                  class="gal-slot-del"
-                  @click.stop="removeGaleriSlot(i)"
-                >
-                  <svg
-                    width="9"
-                    height="9"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="white"
-                    stroke-width="3"
-                  >
-                    <line x1="18" y1="6" x2="6" y2="18" />
-                    <line x1="6" y1="6" x2="18" y2="18" />
-                  </svg>
-                </button>
-              </div>
-            </div>
-
-            <!-- 3 Kolom -->
-            <div
-              v-else-if="galeriLayout === '3col'"
-              class="gal-dyn-grid gal-dyn-3col"
-            >
-              <div
-                v-for="(url, i) in galeriSlots"
-                :key="i"
-                class="gal-slot"
-                @click="openGalleryMedia(i)"
-              >
-                <img v-if="url" :src="url" class="gal-slot-img" />
-                <div v-else class="gal-slot-empty gal-slot-empty-sm">
-                  <svg
-                    width="16"
-                    height="16"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="#9ca3af"
-                    stroke-width="1.5"
-                  >
-                    <rect x="3" y="3" width="18" height="18" rx="3" />
-                    <circle cx="8.5" cy="8.5" r="1.5" />
-                    <polyline points="21 15 16 10 5 21" /></svg
-                  ><span>Pilih</span>
-                </div>
-                <button
-                  v-if="url"
-                  class="gal-slot-del"
-                  @click.stop="removeGaleriSlot(i)"
-                >
-                  <svg
-                    width="9"
-                    height="9"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="white"
-                    stroke-width="3"
-                  >
-                    <line x1="18" y1="6" x2="6" y2="18" />
-                    <line x1="6" y1="6" x2="18" y2="18" />
-                  </svg>
-                </button>
-              </div>
-            </div>
-
-            <!-- Hero + Grid -->
-            <div
-              v-else-if="galeriLayout === 'hero'"
-              class="gal-dyn-grid gal-dyn-hero"
-            >
-              <!-- Slot 0: hero besar -->
-              <div class="gal-slot gal-slot-hero" @click="openGalleryMedia(0)">
-                <img
-                  v-if="galeriSlots[0]"
-                  :src="galeriSlots[0]"
-                  class="gal-slot-img"
-                />
-                <div v-else class="gal-slot-empty">
-                  <svg
-                    width="28"
-                    height="28"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="#9ca3af"
-                    stroke-width="1.5"
-                  >
-                    <rect x="3" y="3" width="18" height="18" rx="3" />
-                    <circle cx="8.5" cy="8.5" r="1.5" />
-                    <polyline points="21 15 16 10 5 21" /></svg
-                  ><span>Foto Utama</span>
-                </div>
-                <button
-                  v-if="galeriSlots[0]"
-                  class="gal-slot-del"
-                  @click.stop="removeGaleriSlot(0)"
-                >
-                  <svg
-                    width="9"
-                    height="9"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="white"
-                    stroke-width="3"
-                  >
-                    <line x1="18" y1="6" x2="6" y2="18" />
-                    <line x1="6" y1="6" x2="18" y2="18" />
-                  </svg>
-                </button>
-              </div>
-              <!-- Slot 1–5: grid 2 kolom -->
-              <div class="gal-dyn-hero-sub">
-                <div
-                  v-for="i in [1, 2, 3, 4, 5, 6]"
-                  :key="i"
-                  class="gal-slot"
-                  @click="openGalleryMedia(i)"
-                >
-                  <img
-                    v-if="galeriSlots[i]"
-                    :src="galeriSlots[i]"
-                    class="gal-slot-img"
-                  />
-                  <div v-else class="gal-slot-empty">
-                    <svg
-                      width="18"
-                      height="18"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="#9ca3af"
-                      stroke-width="1.5"
-                    >
-                      <rect x="3" y="3" width="18" height="18" rx="3" />
-                      <circle cx="8.5" cy="8.5" r="1.5" />
-                      <polyline points="21 15 16 10 5 21" /></svg
-                    ><span>Pilih Foto</span>
-                  </div>
-                  <button
-                    v-if="galeriSlots[i]"
-                    class="gal-slot-del"
-                    @click.stop="removeGaleriSlot(i)"
-                  >
-                    <svg
-                      width="9"
-                      height="9"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="white"
-                      stroke-width="3"
-                    >
-                      <line x1="18" y1="6" x2="6" y2="18" />
-                      <line x1="6" y1="6" x2="18" y2="18" />
-                    </svg>
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <!-- 5 Foto (2x2 + 1 pojok kiri bawah) -->
-            <div
-              v-else-if="galeriLayout === '5foto'"
-              class="gal-dyn-grid gal-dyn-5foto"
-            >
-              <!-- Baris atas: slot 0 & 1 -->
-              <div
-                v-for="(url, i) in [galeriSlots[0], galeriSlots[1]]"
-                :key="i"
-                class="gal-slot"
-                @click="openGalleryMedia(i)"
-              >
-                <img v-if="url" :src="url" class="gal-slot-img" />
-                <div v-else class="gal-slot-empty">
-                  <svg
-                    width="22"
-                    height="22"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="#9ca3af"
-                    stroke-width="1.5"
-                  >
-                    <rect x="3" y="3" width="18" height="18" rx="3" />
-                    <circle cx="8.5" cy="8.5" r="1.5" />
-                    <polyline points="21 15 16 10 5 21" />
-                  </svg>
-                  <span>Pilih Foto</span>
-                </div>
-                <button
-                  v-if="url"
-                  class="gal-slot-del"
-                  @click.stop="removeGaleriSlot(i)"
-                >
-                  <svg
-                    width="9"
-                    height="9"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="white"
-                    stroke-width="3"
-                  >
-                    <line x1="18" y1="6" x2="6" y2="18" />
-                    <line x1="6" y1="6" x2="18" y2="18" />
-                  </svg>
-                </button>
-              </div>
-              <!-- Baris tengah: slot 2 & 3 -->
-              <div
-                v-for="(url, idx) in [galeriSlots[2], galeriSlots[3]]"
-                :key="idx + 2"
-                class="gal-slot"
-                @click="openGalleryMedia(idx + 2)"
-              >
-                <img v-if="url" :src="url" class="gal-slot-img" />
-                <div v-else class="gal-slot-empty">
-                  <svg
-                    width="22"
-                    height="22"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="#9ca3af"
-                    stroke-width="1.5"
-                  >
-                    <rect x="3" y="3" width="18" height="18" rx="3" />
-                    <circle cx="8.5" cy="8.5" r="1.5" />
-                    <polyline points="21 15 16 10 5 21" />
-                  </svg>
-                  <span>Pilih Foto</span>
-                </div>
-                <button
-                  v-if="url"
-                  class="gal-slot-del"
-                  @click.stop="removeGaleriSlot(idx + 2)"
-                >
-                  <svg
-                    width="9"
-                    height="9"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="white"
-                    stroke-width="3"
-                  >
-                    <line x1="18" y1="6" x2="6" y2="18" />
-                    <line x1="6" y1="6" x2="18" y2="18" />
-                  </svg>
-                </button>
-              </div>
-              <!-- Baris bawah: slot 4 (pojok kiri), kolom kanan kosong -->
-              <div class="gal-slot" @click="openGalleryMedia(4)">
-                <img
-                  v-if="galeriSlots[4]"
-                  :src="galeriSlots[4]"
-                  class="gal-slot-img"
-                />
-                <div v-else class="gal-slot-empty">
-                  <svg
-                    width="22"
-                    height="22"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="#9ca3af"
-                    stroke-width="1.5"
-                  >
-                    <rect x="3" y="3" width="18" height="18" rx="3" />
-                    <circle cx="8.5" cy="8.5" r="1.5" />
-                    <polyline points="21 15 16 10 5 21" />
-                  </svg>
-                  <span>Pilih Foto</span>
-                </div>
-                <button
-                  v-if="galeriSlots[4]"
-                  class="gal-slot-del"
-                  @click.stop="removeGaleriSlot(4)"
-                >
-                  <svg
-                    width="9"
-                    height="9"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="white"
-                    stroke-width="3"
-                  >
-                    <line x1="18" y1="6" x2="6" y2="18" />
-                    <line x1="6" y1="6" x2="18" y2="18" />
-                  </svg>
-                </button>
-              </div>
-              <!-- Kolom kanan baris bawah: kosong / placeholder visual -->
-              <div class="gal-slot-empty-placeholder"></div>
-            </div>
-          </div>
-        </div>
-      </template>
-      <template #footer>
-        <div class="modal-footer-btns">
-          <UButton class="btn-footer-cancel" @click="galleryModalOpen = false"
-            >Batal</UButton
-          >
-          <UButton class="btn-footer-primary" @click="galleryModalOpen = false"
-            >Simpan Perubahan</UButton
-          >
-        </div>
-      </template>
-    </UModal>
-
-    <!-- ══ MODAL: Pilih Layout Halaman ══ -->
-    <UModal
-      v-model:open="layoutModalOpen"
-      title="Pilih Layout Halaman"
-      :ui="modalUi"
-    >
-      <template #body>
-        <div class="layout-modal-body">
-          <div class="layout-modal-grid">
-            <div
-              v-for="lo in GALLERY_LAYOUTS"
-              :key="lo.key"
-              class="layout-modal-card"
-              :class="{ 'layout-modal-active': galeriLayout === lo.key }"
-              @click="
-                galeriLayout = lo.key;
-                layoutModalOpen = false;
-              "
-            >
-              <!-- Preview visual mini undangan -->
-              <div class="layout-card-preview">
-                <!-- Heading -->
-                <div class="lcp-heading">
-                  <div class="lcp-heading-line lcp-line-short"></div>
-                  <div class="lcp-heading-line lcp-line-long"></div>
-                </div>
-                <!-- Grid foto sesuai layout -->
-                <div class="lcp-grid" :class="`lcp-grid-${lo.key}`">
-                  <template v-if="lo.key === '1col'">
-                    <div
-                      class="lcp-cell lcp-cell-img"
-                      v-for="n in 3"
-                      :key="n"
-                    ></div>
-                  </template>
-                  <template v-else-if="lo.key === '2col'">
-                    <div
-                      class="lcp-cell lcp-cell-img"
-                      v-for="n in 4"
-                      :key="n"
-                    ></div>
-                  </template>
-                  <template v-else-if="lo.key === 'masonry'">
-                    <div class="lcp-cell lcp-cell-img lcp-tall"></div>
-                    <div class="lcp-masonry-col">
-                      <div class="lcp-cell lcp-cell-img lcp-short"></div>
-                      <div class="lcp-cell lcp-cell-img lcp-short"></div>
-                    </div>
-                    <div class="lcp-masonry-col">
-                      <div class="lcp-cell lcp-cell-img lcp-short"></div>
-                      <div class="lcp-cell lcp-cell-img lcp-short"></div>
-                    </div>
-                    <div class="lcp-cell lcp-cell-img lcp-tall"></div>
-                  </template>
-                  <template v-else-if="lo.key === '3col'">
-                    <div
-                      class="lcp-cell lcp-cell-img"
-                      v-for="n in 6"
-                      :key="n"
-                    ></div>
-                  </template>
-                  <template v-else-if="lo.key === 'hero'">
-                    <div class="lcp-cell lcp-cell-img lcp-hero"></div>
-                    <div
-                      class="lcp-cell lcp-cell-img"
-                      v-for="n in 6"
-                      :key="n"
-                    ></div>
-                  </template>
-                  <template v-else-if="lo.key === '5foto'">
-                    <div
-                      class="lcp-cell lcp-cell-img"
-                      v-for="n in 4"
-                      :key="n"
-                    ></div>
-                    <div class="lcp-cell lcp-cell-img"></div>
-                    <div class="lcp-cell lcp-cell-empty"></div>
-                  </template>
-                </div>
-                <!-- Label + crown -->
-                <div class="lcp-footer">
-                  <span class="lcp-crown">👑</span>
-                  <span class="lcp-label">Gallery</span>
-                </div>
-              </div>
-              <!-- Centang aktif -->
-              <div v-if="galeriLayout === lo.key" class="layout-card-check">
-                <svg
-                  width="11"
-                  height="11"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="white"
-                  stroke-width="3"
-                >
-                  <polyline points="20 6 9 17 4 12" />
-                </svg>
-              </div>
-            </div>
-          </div>
         </div>
       </template>
     </UModal>
@@ -2456,416 +1805,15 @@
       </template>
     </UModal>
 
-    <!-- ══ MODAL: Media (untuk Gallery slot) ══ -->
-    <UModal v-model:open="galleryMediaOpen" title="Pilih Media" :ui="modalUi">
-      <template #body>
-        <div class="media-modal-body">
-          <div class="media-tabs">
-            <button
-              class="media-tab-btn"
-              :class="{ 'media-tab-active': mediaTab === 'gallery' }"
-              @click="mediaTab = 'gallery'"
-            >
-              Gallery
-            </button>
-            <button
-              class="media-tab-btn media-tab-assets"
-              :class="{ 'media-tab-active': mediaTab === 'assets' }"
-              @click="mediaTab = 'assets'"
-            >
-              Assets <span class="media-tab-new">NEW</span>
-            </button>
-          </div>
-
-          <div v-if="mediaTab === 'gallery'" class="media-grid-wrap">
-            <!-- Upload banyak sekaligus -->
-            <label class="media-upload-slot">
-              <span class="media-upload-icon">
-                <svg
-                  width="24"
-                  height="24"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  stroke-width="1.8"
-                >
-                  <circle cx="12" cy="12" r="10" />
-                  <line x1="12" y1="8" x2="12" y2="16" />
-                  <line x1="8" y1="12" x2="16" y2="12" />
-                </svg>
-              </span>
-              <span class="media-upload-text">Tambah Foto</span>
-              <input
-                type="file"
-                accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp"
-                multiple
-                class="img-file-input"
-                @change="onMediaMultiUpload"
-              />
-            </label>
-            <!-- Loading indicator -->
-            <div v-if="isUploading" class="media-loading-item">
-              <div class="media-loading-spinner"></div>
-              <span>Uploading...</span>
-            </div>
-            <div
-              v-for="(img, i) in mediaGallery"
-              :key="i"
-              class="media-grid-item"
-              :class="{
-                'media-grid-selected':
-                  galleryMediaTarget !== null
-                    ? mediaSelected === img.url
-                    : galleryMultiSelect.includes(img.url),
-                'is-landscape': imageOrientations[img.url],
-              }"
-              @click="
-                galleryMediaTarget !== null
-                  ? (mediaSelected = img.url)
-                  : toggleMultiSelect(img.url)
-              "
-            >
-              <img
-                :src="img.url"
-                :alt="img.name"
-                @load="onImgLoad($event, img.url)"
-              />
-              <button class="media-delete-btn" @click.stop="deleteMediaItem(i)">
-                <svg
-                  width="13"
-                  height="13"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="white"
-                  stroke-width="2.5"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-                  />
-                </svg>
-              </button>
-              <div
-                class="media-grid-check"
-                v-if="
-                  galleryMediaTarget !== null
-                    ? mediaSelected === img.url
-                    : galleryMultiSelect.includes(img.url)
-                "
-              >
-                <svg
-                  width="12"
-                  height="12"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="white"
-                  stroke-width="3"
-                >
-                  <polyline points="20 6 9 17 4 12" />
-                </svg>
-              </div>
-              <!-- Badge jumlah dipilih (multi) -->
-              <div
-                v-if="
-                  galleryMediaTarget === null &&
-                  galleryMultiSelect.includes(img.url)
-                "
-                class="media-multi-badge"
-              >
-                {{ galleryMultiSelect.indexOf(img.url) + 1 }}
-              </div>
-            </div>
-          </div>
-
-          <div v-if="mediaTab === 'assets'" class="media-assets-tab-content">
-            <!-- Search bar -->
-            <div class="media-search-container">
-              <input
-                v-model="assetsSearch"
-                type="text"
-                placeholder="Cari asset..."
-                class="media-search-input"
-              />
-              <svg
-                class="media-search-icon"
-                width="16"
-                height="16"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                stroke-width="2.5"
-              >
-                <circle cx="11" cy="11" r="8" />
-                <line x1="21" y1="21" x2="16.65" y2="16.65" />
-              </svg>
-            </div>
-            <div class="media-grid-wrap">
-              <div
-                v-for="(img, i) in filteredAssets"
-                :key="i"
-                class="media-grid-item"
-                :class="{
-                  'media-grid-selected': mediaSelected === img.url,
-                  'is-landscape': imageOrientations[img.url],
-                }"
-                @click="mediaSelected = img.url"
-              >
-                <img
-                  :src="img.url"
-                  :alt="img.name"
-                  @load="onImgLoad($event, img.url)"
-                />
-                <div class="media-asset-label">{{ img.name }}</div>
-                <div v-if="mediaSelected === img.url" class="media-grid-check">
-                  <svg
-                    width="12"
-                    height="12"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="white"
-                    stroke-width="3"
-                  >
-                    <polyline points="20 6 9 17 4 12" />
-                  </svg>
-                </div>
-              </div>
-              <div v-if="assetsLoading" class="media-empty">
-                <div
-                  class="media-loading-spinner"
-                  style="margin: 0 auto 8px"
-                ></div>
-                <p>Memuat asset...</p>
-              </div>
-              <div v-else-if="filteredAssets.length === 0" class="media-empty">
-                <p v-if="assetsSearch">
-                  Tidak ada asset dengan nama "{{ assetsSearch }}".
-                </p>
-                <p v-else>Belum ada asset. Upload dulu di halaman admin.</p>
-              </div>
-            </div>
-          </div>
-
-          <p v-if="galleryMediaTarget === null" class="gal-multi-hint">
-            {{
-              galleryMultiSelect.length
-                ? `${galleryMultiSelect.length} foto dipilih`
-                : "Pilih satu atau lebih foto"
-            }}
-          </p>
-        </div>
-      </template>
-      <template #footer>
-        <div class="modal-footer-btns">
-          <UButton class="btn-footer-cancel" @click="galleryMediaOpen = false"
-            >Batal</UButton
-          >
-          <UButton
-            class="btn-footer-primary"
-            :disabled="
-              galleryMediaTarget !== null
-                ? !mediaSelected
-                : galleryMultiSelect.length === 0
-            "
-            @click="saveGalleryMedia"
-            >Insert Image</UButton
-          >
-        </div>
-      </template>
-    </UModal>
-
-    <!-- ── MODAL: Media (Gallery + Assets) ── -->
-    <UModal v-model:open="imageModalOpen" title="Media" :ui="modalUi">
-      <template #body>
-        <div class="media-modal-body">
-          <!-- Tab switcher -->
-          <div class="media-tabs">
-            <button
-              class="media-tab-btn"
-              :class="{ 'media-tab-active': mediaTab === 'gallery' }"
-              @click="mediaTab = 'gallery'"
-            >
-              Gallery
-            </button>
-            <button
-              class="media-tab-btn media-tab-assets"
-              :class="{ 'media-tab-active': mediaTab === 'assets' }"
-              @click="mediaTab = 'assets'"
-            >
-              Assets <span class="media-tab-new">NEW</span>
-            </button>
-          </div>
-
-          <!-- Gallery tab -->
-          <div v-if="mediaTab === 'gallery'" class="media-grid-wrap">
-            <!-- Slot upload baru -->
-            <label class="media-upload-slot">
-              <svg
-                width="28"
-                height="28"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="#9ca3af"
-                stroke-width="1.5"
-              >
-                <circle cx="12" cy="12" r="10" />
-                <line x1="12" y1="8" x2="12" y2="16" />
-                <line x1="8" y1="12" x2="16" y2="12" />
-              </svg>
-              <input
-                type="file"
-                accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp"
-                class="img-file-input"
-                @change="onMediaFileUpload"
-              />
-            </label>
-            <!-- Loading indicator -->
-            <div v-if="isUploading" class="media-loading-item">
-              <div class="media-loading-spinner"></div>
-              <span>Uploading...</span>
-            </div>
-            <!-- Grid foto tersimpan -->
-            <div
-              v-for="(img, i) in mediaGallery"
-              :key="i"
-              class="media-grid-item"
-              :class="{
-                'media-grid-selected': mediaSelected === img.url,
-                'is-landscape': imageOrientations[img.url],
-              }"
-              @click="mediaSelected = img.url"
-            >
-              <img
-                :src="img.url"
-                :alt="img.name"
-                @load="onImgLoad($event, img.url)"
-              />
-              <button class="media-delete-btn" @click.stop="deleteMediaItem(i)">
-                <svg
-                  width="13"
-                  height="13"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="white"
-                  stroke-width="2.5"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-                  />
-                </svg>
-              </button>
-              <div v-if="mediaSelected === img.url" class="media-grid-check">
-                <svg
-                  width="12"
-                  height="12"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="white"
-                  stroke-width="3"
-                >
-                  <polyline points="20 6 9 17 4 12" />
-                </svg>
-              </div>
-            </div>
-          </div>
-
-          <!-- Assets tab (admin upload mentahan) -->
-          <div v-if="mediaTab === 'assets'" class="media-assets-tab-content">
-            <!-- Search bar -->
-            <div class="media-search-container">
-              <input
-                v-model="assetsSearch"
-                type="text"
-                placeholder="Cari asset..."
-                class="media-search-input"
-              />
-              <svg
-                class="media-search-icon"
-                width="16"
-                height="16"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                stroke-width="2.5"
-              >
-                <circle cx="11" cy="11" r="8" />
-                <line x1="21" y1="21" x2="16.65" y2="16.65" />
-              </svg>
-            </div>
-            <div class="media-grid-wrap">
-              <div
-                v-for="(img, i) in filteredAssets"
-                :key="i"
-                class="media-grid-item"
-                :class="{
-                  'media-grid-selected': mediaSelected === img.url,
-                  'is-landscape': imageOrientations[img.url],
-                }"
-                @click="mediaSelected = img.url"
-              >
-                <img
-                  :src="img.url"
-                  :alt="img.name"
-                  @load="onImgLoad($event, img.url)"
-                />
-                <div class="media-asset-label">{{ img.name }}</div>
-                <div v-if="mediaSelected === img.url" class="media-grid-check">
-                  <svg
-                    width="12"
-                    height="12"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="white"
-                    stroke-width="3"
-                  >
-                    <polyline points="20 6 9 17 4 12" />
-                  </svg>
-                </div>
-              </div>
-              <div v-if="assetsLoading" class="media-empty">
-                <div
-                  class="media-loading-spinner"
-                  style="margin: 0 auto 8px"
-                ></div>
-                <p>Memuat asset...</p>
-              </div>
-              <div v-else-if="filteredAssets.length === 0" class="media-empty">
-                <p v-if="assetsSearch">
-                  Tidak ada asset dengan nama "{{ assetsSearch }}".
-                </p>
-                <p v-else>Belum ada asset. Upload dulu di halaman admin.</p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </template>
-      <template #footer>
-        <div class="modal-footer-btns">
-          <UButton
-            class="btn-footer-cancel"
-            @click="
-              imageModalOpen = false;
-              mediaSelected = '';
-            "
-            >Batal</UButton
-          >
-          <UButton
-            class="btn-footer-danger"
-            v-if="mediaSelected"
-            @click="deleteMediaSelected"
-            >Delete Image</UButton
-          >
-          <UButton
-            class="btn-footer-primary"
-            :disabled="!mediaSelected"
-            @click="saveImage"
-            >Insert Image</UButton
-          >
-        </div>
-      </template>
-    </UModal>
+    <!-- ══ MODAL: Media (tampilan sama dengan editor halaman) ══ -->
+    <MediaPicker
+      v-model:open="galleryMediaOpen"
+      :multiple="galleryMediaTarget === null"
+      deletable
+      @select="onGalleryPicked"
+      @select-many="onGalleryPickedMany"
+    />
+    <MediaPicker v-model:open="imageModalOpen" deletable @select="onImagePicked" />
 
     <!-- ── MODAL: Tutorial (pilih topik → tutorial interaktif menyorot objek di layar) ── -->
     <UModal v-model:open="tutorialOpen" title="Tutorial" :ui="modalUi">
@@ -3308,6 +2256,12 @@ import { useKirimUndangan } from "~/composables/useKirimUndangan";
 import { useColorMode } from "#imports";
 import { isPageTheme, getEditorType } from "~/config/editor-types";
 import Tema1 from "~/components/themes/Tema1.vue";
+import SectionTemplate from "~/components/themes/SectionTemplate.vue";
+import SectionQuotes from "~/components/themes/SectionQuotes.vue";
+import LayoutPicker from "~/components/themes/LayoutPicker.vue";
+import MediaPicker from "~/components/editor/MediaPicker.vue";
+import SectionGallery from "~/components/themes/SectionGallery.vue";
+import { templatesFor, plainPage, isTplKey, effectiveLayout } from "~/utils/section-templates";
 import { TOUR_TOPICS, TOUR_SEEN_KEY, topicsFor } from "~/config/editor-tours";
 
 const kirimOpen = ref(false);
@@ -3464,6 +2418,7 @@ watch(
     undangan: JSON.parse(JSON.stringify(store.undangan)),
     sectionContents: JSON.parse(JSON.stringify(store.sectionContents)),
     sectionStates: JSON.parse(JSON.stringify(store.sectionStates)),
+    sectionOrder: [...store.sectionOrder],
     customColors: JSON.parse(JSON.stringify(store.customColors)),
     textColors: JSON.parse(JSON.stringify(store.textColors)),
     rsvpFields: JSON.parse(JSON.stringify(store.rsvpFields)),
@@ -3496,6 +2451,7 @@ function persistEditorSnapshot() {
     undangan: JSON.parse(JSON.stringify(store.undangan)),
     sectionContents: JSON.parse(JSON.stringify(store.sectionContents)),
     sectionStates: JSON.parse(JSON.stringify(store.sectionStates)),
+    sectionOrder: [...store.sectionOrder],
     customColors: JSON.parse(JSON.stringify(store.customColors)),
     textColors: JSON.parse(JSON.stringify(store.textColors)),
     rsvpFields: JSON.parse(JSON.stringify(store.rsvpFields)),
@@ -3539,12 +2495,99 @@ const isPageType = computed(() => isPageTheme(store.temaSlug));
 // ── Editor visual (Tema 1): 2 halaman — Cover & Isi Undangan, klik objek → form edit ──
 const isVisualType = computed(() => getEditorType(store.temaSlug) === "visual");
 const veListMode = ref(false); // true = pakai daftar section lama
+// Section yang isinya dirender dari template (sama dengan isi modal Tema 1)
+const TPL_SECTIONS = ["mempelai", "acara", "lovestory", "rsvp", "gift", "dresscode", "maps", "rundown", "contact"];
+// Judul modal per section (sama dengan header modal Tema 1: field & teks bawaan)
+const MODAL_TITLE = {
+  mempelai: ["judulModal", "Profil Mempelai"], acara: ["judulModal", "Acara"], lovestory: ["judul", "Love Story"],
+  rsvp: ["judul", "Konfirmasi Kehadiran"], gift: ["judul", "Amplop Digital"], dresscode: ["judul", "Dress Code"],
+  maps: ["judul", "Lokasi Acara"], rundown: ["judul", "Rundown Acara"], contact: ["judul", "Informasi Kontak"],
+  galeri: ["judul", "Gallery"]
+};
+const modalTitle = (key) => store.sectionContents?.[key]?.[MODAL_TITLE[key]?.[0]] || MODAL_TITLE[key]?.[1] || key;
+const modalTitleInput = (key) => store.sectionContents?.[key]?.[MODAL_TITLE[key]?.[0]] ?? MODAL_TITLE[key]?.[1] ?? "";
+// Nama section di header daftar ikut judul modal kalau sudah diganti
+function secDisplayName(sec) {
+  if (!isVisualType.value || !MODAL_TITLE[sec.key]) return sec.name;
+  const v = String(store.sectionContents?.[sec.key]?.[MODAL_TITLE[sec.key][0]] ?? "").trim();
+  return v || sec.name;
+}
+// Ketuk teks galeri → modal edit teks (sama seperti mengetuk teks di tampilan visual)
+function editGalText(field, label, def, multiline = false) {
+  onVisualEditText({
+    label,
+    placeholder: def,
+    multiline,
+    value: store.sectionContents?.galeri?.[field] || def,
+    commit: (v) => {
+      if (!store.sectionContents.galeri) store.sectionContents.galeri = {};
+      store.sectionContents.galeri[field] = v;
+    },
+  });
+}
+// Pilihan layout galeri (sama dengan layout yang bisa diatur di editor ini)
+const GALLERY_PICKER_OPTIONS = [
+  { key: "2col", label: "2 Kolom", kind: "g2col", category: "Grid" },
+  { key: "1col", label: "1 Kolom Lebar", kind: "g1col", category: "Grid" },
+  { key: "3col", label: "3 Kolom", kind: "g3col", category: "Grid" },
+  { key: "masonry", label: "Masonry", kind: "gmasonry", category: "Grid" },
+  { key: "hero", label: "Hero + Grid", kind: "ghero", category: "Kreatif" },
+  { key: "5foto", label: "5 Foto", kind: "g5foto", category: "Grid" },
+  { key: "mosaic", label: "Mosaik", kind: "gmosaic", category: "Kreatif" },
+  { key: "bento", label: "Bento", kind: "gbento", category: "Kreatif" },
+  { key: "polaroid", label: "Polaroid", kind: "gpolaroid", category: "Kreatif" },
+  { key: "film", label: "Strip Film", kind: "gfilm", category: "Kreatif" },
+  { key: "slider", label: "Geser (Slider)", kind: "gslider", category: "Kreatif" },
+  { key: "stagger", label: "Bertingkat", kind: "gstagger", category: "Kreatif" },
+  { key: "arch", label: "Lengkung", kind: "garch", category: "Kreatif" },
+  { key: "circle", label: "Bulat", kind: "gcircle", category: "Kreatif" },
+];
+function setModalTitle(key, v) {
+  const [field] = MODAL_TITLE[key] || ["judul"];
+  if (!store.sectionContents[key]) store.sectionContents[key] = {};
+  store.sectionContents[key][field] = v;
+}
+// Layout section (template halaman) — sama seperti pemilih layout di modal Tema 1
+const secLayout = (key) => effectiveLayout(key, store.sectionContents?.[key]?.layout || "");
+function setSecLayout(key, v) {
+  if (!store.sectionContents[key]) store.sectionContents[key] = {};
+  const n = store.sectionContents[key];
+  if (isTplKey(v)) {
+    const t = templatesFor(key).find((x) => x.key === v);
+    if (t && n.tpl?.key !== v) n.tpl = { key: v, page: plainPage(t, key, store.undangan, n) };
+  }
+  n.layout = v;
+}
 const veActive = computed(() => isVisualType.value && !veListMode.value);
-const accSections = computed(() => (veActive.value ? veExtraSections.value : store.themeSections));
+// Pindah visual ⇄ daftar → layar kembali ke awal area editor (bukan puncak halaman)
+watch(veListMode, () => {
+  if (typeof window === "undefined") return;
+  nextTick(() => {
+    const target = document.querySelector(".ve-wrap, .ve-list-head");
+    if (!target) return;
+    const bar = document.querySelector(".ep-topbar"); // topbar sticky jangan menutupi
+    target.style.scrollMarginTop = `${(bar ? bar.getBoundingClientRect().height : 0) + 8}px`;
+    target.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+});
+// Opening (welcome) & Penutup tidak dipakai di Tema 1 → tidak ditampilkan di daftar
+const HIDDEN_LIST_SECTIONS = ["welcome", "penutup", "quotes"]; // quotes tampil & diedit di dalam Mempelai
+const accSections = computed(() => {
+  if (veActive.value) return veExtraSections.value;
+  return isVisualType.value
+    ? store.themeSections.filter((x) => !HIDDEN_LIST_SECTIONS.includes(x.key))
+    : store.themeSections;
+});
 const vePage = ref("cover"); // "cover" | "isi"
 // Section yang tidak punya objek klik di scene (isinya muncul di dalam modal lain)
 // (Opening/Quotes/Penutup dihapus dari panel; teksnya diedit langsung di modal/preview)
 const veExtraSections = computed(() => []);
+// Daftar section yang bisa di-ON/OFF dari editor visual (hanya yang punya objek di tampilan Tema 1)
+const veToggleOpen = ref(false);
+const VE_TOGGLE_KEYS = ["opening", "mempelai", "acara", "maps", "lovestory", "galeri", "rsvp", "gift", "rundown", "dresscode", "contact"];
+const veToggleSections = computed(() =>
+  VE_TOGGLE_KEYS.map((k) => store.themeSections.find((x) => x.key === k)).filter(Boolean),
+);
 function onVisualEdit(key) {
   if (key === "musik") {
     musikOpen.value = true;
@@ -3596,6 +2639,10 @@ function onVisualEditImage(field) {
     const idx = Number(f.split(":")[1]);
     const items = store.sectionContents?.lovestory?.items || [];
     openLoveStoryMedia(idx, items[idx]?.image_url || "");
+    return;
+  }
+  if (f.startsWith("galeri:")) {
+    openGalleryMedia(Number(f.split(":")[1]));
     return;
   }
   const label =
@@ -3653,6 +2700,7 @@ async function openPreview() {
     undangan: JSON.parse(JSON.stringify(store.undangan)),
     sectionContents: JSON.parse(JSON.stringify(store.sectionContents)),
     sectionStates: JSON.parse(JSON.stringify(store.sectionStates)),
+    sectionOrder: [...store.sectionOrder],
     customColors: JSON.parse(JSON.stringify(store.customColors)),
     textColors: JSON.parse(JSON.stringify(store.textColors)),
     rsvpFields: JSON.parse(JSON.stringify(store.rsvpFields)),
@@ -3683,9 +2731,13 @@ const activeField = ref(null);
 const fieldValue = ref("");
 const linkValue = ref("");
 
-// ── Drag & drop sections
-const dragKey = ref(null);
-const dragOverKey = ref(null);
+// ── Drag & drop urutan section (pointer events → jalan di HP & desktop, sama seperti daftar halaman).
+// Sentuh & geser ikon panah; urutan berubah saat dilepas dan langsung ikut ke menu preview.
+const accListEl = ref(null);
+const accDragFrom = ref(-1); // index yang sedang digeser
+const accDragTo = ref(-1); // posisi tujuan (index setelah item dicabut)
+const accDragDy = ref(0); // offset visual item yang digeser
+let accStartY = 0, accLastY = 0, accStartScroll = 0, accRaf = 0, accScroller = null;
 
 function saveRsvpFields(field) {
   // Simpan SEMUA property field ke store, bukan hanya label
@@ -3700,20 +2752,98 @@ function saveRsvpFields(field) {
   });
 }
 
-function onDragStart(e, key) {
-  dragKey.value = key;
-  e.dataTransfer.effectAllowed = "move";
+function accGetScroller(el) {
+  let n = el?.parentElement;
+  while (n && n !== document.body) {
+    const oy = getComputedStyle(n).overflowY;
+    if ((oy === "auto" || oy === "scroll") && n.scrollHeight > n.clientHeight) return n;
+    n = n.parentElement;
+  }
+  return document.scrollingElement || document.documentElement;
 }
-function onDrop(e, targetKey) {
-  if (!dragKey.value || dragKey.value === targetKey) return;
-  // FIX: gunakan store.reorderSections() — jangan mutasi computed langsung
-  store.reorderSections(dragKey.value, targetKey);
-  dragOverKey.value = null;
-  dragKey.value = null;
+const accScrollTop = () => (accScroller ? accScroller.scrollTop : 0);
+function accDragUpdate() {
+  if (accDragFrom.value < 0 || !accListEl.value) return;
+  accDragDy.value = accLastY - accStartY + (accScrollTop() - accStartScroll);
+  const rows = accListEl.value.querySelectorAll(".ep-acc-item > .ep-acc-head");
+  let c = 0;
+  rows.forEach((r, idx) => {
+    if (idx === accDragFrom.value) return;
+    const b = r.getBoundingClientRect();
+    if (accLastY > b.top + b.height / 2) c++;
+  });
+  accDragTo.value = c;
 }
-function onDragEnd() {
-  dragKey.value = null;
-  dragOverKey.value = null;
+function accDragTick() {
+  if (accDragFrom.value < 0) return;
+  const EDGE = 90, SPEED = 14;
+  if (accScroller) {
+    if (accLastY < EDGE) accScroller.scrollTop -= SPEED;
+    else if (accLastY > window.innerHeight - EDGE) accScroller.scrollTop += SPEED;
+  }
+  accDragUpdate();
+  accRaf = requestAnimationFrame(accDragTick);
+}
+function onAccHandleDown(i, e) {
+  if (e.pointerType === "mouse" && e.button !== 0) return;
+  e.preventDefault();
+  // tutup panel edit dulu supaya tinggi tiap baris seragam saat digeser
+  sectionEditOpen.value = false;
+  accScroller = accGetScroller(accListEl.value);
+  accStartScroll = accScrollTop();
+  accStartY = accLastY = e.clientY;
+  accDragFrom.value = i; accDragTo.value = i; accDragDy.value = 0;
+  window.addEventListener("pointermove", onAccDragMove, { passive: false });
+  window.addEventListener("pointerup", onAccDragEnd);
+  window.addEventListener("pointercancel", onAccDragCancel);
+  accRaf = requestAnimationFrame(accDragTick);
+}
+function onAccDragMove(e) {
+  if (accDragFrom.value < 0) return;
+  e.preventDefault();
+  accLastY = e.clientY;
+  accDragUpdate();
+}
+function accDragCleanup() {
+  cancelAnimationFrame(accRaf);
+  window.removeEventListener("pointermove", onAccDragMove);
+  window.removeEventListener("pointerup", onAccDragEnd);
+  window.removeEventListener("pointercancel", onAccDragCancel);
+  accDragFrom.value = -1; accDragTo.value = -1; accDragDy.value = 0; accScroller = null;
+}
+function onAccDragEnd() {
+  const from = accDragFrom.value, to = accDragTo.value;
+  accDragCleanup();
+  if (from < 0 || to < 0 || from === to) return;
+  // urutan baru untuk section yang tampil; section yang disembunyikan dari daftar tetap di slot aslinya
+  const visible = accSections.value.map((x) => x.key);
+  const [moved] = visible.splice(from, 1);
+  visible.splice(to, 0, moved);
+  const vis = new Set(visible);
+  let k = 0;
+  store.setSectionOrder(store.themeSections.map((x) => (vis.has(x.key) ? visible[k++] : x.key)));
+}
+function onAccDragCancel() { accDragCleanup(); }
+onUnmounted(accDragCleanup);
+// garis penanda tujuan: di atas item `accOverTop`, atau di bawah item terakhir
+const accOverTop = computed(() => {
+  if (accDragFrom.value < 0 || accDragTo.value === accDragFrom.value) return -1;
+  return accDragTo.value < accDragFrom.value ? accDragTo.value : accDragTo.value + 1;
+});
+
+// ── Quotes / ayat: ketuk teks di panel Mempelai → form edit yang sama dengan tampilan visual
+function onQuotesEditList({ key, value }) {
+  onVisualEditText({
+    value,
+    multiline: key === "text",
+    label: key === "text" ? "Quotes / Ayat" : "Nama Surah / Sumber Ayat",
+    commit: (v) => {
+      if (v === value) return;
+      if (!store.sectionContents.quotes) store.sectionContents.quotes = {};
+      store.sectionContents.quotes[key] = v;
+      if (key === "text") store.sectionContents.quotes.text2 = ""; // ayat satu teks utuh
+    },
+  });
 }
 
 // ── Toggle section active/inactive
@@ -3759,10 +2889,6 @@ function toggleField(sectionKey, fd) {
 
 // ── Open edit section modal
 function openSectionEdit(sec) {
-  if (sec.key === "galeri") {
-    galleryModalOpen.value = true;
-    return;
-  }
   // Accordion: ketuk section yang sedang terbuka = tutup
   if (sectionEditOpen.value && activeSec.value?.key === sec.key) {
     sectionEditOpen.value = false;
@@ -4981,12 +4107,10 @@ function saveFieldValue() {
   fieldEditOpen.value = false;
 }
 
-const galleryModalOpen = ref(false);
 const galleryMediaOpen = ref(false);
 const galleryMediaTarget = ref(null);
 const galleryMultiSelect = ref([]);
 const galExpand = ref(null);
-const layoutModalOpen = ref(false);
 const mediaUploadOnly = ref(false);
 const isUploading = ref(false);
 
@@ -5000,44 +4124,6 @@ function onImgLoad(event, url) {
   imageOrientations[url] = naturalWidth > naturalHeight;
 }
 
-// Layout options gallery
-const GALLERY_LAYOUTS = [
-  { key: "1col", label: "1 Kolom", preview: [[1], [1], [1]] },
-  {
-    key: "2col",
-    label: "2 Kolom",
-    preview: [
-      [1, 1],
-      [1, 1],
-    ],
-  },
-  {
-    key: "masonry",
-    label: "Masonry",
-    preview: [
-      [2, 1],
-      [1, 2],
-    ],
-  },
-  {
-    key: "3col",
-    label: "3 Kolom",
-    preview: [
-      [1, 1, 1],
-      [1, 1, 1],
-    ],
-  },
-  { key: "hero", label: "Hero + Grid", preview: [[3], [1, 1]] },
-  {
-    key: "5foto",
-    label: "5 Foto",
-    preview: [
-      [1, 1],
-      [1, 1],
-      [1, 0],
-    ],
-  },
-];
 
 const imageModal = reactive({
   show: false,
@@ -5171,6 +4257,11 @@ function onImageUrlInput() {
     imageModal.fileData = null;
   }
 }
+
+// Hasil dari MediaPicker (tampilan Media yang sama dengan editor halaman)
+function onImagePicked(url) { mediaSelected.value = url; saveImage(); }
+function onGalleryPicked(url) { mediaSelected.value = url; saveGalleryMedia(); }
+function onGalleryPickedMany(urls) { galleryMultiSelect.value = urls; saveGalleryMedia(); }
 
 function saveImage() {
   const { target } = imageModal;
@@ -5354,6 +4445,12 @@ const filteredLagu = computed(() => {
 function loadMoreMusik() {
   visibleCount.value = Math.min(visibleCount.value + 4, allLagu.value.length);
 }
+// Preview lagu otomatis berhenti begitu modal Musik ditutup (Batal / Simpan / klik luar)
+watch(musikOpen, (v) => {
+  if (v) return;
+  if (_previewAudio) { _previewAudio.pause(); _previewAudio = null; }
+  playingUrl.value = "";
+});
 
 function goToKirim() {
   router.push(`/edit-undangan/${store.editorId}/kirim`);
@@ -5546,6 +4643,7 @@ async function onThumbnailUpload(e) {
         undangan: JSON.parse(JSON.stringify(store.undangan)),
         sectionContents: JSON.parse(JSON.stringify(store.sectionContents)),
         sectionStates: JSON.parse(JSON.stringify(store.sectionStates)),
+        sectionOrder: [...store.sectionOrder],
         customColors: JSON.parse(JSON.stringify(store.customColors)),
         textColors: JSON.parse(JSON.stringify(store.textColors)),
         rsvpFields: JSON.parse(JSON.stringify(store.rsvpFields)),
@@ -5578,6 +4676,7 @@ async function simpanPengaturan() {
       undangan: JSON.parse(JSON.stringify(store.undangan)),
       sectionContents: JSON.parse(JSON.stringify(store.sectionContents)),
       sectionStates: JSON.parse(JSON.stringify(store.sectionStates)),
+      sectionOrder: [...store.sectionOrder],
       customColors: JSON.parse(JSON.stringify(store.customColors)),
       textColors: JSON.parse(JSON.stringify(store.textColors)),
       rsvpFields: JSON.parse(JSON.stringify(store.rsvpFields)),
@@ -5903,13 +5002,11 @@ async function simpanPengaturan() {
   align-items: center;
   justify-content: space-between;
   background: #fff;
-  border: 1.5px solid #7ecec4;
+  border: 1px solid #e2e8f0;
   border-radius: 14px;
   padding: 14px 16px;
   margin-bottom: 10px;
-  box-shadow:
-    0 4px 0 #5bbdb3,
-    0 6px 16px rgba(126, 206, 196, 0.2);
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
 }
 .ep-status-left {
   display: flex;
@@ -5989,12 +5086,10 @@ async function simpanPengaturan() {
 .ep-colors-card {
   margin: 12px 16px;
   background: #fff;
-  border: 1.5px solid #7ecec4;
+  border: 1px solid #e2e8f0;
   border-radius: 16px;
   padding: 18px 16px;
-  box-shadow:
-    0 4px 0 #5bbdb3,
-    0 6px 16px rgba(126, 206, 196, 0.2);
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
 }
 .ep-colors-title {
   font-size: 14px;
@@ -6011,61 +5106,92 @@ async function simpanPengaturan() {
 .ep-color-item {
   display: flex;
   align-items: center;
-  gap: 8px;
-  background: #f8fafc;
-  border: 1.5px solid #7ecec4;
-  border-radius: 10px;
-  padding: 8px 12px;
+  gap: 10px;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 10px 12px;
   cursor: pointer;
   position: relative;
-  box-shadow:
-    0 3px 0 #5bbdb3,
-    0 5px 10px rgba(126, 206, 196, 0.18);
+  min-width: 0;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s,
+    background 0.15s;
+}
+.ep-color-item:hover {
+  border-color: #7ecec4;
+  background: #f8fffe;
+  box-shadow: 0 2px 8px rgba(126, 206, 196, 0.22);
+}
+.ep-color-item:focus-within {
+  border-color: #5bbdb3;
+  box-shadow: 0 0 0 3px rgba(126, 206, 196, 0.3);
 }
 .ep-color-input {
   position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   opacity: 0;
-  width: 0;
-  height: 0;
-  pointer-events: none;
-}
-.ep-color-dot {
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  flex-shrink: 0;
-  border: 2px solid rgba(0, 0, 0, 0.08);
   cursor: pointer;
 }
+.ep-color-dot {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  flex-shrink: 0;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  box-shadow: inset 0 0 0 2px #fff;
+  pointer-events: none;
+}
 .ep-color-lbl {
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 600;
-  color: #374151;
+  color: #334155;
+  line-height: 1.25;
+  pointer-events: none;
 }
 .ep-colors-tutorial {
-  display: block;
-  font-size: 12px;
-  color: #7ecec4;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: #2f8f85;
   font-weight: 700;
-  margin-bottom: 12px;
+  margin-bottom: 14px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #ecfaf8;
   text-decoration: none;
+  transition: background 0.15s;
+}
+.ep-colors-tutorial:hover {
+  background: #d9f4f0;
 }
 .ep-save-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   width: 100%;
   background: #1a2e45;
   color: #fff;
   border: none;
-  border-radius: 999px;
-  padding: 13px;
+  border-radius: 12px;
+  padding: 13px 16px;
   font-size: 14px;
   font-weight: 700;
   cursor: pointer;
+  box-shadow: 0 2px 6px rgba(26, 46, 69, 0.25);
   transition:
     background 0.15s,
-    transform 0.1s;
+    transform 0.1s,
+    box-shadow 0.15s;
 }
 .ep-save-btn:hover {
   background: #243d5c;
+  box-shadow: 0 4px 12px rgba(26, 46, 69, 0.3);
 }
 
 /* ── Color saved notice ── */
@@ -6120,62 +5246,60 @@ async function simpanPengaturan() {
 }
 .ep-acc-item {
   background: #fff;
-  border: 1.5px solid #e2e8f0;
-  border-radius: 14px;
+  border-radius: 12px;
+  box-shadow: 0 1px 6px rgba(26, 46, 69, 0.1);
   overflow: hidden;
   scroll-margin-top: 70px;
-  transition: border-color 0.15s, box-shadow 0.15s;
+  transition: box-shadow 0.15s;
 }
 .ep-acc-item.ep-acc-open {
-  border-color: #7ecec4;
-  box-shadow: 0 4px 16px rgba(126, 206, 196, 0.22);
+  box-shadow: 0 0 0 1.5px #7ecec4, 0 4px 16px rgba(126, 206, 196, 0.22);
 }
 .ep-acc-item.ep-sec-off .ep-acc-head {
   opacity: 0.55;
+}
+.ep-acc-item.ep-acc-over { box-shadow: 0 -3px 0 #0d9488; }
+.ep-acc-item.ep-acc-over-end { box-shadow: 0 3px 0 #0d9488; }
+.ep-acc-item.ep-acc-dragging {
+  position: relative;
+  z-index: 20;
+  opacity: 0.92;
+  transition: none;
+  pointer-events: none;
+  filter: drop-shadow(0 8px 14px rgba(26, 46, 69, 0.28));
 }
 .ep-acc-head {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 10px 14px;
+  padding: 10px 12px;
   cursor: pointer;
   background: #fff;
-  border: 1.5px solid transparent;
-  border-radius: 12px;
 }
-.ep-acc-head:hover {
-  background: #f9fffe;
-}
-.ep-acc-ico {
-  width: 44px;
-  height: 44px;
-  flex-shrink: 0;
-  background: #f0faf9;
-  border-radius: 10px;
-  display: flex;
+.ep-acc-handle {
+  color: #f97316;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  margin: -8px -6px -8px -8px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
-.ep-acc-ico img {
-  width: 36px;
-  height: 36px;
-  object-fit: contain;
-}
-.ep-acc-title {
+.ep-acc-item.ep-sec-off .ep-acc-handle { color: #64748b; }
+.ep-acc-name {
   flex: 1;
   min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.ep-acc-name {
   font-size: 14px;
-  font-weight: 700;
   color: #1a2e45;
-}
-.ep-acc-sub {
-  font-size: 11px;
-  color: #94a3b8;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .ep-acc-chev {
   flex-shrink: 0;
@@ -6184,6 +5308,67 @@ async function simpanPengaturan() {
 }
 .ep-acc-open .ep-acc-chev {
   transform: rotate(180deg);
+}
+.ep-acc-editbtn {
+  flex-shrink: 0;
+  height: 34px;
+  min-width: 58px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 8px;
+  background: #cbd1d9;
+  color: #1a2e45;
+  font-size: 14px;
+  cursor: pointer;
+}
+.ep-acc-editbtn-on {
+  box-shadow: 0 0 0 2px #aab3be;
+}
+.ep-gal-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+  padding: 10px 16px;
+  border-radius: 12px 12px 0 0;
+}
+.ep-gal-text {
+  display: block;
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  text-align: center;
+  cursor: pointer;
+  border-radius: 4px;
+  padding: 2px 6px;
+  outline: 1px dashed transparent;
+  outline-offset: 3px;
+}
+.ep-gal-text:hover { outline-color: rgba(47, 198, 218, 0.9); }
+.ep-gal-htitle { font-size: 17px; font-weight: 800; color: #fff; letter-spacing: 0.3px; }
+.ep-gal-h3 { width: 100%; margin-top: 14px; font-size: 16px; font-weight: 700; color: #1a2e45; }
+.ep-gal-desc { width: 100%; margin: 2px 0 14px; font-size: 12px; font-style: italic; color: #6b7280; }
+.ep-cover-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.ep-tpl-body {
+  max-width: 420px;
+  margin: 0 auto;
+}
+.ep-tpl-name {
+  display: block;
+  width: 100%;
+  height: 38px;
+  margin-bottom: 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 0 12px;
+  font-size: 14px;
+  color: #1a2e45;
+  background: #fff;
 }
 .ep-acc-panel {
   border-top: 1px solid #edf2f7;
@@ -6738,136 +5923,50 @@ async function simpanPengaturan() {
 }
 
 /* Music modal */
-.musik-item-selected {
-  background: rgba(126, 206, 196, 0.08) !important;
-  border-color: #7ecec4 !important;
-}
-.musik-search-row {
-  display: flex;
-  align-items: center;
-  gap: 0;
-  border: 1.5px solid #e2e8f0;
-  border-radius: 10px;
-  overflow: hidden;
-  margin-bottom: 12px;
-  background: #fff;
-}
-.musik-filter-btn {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  padding: 10px 12px;
-  font-size: 12px;
-  font-weight: 600;
-  color: #6b7280;
-  background: #f8fafc;
-  border-right: 1px solid #e2e8f0;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.musik-filter-select {
-  padding: 10px 10px;
-  font-size: 12px;
-  font-weight: 600;
-  color: #374151;
-  background: #f8fafc;
-  border: none;
-  border-right: 1px solid #e2e8f0;
-  outline: none;
-  font-family: inherit;
-  cursor: pointer;
-  max-width: 120px;
-}
-.musik-search-input {
-  flex: 1;
-  border: none;
-  outline: none;
-  padding: 10px 12px;
-  font-size: 13px;
-  font-family: inherit;
-  color: #374151;
-  background: transparent;
-}
-.musik-search-btn {
-  background: #7ecec4;
-  border: none;
-  padding: 10px 14px;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: background 0.15s;
-}
-.musik-search-btn:hover {
-  background: #5bb8ae;
-}
-.musik-list {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin-bottom: 8px;
-}
-.musik-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 2px;
-  border-bottom: 1px solid #f3f4f6;
-}
-.musik-item-left {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.musik-play-btn {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  border: 1.5px solid #7ecec4;
-  background: #fff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  flex-shrink: 0;
-  transition: background 0.15s;
-}
-.musik-play-btn:hover,
-.musik-play-btn.is-playing {
-  background: #e8f7f5;
-}
-.musik-title {
-  font-size: 13px;
-  color: #374151;
-  font-weight: 500;
-}
-.musik-pilih-btn {
-  background: #1a2e45;
-  color: #fff;
-  border: none;
-  border-radius: 8px;
-  padding: 6px 14px;
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: background 0.15s;
-  white-space: nowrap;
-}
-.musik-pilih-btn.musik-pilih-active {
-  background: #7ecec4;
-  color: #fff;
-}
-.musik-load-more {
-  width: 100%;
-  background: transparent;
-  border: 1.5px solid #e2e8f0;
-  border-radius: 10px;
-  padding: 10px;
-  font-size: 13px;
-  font-weight: 700;
-  color: #7ecec4;
-  cursor: pointer;
-  margin-top: 4px;
+.mz { display: flex; flex-direction: column; gap: 14px; padding: 14px 16px 16px; }
+.mz-status { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; color: #fff; background: linear-gradient(135deg, #1a2e45, #2b4c73); }
+.mz-status.off { background: #f1f5f9; color: #64748b; }
+.mz-status-ico { width: 40px; height: 40px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; background: rgba(255, 255, 255, 0.14); }
+.mz-status.off .mz-status-ico { background: #e2e8f0; }
+.mz-status-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.mz-status-label { font-size: 11px; font-weight: 700; letter-spacing: 0.4px; text-transform: uppercase; opacity: 0.7; }
+.mz-status-now { font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mz-search { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px; border: 1.5px solid #e2e8f0; border-radius: 12px; background: #fff; color: #94a3b8; transition: border-color 0.15s, box-shadow 0.15s; }
+.mz-search:focus-within { border-color: #7ecec4; box-shadow: 0 0 0 3px rgba(126, 206, 196, 0.25); color: #0d9488; }
+.mz-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: 14px; color: #1a2e45; -webkit-appearance: none; appearance: none; }
+.mz-search input::placeholder { color: #94a3b8; }
+.mz-search input::-webkit-search-cancel-button { display: none; }
+.mz-search-clear { width: 22px; height: 22px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; background: #e2e8f0; color: #475569; flex-shrink: 0; }
+.mz-search-clear:hover { background: #cbd5e1; }
+.mz-meta { display: flex; justify-content: space-between; align-items: center; margin-top: -6px; font-size: 12px; font-weight: 600; color: #94a3b8; }
+.mz-meta-play { color: #0d9488; }
+.mz-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.mz-item { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1.5px solid #eef2f6; border-radius: 14px; background: #fff; transition: border-color 0.15s, background 0.15s; }
+.mz-item:hover { border-color: #cfe9e5; background: #fafdfd; }
+.mz-item.is-selected { border-color: #7ecec4; background: rgba(126, 206, 196, 0.12); }
+.mz-play { width: 42px; height: 42px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; background: #1a2e45; color: #fff; transition: background 0.15s, transform 0.1s; }
+.mz-play:hover { background: #27476b; }
+.mz-play:active { transform: scale(0.95); }
+.mz-play.is-playing { background: #0d9488; }
+.mz-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.mz-title { font-size: 14px; font-weight: 700; line-height: 1.25; color: #1a2e45; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mz-sub { display: flex; align-items: center; font-size: 12px; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mz-eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 12px; margin-right: 6px; flex-shrink: 0; }
+.mz-eq i { display: block; width: 3px; height: 100%; border-radius: 1px; background: #0d9488; transform-origin: bottom; animation: mz-eq 0.9s ease-in-out infinite; }
+.mz-eq i:nth-child(2) { animation-delay: 0.2s; }
+.mz-eq i:nth-child(3) { animation-delay: 0.4s; }
+@keyframes mz-eq { 0%, 100% { transform: scaleY(0.3); } 50% { transform: scaleY(1); } }
+.mz-pick { display: inline-flex; align-items: center; gap: 5px; height: 34px; padding: 0 14px; border-radius: 10px; flex-shrink: 0; border: 1.5px solid #1a2e45; background: #fff; color: #1a2e45; font-size: 12px; font-weight: 700; white-space: nowrap; transition: background 0.15s, color 0.15s; }
+.mz-pick:hover { background: #1a2e45; color: #fff; }
+.mz-pick.is-active { border-color: #0d9488; background: #0d9488; color: #fff; }
+.mz-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 28px 12px; text-align: center; color: #94a3b8; font-size: 13px; }
+.mz-empty p { margin: 0; }
+.mz-more { width: 100%; height: 42px; border: 1.5px dashed #cbd5e1; border-radius: 12px; background: transparent; color: #475569; font-size: 13px; font-weight: 700; transition: border-color 0.15s, color 0.15s; }
+.mz-more:hover { border-color: #7ecec4; color: #0d9488; }
+@media (max-width: 380px) {
+  .mz { padding: 12px; }
+  .mz-item { gap: 10px; padding: 9px 10px; }
+  .mz-pick { padding: 0 11px; }
 }
 
 /* Kirim Undangan */
@@ -7175,6 +6274,7 @@ async function simpanPengaturan() {
 }
 
 /* Modal footer */
+.modal-footer-stack { display: flex; flex-direction: column; gap: 10px; width: 100%; }
 .modal-footer-btns {
   display: flex;
   gap: 12px;
@@ -9121,9 +8221,20 @@ async function simpanPengaturan() {
 .ve-phone { position: relative; width: 100%; max-width: 480px; aspect-ratio: 9 / 16; border-radius: 22px; overflow: hidden; background: #1a1a2e; }
 .ve-chips { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; width: min(100%, 480px); }
 .ve-chips-label { font-size: 12px; color: #6b7c7a; }
-.ve-chip { border: 1.5px solid #7ecec4; background: #fff; color: #2f8f85; border-radius: 999px; padding: 5px 12px; font-size: 12px; font-weight: 700; cursor: pointer; }
+.ve-chip-on { background: #7ecec4 !important; color: #fff !important; }
+.ve-toggle-panel { width: min(100%, 480px); background: #fff; border: 1.5px solid #e5e7eb; border-radius: 14px; padding: 10px 14px; margin-top: 4px; }
+.ve-toggle-note { font-size: 11.5px; color: #6b7c7a; margin: 0 0 6px; }
+.ve-toggle-row { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-top: 1px solid #f1f5f4; }
+.ve-toggle-row:first-of-type { border-top: none; }
+.ve-toggle-name { font-size: 13px; font-weight: 600; color: #1f2937; }
+.ve-toggle-off .ve-toggle-name { color: #9ca3af; text-decoration: line-through; }
+.ve-chip { border: 1px solid #cfe9e5; background: #fff; color: #2f8f85; border-radius: 999px; padding: 7px 14px; font-size: 12.5px; font-weight: 700; cursor: pointer; transition: background .15s, border-color .15s; }
+.ve-chip:hover { background: #f0faf9; border-color: #7ecec4; }
 .ve-link { border: 0; background: transparent; color: #6b7c7a; font-size: 12px; text-decoration: underline; cursor: pointer; }
-.ve-list-head { display: flex; justify-content: center; padding: 4px 0; }
+.ve-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid #cfe9e5; background: #fff; color: #1a2e45; border-radius: 12px; padding: 10px 18px; font-size: 13px; font-weight: 700; cursor: pointer; box-shadow: 0 1px 3px rgba(15, 23, 42, .06); transition: background .15s, border-color .15s, box-shadow .15s; }
+.ve-btn:hover { background: #f0faf9; border-color: #7ecec4; box-shadow: 0 3px 10px rgba(126, 206, 196, .25); }
+.ve-btn:active { transform: scale(.98); }
+.ve-list-head { display: flex; justify-content: center; padding: 8px 16px; }
 </style>
 
 <!-- FIX DARK MODE: tidak scoped, biar berlaku ke :root/html juga -->

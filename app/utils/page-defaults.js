@@ -98,8 +98,20 @@ export function hexA(hex, a = 1) {
 }
 
 // Tujuan tombol: hanya http(s) atau nomor WhatsApp (angka). url bisa terikat ke data undangan (bindUrl).
+// Instagram: terima "@nama", "nama", atau link lengkap → selalu jadi username / link yang aman.
+export function igUser(v) {
+  return String(v ?? "")
+    .trim()
+    .replace(/^https?:\/\/(www\.)?instagram\.com\//i, "")
+    .replace(/^@/, "")
+    .split(/[/?#\s]/)[0]
+    .replace(/[^A-Za-z0-9._]/g, "");
+}
+export const igUrl = (v) => (igUser(v) ? `https://instagram.com/${igUser(v)}` : "");
+
 export function buttonHref(el, data = {}) {
   const raw = el?.bindUrl ? data?.[el.bindUrl] : el?.url;
+  if (el?.ig) return igUrl(raw); // tombol Instagram: tujuan selalu link profil IG
   if (el?.action === "link") return safeUrl(raw);
   if (el?.action === "wa") {
     const num = String(raw ?? "").replace(/\D/g, "").replace(/^0/, "62");
@@ -220,6 +232,13 @@ export function newButtonElement(patch = {}) {
     delay: 0,
     ...patch
   };
+}
+
+// Tombol Instagram: tombol "link" bergaya IG (ikon + warna). bindUrl boleh diikat ke instagramBride / instagramGroom.
+export function newInstagramElement(patch = {}) {
+  return newButtonElement({
+    label: "Instagram", action: "link", ig: true, bg: "#c13584", color: "#ffffff", size: 13, mt: 12, ...patch
+  });
 }
 
 // Form RSVP (kolom, label, opsi kehadiran diambil dari store.rsvpFields; data tersimpan ke daftar tamu undangan).
@@ -627,10 +646,12 @@ export function buildDefaultPages() {
       PHOTO("fotoBride"),
       N(D.brideFull, { size: 30, mt: 12 }),
       T(D.brideOrangTua, { size: 13, mt: 4 }),
+      newInstagramElement({ bindUrl: "instagramBride", bg: accent, mt: 8 }),
       T(D.weddingAmpersand, { font: script, size: 26, color: accent, mt: 10 }),
       PHOTO("fotoGroom", { mt: 8 }),
       N(D.groomFull, { size: 30, mt: 12 }),
-      T(D.groomOrangTua, { size: 13, mt: 4 })
+      T(D.groomOrangTua, { size: 13, mt: 4 }),
+      newInstagramElement({ bindUrl: "instagramGroom", bg: accent, mt: 8 })
     ]),
 
     page("Acara", [

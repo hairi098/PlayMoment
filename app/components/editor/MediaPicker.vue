@@ -8,13 +8,18 @@ import { useUndanganStore } from "~/stores/useUndanganStore";
 import { useAssetStore } from "@/stores/useAssetStore";
 
 const open = defineModel("open", { type: Boolean, default: false });
-const emit = defineEmits(["select"]);
+const emit = defineEmits(["select", "select-many"]);
+const props = defineProps({
+  multiple: { type: Boolean, default: false }, // pilih banyak foto sekaligus → emit "select-many" (array url)
+  deletable: { type: Boolean, default: false } // tampilkan tombol hapus foto dari Media
+});
 
 const store = useUndanganStore();
 const assetStore = useAssetStore();
 
 const tab = ref("gallery");
 const selected = ref("");
+const selectedMany = ref([]);
 const search = ref("");
 const uploading = ref(false);
 const err = ref("");
@@ -32,6 +37,7 @@ watch(open, async (v) => {
   if (!v) return;
   tab.value = "gallery";
   selected.value = "";
+  selectedMany.value = [];
   err.value = "";
   if (!assets.value.length) { try { await assetStore.loadAssets(); } catch { /* abaikan */ } }
 });
@@ -56,6 +62,7 @@ async function onUpload(e) {
       const url = supabase.storage.from("foto-assets").getPublicUrl(path).data.publicUrl;
       store.undangan.mediaGallery = [{ url, name: f.name }, ...(store.undangan.mediaGallery || [])];
       selected.value = url;
+      if (props.multiple && !selectedMany.value.includes(url)) selectedMany.value = [...selectedMany.value, url];
     }
   } catch {
     err.value = "Terjadi kesalahan saat upload.";
@@ -63,13 +70,26 @@ async function onUpload(e) {
     uploading.value = false;
   }
 }
+const isSel = (url) => (props.multiple ? selectedMany.value.includes(url) : selected.value === url);
+const selCount = computed(() => (props.multiple ? selectedMany.value.length : selected.value ? 1 : 0));
+function pick(url) {
+  if (!props.multiple) { selected.value = url; return; }
+  selectedMany.value = selectedMany.value.includes(url) ? selectedMany.value.filter((u) => u !== url) : [...selectedMany.value, url];
+}
+function removeFromMedia(url) {
+  store.undangan.mediaGallery = (store.undangan.mediaGallery || []).filter((m) => m.url !== url);
+  if (selected.value === url) selected.value = "";
+  selectedMany.value = selectedMany.value.filter((u) => u !== url);
+}
 function confirm() {
-  if (!selected.value) return;
-  emit("select", selected.value);
+  if (!selCount.value) return;
+  if (props.multiple) emit("select-many", [...selectedMany.value]);
+  else emit("select", selected.value);
   open.value = false;
 }
 const modalUi = {
-  content: "w-[calc(100vw-32px)] max-w-[450px] mx-auto my-auto max-h-[85vh] rounded-2xl !bg-white !text-slate-900 ring-1 ring-slate-200",
+  overlay: "z-[100012]", // di atas modal Tema 1 & modal edit elemen
+  content: "z-[100013] w-[calc(100vw-32px)] max-w-[450px] mx-auto my-auto max-h-[94dvh] rounded-2xl !bg-white !text-slate-900 ring-1 ring-slate-200",
   title: "!text-[#1a2e45] dark:!text-[#1a2e45]"
 };
 </script>
@@ -89,30 +109,40 @@ const modalUi = {
             <span>{{ uploading ? "Mengunggah…" : "Upload ke Media" }}</span>
             <input type="file" accept="image/png,image/jpeg,image/webp" multiple hidden @change="onUpload" />
           </label>
-          <button v-for="(m, i) in gallery" :key="m.url + i" type="button" class="mp-item" :class="{ sel: selected === m.url }" @click="selected = m.url">
-            <img :src="m.url" :alt="m.name" loading="lazy" />
-            <span v-if="selected === m.url" class="mp-check"><UIcon name="i-lucide-check" /></span>
-          </button>
+          <div v-for="(m, i) in gallery" :key="m.url + i" class="mp-cell">
+            <button type="button" class="mp-item" :class="{ sel: isSel(m.url) }" @click="pick(m.url)">
+              <img :src="m.url" :alt="m.name" loading="lazy" />
+              <span v-if="isSel(m.url)" class="mp-check">
+                <template v-if="multiple">{{ selectedMany.indexOf(m.url) + 1 }}</template>
+                <UIcon v-else name="i-lucide-check" />
+              </span>
+            </button>
+            <button v-if="deletable" type="button" class="mp-del" title="Hapus dari Media" @click.stop="removeFromMedia(m.url)"><UIcon name="i-lucide-trash-2" /></button>
+          </div>
           <p v-if="!gallery.length && !uploading" class="mp-empty">Belum ada foto di Media. Upload dulu.</p>
         </div>
 
         <div v-else>
           <input v-model="search" class="mp-search" placeholder="Cari asset…" />
           <div class="mp-grid">
-            <button v-for="(m, i) in filteredAssets" :key="m.url + i" type="button" class="mp-item" :class="{ sel: selected === m.url }" @click="selected = m.url">
+            <button v-for="(m, i) in filteredAssets" :key="m.url + i" type="button" class="mp-item" :class="{ sel: isSel(m.url) }" @click="pick(m.url)">
               <img :src="m.url" :alt="m.name" loading="lazy" />
-              <span v-if="selected === m.url" class="mp-check"><UIcon name="i-lucide-check" /></span>
+              <span v-if="isSel(m.url)" class="mp-check">
+                <template v-if="multiple">{{ selectedMany.indexOf(m.url) + 1 }}</template>
+                <UIcon v-else name="i-lucide-check" />
+              </span>
             </button>
             <p v-if="!filteredAssets.length" class="mp-empty">Belum ada asset.</p>
           </div>
         </div>
+        <p v-if="multiple" class="mp-hint">{{ selectedMany.length ? `${selectedMany.length} foto dipilih` : "Pilih satu atau lebih foto" }}</p>
         <p v-if="err" class="mp-err">{{ err }}</p>
       </div>
     </template>
     <template #footer>
       <div class="mp-foot">
         <button type="button" class="mp-cancel" @click="open = false">Batal</button>
-        <button type="button" class="mp-ok" :disabled="!selected" @click="confirm">Pilih Foto</button>
+        <button type="button" class="mp-ok" :disabled="!selCount" @click="confirm">{{ multiple && selCount > 1 ? `Pilih ${selCount} Foto` : "Pilih Foto" }}</button>
       </div>
     </template>
   </UModal>
@@ -129,6 +159,12 @@ const modalUi = {
 .mp-item img { width: 100%; height: 100%; object-fit: contain; }
 .mp-item.sel { border-color: #0d9488; }
 .mp-check { position: absolute; top: 4px; right: 4px; width: 20px; height: 20px; border-radius: 999px; background: #0d9488; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; }
+.mp-cell { position: relative; }
+.mp-cell .mp-item { width: 100%; }
+.mp-del { position: absolute; left: 4px; top: 4px; width: 24px; height: 24px; border-radius: 999px; background: rgba(15, 23, 42, .72); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; }
+.mp-del:hover { background: #dc2626; }
+.mp-hint { text-align: center; font-size: 12px; color: #64748b; margin: 0; }
+.mp-check { font-weight: 700; }
 .mp-empty { grid-column: 1 / -1; text-align: center; color: #64748b; font-size: 13px; padding: 12px 0; }
 .mp-search { width: 100%; height: 36px; border: 1px solid #cbd5e1; border-radius: 10px; padding: 0 12px; font-size: 14px; margin-bottom: 8px; background: #fff; color: #1a2e45; }
 .mp-err { color: #dc2626; font-size: 12px; }

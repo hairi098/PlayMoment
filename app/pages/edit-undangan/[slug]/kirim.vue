@@ -593,6 +593,7 @@ watch(
     undangan: JSON.parse(JSON.stringify(store.undangan)),
     sectionContents: JSON.parse(JSON.stringify(store.sectionContents)),
     sectionStates: JSON.parse(JSON.stringify(store.sectionStates)),
+    sectionOrder: [...store.sectionOrder],
     customColors: JSON.parse(JSON.stringify(store.customColors)),
     textColors: JSON.parse(JSON.stringify(store.textColors)),
     rsvpFields: JSON.parse(JSON.stringify(store.rsvpFields)),
