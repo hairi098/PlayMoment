@@ -3,9 +3,9 @@
 // Modal "Pilih Font": cari + kategori (Script, Serif, Sans, Display, Tulisan tangan, Mono), setiap baris langsung memperlihatkan
 // TEKS YANG SEDANG DIEDIT dengan font tersebut, dan ada preview besar di atas yang berubah seketika saat font diketuk.
 // Font dimuat malas (hanya yang terlihat di layar). Kalau runtimeConfig.public.googleFontsKey diisi → tombol "Semua Google Fonts" (API resmi).
-import { ref, computed, watch, nextTick, onBeforeUnmount } from "vue";
+import { ref, reactive, computed, watch, nextTick, onBeforeUnmount } from "vue";
 import { PAGE_FONTS } from "~/utils/page-defaults";
-import { GOOGLE_FONTS, FONT_CATS, fontNameOf, sameFont, loadFont, ensureFontValue, fetchGoogleFontList } from "~/utils/page-fonts";
+import { GOOGLE_FONTS, FONT_CATS, fontNameOf, sameFont, loadFont, fontReady, ensureFontValue, fetchGoogleFontList } from "~/utils/page-fonts";
 
 const open = defineModel("open", { type: Boolean, default: false });
 const model = defineModel({ type: String, default: "" });
@@ -21,6 +21,16 @@ const apiKey = import.meta.client ? useRuntimeConfig().public?.googleFontsKey ||
 const SKIP = PAGE_FONTS.map((f) => f.value);
 
 const pending = ref(model.value);
+
+// ── status muat font: tanpa ini semua baris tampak sama (font cadangan) selagi file font masih diunduh ──
+const ready = reactive({}); // nama(lowercase) → false = sedang dimuat, true/undefined = siap
+function track(name, bold = false) {
+  const k = String(name || "").toLowerCase();
+  if (!k || ready[k] !== undefined) return;
+  ready[k] = false;
+  fontReady(name, bold).then(() => { ready[k] = true; });
+}
+const isReady = (name) => ready[String(name || "").toLowerCase()] !== false;
 const q = ref("");
 const tab = ref("all");
 const limit = ref(60);
@@ -52,18 +62,19 @@ const pvStyle = computed(() => ({
   fontWeight: props.bold ? 700 : 400, fontStyle: props.italic ? "italic" : "normal"
 }));
 const pendingName = computed(() => fontNameOf(pending.value) || "Font bawaan");
+const pendingReady = computed(() => isReady(fontNameOf(pending.value)));
 const rowStyle = (f) => ({ fontFamily: f.value, fontWeight: props.bold && f.bold ? 700 : 400, fontStyle: props.italic ? "italic" : "normal" });
 
 // ── muat font hanya saat barisnya terlihat ──
 let io = null;
 function observe(el, f) {
   if (!el) return;
-  if (f.preloaded || typeof IntersectionObserver === "undefined") { if (!f.preloaded) loadFont(f.name, false); return; }
+  if (f.preloaded || typeof IntersectionObserver === "undefined") { if (!f.preloaded) track(f.name, false); return; }
   if (!io) {
     io = new IntersectionObserver((entries) => {
       entries.forEach((e) => {
         if (!e.isIntersecting) return;
-        loadFont(e.target.dataset.fname, false);
+        track(e.target.dataset.fname, false);
         io.unobserve(e.target);
       });
     }, { rootMargin: "160px" });
@@ -78,12 +89,13 @@ watch(open, (v) => {
   pending.value = model.value;
   q.value = ""; tab.value = "all"; limit.value = 60;
   ensureFontValue(pending.value, props.bold, SKIP);
+  if (!SKIP.some((x) => sameFont(x, pending.value))) track(fontNameOf(pending.value), false);
   nextTick(() => document.querySelector(".fp-row.on")?.scrollIntoView({ block: "center" }));
 });
 
 function pick(f) {
   pending.value = f.value;
-  if (!f.preloaded) loadFont(f.name, props.bold && f.bold);
+  if (!f.preloaded) { loadFont(f.name, props.bold && f.bold); track(f.name, false); }
 }
 function save() {
   model.value = pending.value;
@@ -105,15 +117,15 @@ async function toggleApi() {
     title="Pilih Font"
     :ui="{
       overlay: '!z-[100030]',
-      content: '!z-[100031] w-[calc(100vw-32px)] max-w-[460px] mx-auto my-auto max-h-[94dvh] rounded-2xl !bg-white !text-slate-900 ring-1 ring-slate-200',
+      content: '!z-[100031] w-[calc(100vw-32px)] max-w-[460px] mx-auto my-auto max-h-[94dvh] overflow-y-auto rounded-2xl !bg-white !text-slate-900 ring-1 ring-slate-200',
       title: '!text-[#1a2e45] dark:!text-[#1a2e45]'
     }"
   >
     <template #body>
       <div class="fp">
         <div class="fp-stage" :style="{ background: stageBg }">
-          <div class="fp-pv" :style="pvStyle">{{ sample }}</div>
-          <small class="fp-pvname" :style="{ color: lum > 0.78 ? '#cbd5e1' : '#64748b' }">{{ pendingName }}</small>
+          <div class="fp-pv" :class="{ ld: !pendingReady }" :style="pvStyle">{{ sample }}</div>
+          <small class="fp-pvname" :style="{ color: lum > 0.78 ? '#cbd5e1' : '#64748b' }">{{ pendingReady ? pendingName : "Memuat font…" }}</small>
         </div>
 
         <div class="fp-search">
@@ -145,7 +157,7 @@ async function toggleApi() {
             @click="pick(f)"
           >
             <span class="fp-name">{{ f.name }}</span>
-            <span class="fp-sample" :style="rowStyle(f)">{{ sample }}</span>
+            <span class="fp-sample" :class="{ ld: !isReady(f.name) }" :style="rowStyle(f)">{{ sample }}</span>
             <UIcon v-if="sameFont(pending, f.value)" name="i-lucide-check" class="fp-check" />
           </button>
           <p v-if="!shown.length" class="fp-empty">Font tidak ditemukan.</p>
@@ -166,6 +178,9 @@ async function toggleApi() {
 .fp { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .fp-stage { border-radius: 12px; border: 1px solid #e2e8f0; padding: 14px 12px 8px; text-align: center; overflow: hidden; }
 .fp-pv { line-height: 1.25; word-break: break-word; min-height: 1.3em; }
+.fp-pv.ld { opacity: .35; }
+.fp-sample.ld { width: 62%; color: transparent !important; border-radius: 8px; background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 50%, #e2e8f0 75%) 0 0 / 200% 100%; animation: fp-shim 1.1s linear infinite; user-select: none; }
+@keyframes fp-shim { to { background-position: -200% 0; } }
 .fp-pvname { display: block; margin-top: 6px; font-size: 11px; font-weight: 600; }
 .fp-search { display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 12px; border: 1px solid #cbd5e1; border-radius: 10px; color: #64748b; background: #fff; }
 .fp-search:focus-within { border-color: #14b8a6; box-shadow: 0 0 0 3px rgba(20, 184, 166, .2); }
@@ -181,12 +196,12 @@ async function toggleApi() {
 .fp-err { color: #b91c1c; font-size: 12px; }
 .fp-spin { animation: fp-rot 1s linear infinite; }
 @keyframes fp-rot { to { transform: rotate(360deg); } }
-.fp-list { display: flex; flex-direction: column; gap: 6px; max-height: 40dvh; overflow-y: auto; padding-right: 2px; overscroll-behavior: contain; }
+.fp-list { display: flex; flex-direction: column; gap: 6px; max-height: min(40dvh, 360px); overflow-y: auto; padding-right: 2px; overscroll-behavior: contain; }
 .fp-row { flex-shrink: 0; position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; padding: 8px 34px 8px 12px; border: 1.5px solid #e2e8f0; border-radius: 12px; background: #fff; text-align: left; cursor: pointer; }
 .fp-row:hover { border-color: #94a3b8; }
 .fp-row.on { border-color: #0d9488; background: #f0fdfa; }
 .fp-name { font-size: 11px; font-weight: 600; color: #64748b; font-family: system-ui, sans-serif; }
-.fp-sample { max-width: 100%; font-size: 22px; line-height: 1.6; padding: 2px 0; color: #1a2e45; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fp-sample { max-width: 100%; font-size: clamp(18px, 5.2vw, 22px); line-height: 1.6; padding: 2px 0; color: #1a2e45; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fp-check { position: absolute; right: 12px; top: 50%; margin-top: -8px; color: #0d9488; }
 .fp-empty { padding: 18px 0; text-align: center; font-size: 13px; color: #64748b; }
 .fp-more { flex-shrink: 0; min-height: 40px; margin-top: 2px; border-radius: 10px; border: 1px solid #cbd5e1; background: #f8fafc; color: #1a2e45; font-size: 13px; font-weight: 600; cursor: pointer; }

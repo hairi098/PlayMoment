@@ -776,12 +776,13 @@ defineExpose({ openEdit, openSlotEdit });
                   <button type="button" class="em-tog" :class="{ on: draft.italic }" style="font-style: italic" aria-label="Miring" @click="draft.italic = !draft.italic">I</button>
                   <button type="button" class="em-tog" :class="{ on: draft.bold }" style="font-weight: 700" aria-label="Tebal" @click="draft.bold = !draft.bold">B</button>
                   <button v-for="a in aligns" :key="a.v" type="button" class="em-tog" :class="{ on: draft.align === a.v }" @click="draft.align = a.v"><UIcon :name="a.icon" /></button>
-                  <FontField v-model="draft.font" :preview-text="draft.text" :size="Number(draft.size) || 24" :color="draft.color" :bold="draft.bold" :italic="draft.italic" />
+                  
                 </div>
                 <div class="em-row">
                   <label class="em-lbl">Warna Text <ColorField v-model="draft.color" default-value="#000000" /></label>
                   <label class="em-lbl em-right">Ukuran <input v-model.number="draft.size" type="number" min="8" max="120" class="em-num" /> px</label>
                 </div>
+                <div class="em-row em-fontrow"><FontField v-model="draft.font" :preview-text="draft.text" :size="Number(draft.size) || 24" :color="draft.color" :bold="draft.bold" :italic="draft.italic" /></div>
                 <div class="em-row"><TextEffectField :el="draft" /></div>
               </template>
               <template v-else-if="editingType === 'image'">
@@ -814,13 +815,14 @@ defineExpose({ openEdit, openSlotEdit });
                 <button type="button" class="em-tog" :class="{ on: draft.italic }" style="font-style: italic" @click="draft.italic = !draft.italic">I</button>
                 <button type="button" class="em-tog" :class="{ on: draft.bold }" style="font-weight: 700" @click="draft.bold = !draft.bold">B</button>
                 <button v-for="a in aligns" :key="a.v" type="button" class="em-tog" :class="{ on: draft.align === a.v }" @click="draft.align = a.v"><UIcon :name="a.icon" /></button>
-                <FontField v-model="draft.font" :preview-text="draft.text" :size="Number(draft.size) || 24" :color="draft.color" :bold="draft.bold" :italic="draft.italic" />
+                
               </div>
               <div class="em-row">
                 <label class="em-lbl">Warna Text <ColorField v-model="draft.color" default-value="#000000" /></label>
                 <label class="em-lbl em-right">Ukuran <input v-model.number="draft.size" type="number" min="8" max="120" class="em-num" /> px</label>
               </div>
-              <div class="em-row"><TextEffectField :el="draft" /></div>
+              <div class="em-row em-fontrow"><FontField v-model="draft.font" :preview-text="draft.text" :size="Number(draft.size) || 24" :color="draft.color" :bold="draft.bold" :italic="draft.italic" /></div>
+                <div class="em-row"><TextEffectField :el="draft" /></div>
             </template>
   
             <!-- FOTO -->
@@ -1030,6 +1032,8 @@ defineExpose({ openEdit, openSlotEdit });
 </template>
 
 <style scoped>
+.em-fontrow { flex-wrap: nowrap; }
+.em-fontrow :deep(.ff) { width: 100%; }
 .pem-root { display: contents; }
 .em-lbl-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .em-reset { display: inline-flex; align-items: center; gap: 5px; border: 1px solid #fca5a5; background: #fff5f5; color: #b42318; border-radius: 999px; padding: 4px 10px; font-size: 11.5px; font-weight: 700; cursor: pointer; }

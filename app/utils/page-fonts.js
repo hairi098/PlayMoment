@@ -51,6 +51,7 @@ export function googleFontCss(name, bold = false) {
 }
 
 const loaded = new Set();
+const linkP = new Map(); // key font → promise (selesai saat <link> stylesheet termuat / gagal)
 /** Pasang <link> font ke <head> (hanya sekali per font). Aman dipanggil berulang & di server (diabaikan). */
 export function loadFont(name, bold = false) {
   if (typeof document === "undefined" || !name) return;
@@ -61,7 +62,19 @@ export function loadFont(name, bold = false) {
   l.rel = "stylesheet";
   l.href = googleFontCss(name, bold);
   l.dataset.pf = "1";
+  linkP.set(key, new Promise((res) => { l.onload = res; l.onerror = res; }));
   document.head.appendChild(l);
+}
+
+/** Promise yang selesai saat file font benar-benar siap dipakai (maks. 6 dtk, tidak pernah reject). */
+export function fontReady(name, bold = false) {
+  if (typeof document === "undefined" || !name) return Promise.resolve();
+  loadFont(name, bold);
+  const key = name.toLowerCase() + (bold ? "|b" : "");
+  const job = (linkP.get(key) || Promise.resolve())
+    .then(() => document.fonts?.load?.(`${bold ? 700 : 400} 24px "${name}"`))
+    .catch(() => {});
+  return Promise.race([job, new Promise((res) => setTimeout(res, 6000))]).then(() => {});
 }
 
 /** Dipanggil saat sebuah elemen ditampilkan (editor/preview/undangan tamu): pastikan fontnya termuat. */

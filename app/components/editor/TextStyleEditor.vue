@@ -7,7 +7,7 @@
 import { ref, reactive, watch, nextTick } from "vue";
 import { useUndanganStore } from "~/stores/useUndanganStore";
 import PageElementEditModal from "~/components/editor/PageElementEditModal.vue";
-import { FX_KEYS, cssColorToHex } from "~/utils/text-fx";
+import { FX_KEYS, cssColorToHex, textColorOf } from "~/utils/text-fx";
 
 const store = useUndanganStore();
 const modal = ref(null);
@@ -28,7 +28,7 @@ function initialStyle(dom, saved) {
   const base = {
     font: cs?.fontFamily || "",
     size: cs ? Math.round(parseFloat(cs.fontSize) || 16) : 16,
-    color: toHex(cs?.color),
+    color: dom ? textColorOf(dom) : "#000000",
     bold: cs ? (parseInt(cs.fontWeight, 10) || 400) >= 600 : false,
     italic: cs?.fontStyle === "italic",
     align,

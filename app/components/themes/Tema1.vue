@@ -5,7 +5,7 @@ import { useAccountStore } from "@/stores/useAccountStore";
 import LayoutPicker from "./LayoutPicker.vue";
 import { PAGE_FONT_URL } from "~/utils/page-defaults";
 import { ensureFontValue } from "~/utils/page-fonts";
-import { fxCssProps, cssColorToHex } from "~/utils/text-fx";
+import { fxCssProps, textColorOf } from "~/utils/text-fx";
 import { templatesFor, plainPage, isTplKey, effectiveLayout } from "~/utils/section-templates";
 import SectionTemplate from "./SectionTemplate.vue";
 import SectionQuotes from "./SectionQuotes.vue";
@@ -1268,7 +1268,7 @@ function applyStyle(el: any, spec: any) {
   if (st.fx) { // efek teks (Bersinar, Neon, Kerangka, dst) — dipasang SETELAH warna supaya Berongga/Neon bisa menimpa color
     const cs = getComputedStyle(el);
     const ta = st.align || cs.textAlign;
-    const fx = fxCssProps({ ...st, color: st.color || cssColorToHex(cs.color), align: ta === "right" || ta === "end" ? "right" : ta === "left" || ta === "start" ? "left" : "center" });
+    const fx = fxCssProps({ ...st, color: st.color || textColorOf(el), align: ta === "right" || ta === "end" ? "right" : ta === "left" || ta === "start" ? "left" : "center" });
     Object.entries(fx).forEach(([k, v]) => set(k, v as string));
   }
   if (Number(st.mt) > 0) set("margin-top", `${Number(st.mt)}px`);

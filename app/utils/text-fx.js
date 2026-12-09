@@ -157,27 +157,60 @@ export const isCurved = (el) => Math.abs(Number(el?.curve) || 0) >= 2;
 
 /**
  * Ubah warna CSS apa pun (rgb, hsl, oklch, color-mix, color(srgb …)) jadi #rrggbb / #rrggbbaa.
- * getComputedStyle() di browser modern (Tailwind v4 / Nuxt UI) sering mengembalikan oklch()/color(), bukan rgb() —
- * parser regex rgb() gagal dan jatuh ke hitam. Canvas 1×1 membaca piksel sebenarnya, jadi format apa pun aman.
+ * getComputedStyle() di browser modern sering mengembalikan oklch()/color(), bukan rgb(). Urutan: parse langsung →
+ * probe elemen dengan color-mix(in srgb) (hasilnya selalu color(srgb …)) → canvas (cadangan terakhir).
  */
-let _cv = null;
+const h2 = (n) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, "0");
+function parseRgbLike(str) {
+  let m = str.match(/^rgba?\(\s*([\d.]+)[ ,]+([\d.]+)[ ,]+([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/i);
+  let r, g, b, al = 1;
+  if (m) { [r, g, b] = [m[1], m[2], m[3]].map(Number); if (m[4] !== undefined) al = m[4].endsWith("%") ? parseFloat(m[4]) / 100 : parseFloat(m[4]); }
+  else {
+    m = str.match(/^color\(\s*(?:srgb|display-p3)\s+([\d.]+%?)\s+([\d.]+%?)\s+([\d.]+%?)(?:\s*\/\s*([\d.]+%?))?\s*\)$/i);
+    if (!m) return null;
+    const ch = (v) => (v.endsWith("%") ? parseFloat(v) / 100 : parseFloat(v)) * 255;
+    [r, g, b] = [ch(m[1]), ch(m[2]), ch(m[3])];
+    if (m[4] !== undefined) al = m[4].endsWith("%") ? parseFloat(m[4]) / 100 : parseFloat(m[4]);
+  }
+  if (![r, g, b, al].every(Number.isFinite)) return null;
+  return { r, g, b, a: al };
+}
+let _cv = null, _probe = null;
 export function cssColorToHex(c, fallback = "#000000") {
   if (typeof document === "undefined") return fallback;
   const str = String(c || "").trim();
   if (!str) return fallback;
   if (/^#([0-9a-f]{6}|[0-9a-f]{8})$/i.test(str)) return str.toLowerCase();
+  const done = (v) => (v.a <= 0.004 ? fallback : `#${h2(v.r)}${h2(v.g)}${h2(v.b)}${v.a < 0.995 ? h2(v.a * 255) : ""}`);
+  let v = parseRgbLike(str);
+  if (v) return done(v);
+  try { // probe: biarkan browser menormalkan ke sRGB
+    if (!_probe) { _probe = document.createElement("span"); _probe.style.cssText = "position:fixed;left:-9999px;top:-9999px;visibility:hidden;pointer-events:none"; document.body.appendChild(_probe); }
+    _probe.style.color = "";
+    _probe.style.color = `color-mix(in srgb, ${str} 100%, transparent 0%)`;
+    if (_probe.style.color) { v = parseRgbLike(getComputedStyle(_probe).color); if (v) return done(v); }
+  } catch { /* lanjut ke canvas */ }
   try {
     if (!_cv) { _cv = document.createElement("canvas"); _cv.width = _cv.height = 1; }
     const ctx = _cv.getContext("2d", { willReadFrequently: true });
-    ctx.clearRect(0, 0, 1, 1);
-    ctx.fillStyle = "#010203"; // sentinel: kalau warna tidak valid, fillStyle tidak berubah
-    ctx.fillStyle = str;
-    ctx.fillRect(0, 0, 1, 1);
+    ctx.clearRect(0, 0, 1, 1); ctx.fillStyle = "#010203"; ctx.fillStyle = str; ctx.fillRect(0, 0, 1, 1);
     const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
-    if (a === 0) return fallback;
-    const h = (n) => n.toString(16).padStart(2, "0");
-    return `#${h(r)}${h(g)}${h(b)}${a < 255 ? h(a) : ""}`;
+    return done({ r, g, b, a: a / 255 });
   } catch { return fallback; }
+}
+
+/** Warna teks yang BENAR-BENAR terlihat di elemen: ambil dari node teks pertama (bisa di dalam <span>), hormati -webkit-text-fill-color. */
+export function textColorOf(dom, fallback = "#000000") {
+  if (typeof document === "undefined" || !dom) return fallback;
+  let target = dom;
+  try {
+    const w = document.createTreeWalker(dom, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.nodeValue && n.nodeValue.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT) });
+    const t = w.nextNode();
+    if (t?.parentElement) target = t.parentElement;
+  } catch { /* pakai dom */ }
+  const cs = getComputedStyle(target);
+  const fill = cssColorToHex(cs.webkitTextFillColor, "");
+  return fill || cssColorToHex(cs.color, fallback);
 }
 
 /** fxStyle(el) dalam bentuk { "text-shadow": "…", "-webkit-text-stroke-width": "…" } — siap untuk el.style.setProperty. */
