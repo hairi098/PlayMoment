@@ -37,5 +37,5 @@ function edit(key, value) {
 .sq-wrap { padding: 4px 8px 10px; }
 .sq-text { font-size: 12px; color: #475569; text-align: center; font-style: italic; line-height: 1.6; margin: 0 0 6px; }
 .sq-source { font-size: 11px; color: #94a3b8; text-align: center; font-style: italic; margin: 0; }
-.sq-edit { cursor: pointer; border-radius: 6px; outline: 1.5px dashed rgba(13, 148, 136, 0.55); outline-offset: 3px; }
+.sq-edit { cursor: pointer; border-radius: 6px; outline: 1.5px dashed rgba(126, 206, 196, 0.55); outline-offset: 3px; }
 </style>

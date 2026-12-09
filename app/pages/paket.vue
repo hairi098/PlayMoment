@@ -473,9 +473,8 @@ const faqs = [
   letter-spacing: 0.2px;
 }
 .btn-pilih:hover {
-  background: #5bb8ac;
-  transform: translateY(-1px);
-}
+  background: #7ecec4;
+  transform: translateY(-1px); filter: brightness(0.94); }
 
 .guarantee-note {
   text-align: center;
@@ -749,9 +748,8 @@ const faqs = [
   white-space: nowrap;
 }
 .btn-cta-white:hover {
-  background: #6abfb4;
-  transform: translateY(-2px);
-}
+  background: #7ecec4;
+  transform: translateY(-2px); filter: brightness(0.94); }
 .btn-cta-outline {
   display: inline-flex;
   align-items: center;

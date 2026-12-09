@@ -341,6 +341,12 @@ export const GALLERY_PRESETS = [
   { value: "single", label: "1 foto", hidden: true, cols: 1, u: 64, cells: [[1,1,1,1]] } // dipakai untuk contoh bentuk di pemilih frame
 ];
 export const GALLERY_FRAMES = [
+  // Frame berukuran tetap (potret/lanskap/dll): foto dipotong sesuai rasio & diletakkan di dalam kotak layout (posisi bisa diatur: el.align)
+  { label: "Potret 3:4", value: "portrait", ratio: [3, 4] },
+  { label: "Lanskap 4:3", value: "landscape", ratio: [4, 3] },
+  { label: "Persegi 1:1", value: "square", ratio: [1, 1] },
+  { label: "Lebar 16:9", value: "wide", ratio: [16, 9] },
+  { label: "Tinggi 9:16", value: "tall", ratio: [9, 16] },
   { label: "Kotak", value: "rect" },
   { label: "Sudut bulat", value: "round" },
   { label: "Kotak lembut", value: "squircle" },
@@ -357,7 +363,85 @@ export const GALLERY_FRAMES = [
   { label: "Hati", value: "heart" },
   { label: "Segi enam", value: "hex" }
 ];
+export const galleryRatio = (frame) => (GALLERY_FRAMES.find((f) => f.value === frame) || {}).ratio || null;
+// Posisi frame di dalam kotak layout (baris: t/c/b, kolom: l/c/r) → [align-items, justify-content]
+export const GALLERY_ALIGNS = ["tl", "t", "tr", "l", "c", "r", "bl", "b", "br"];
+export const GALLERY_ALIGN_CSS = {
+  tl: ["flex-start", "flex-start"], t: ["flex-start", "center"], tr: ["flex-start", "flex-end"],
+  l: ["center", "flex-start"], c: ["center", "center"], r: ["center", "flex-end"],
+  bl: ["flex-end", "flex-start"], b: ["flex-end", "center"], br: ["flex-end", "flex-end"]
+};
 export const galleryCount = (preset) => (GALLERY_PRESETS.find((p) => p.value === preset) || GALLERY_PRESETS[0]).cells.length;
+// ── Galeri "Bebas" (preset "free"): jumlah frame 1–9, tiap frame punya letak sendiri (el.pos[i] = {x, y, w, h}).
+// Satuan = 1% lebar kotak galeri (x, y, w, h). Frame berukuran tetap (Potret/Lanskap/dll) memakai rasionya sendiri untuk tinggi.
+export const GALLERY_MAX = 9;
+export const galleryN = (el) => (el && el.preset === "free" ? Math.max(1, Math.min(GALLERY_MAX, (el.photos || []).length)) : galleryCount(el && el.preset));
+const _cl = (v, a, b, d) => Math.min(b, Math.max(a, Number.isFinite(Number(v)) ? Number(v) : d));
+const freeDefaultRect = (i) => ({ x: (i % 2) * 52 + 2, y: Math.floor(i / 2) * 48 + 2, w: 44, h: 44 });
+export function galleryFreeRects(el) {
+  const n = Math.max(1, Math.min(GALLERY_MAX, (el.photos || []).length));
+  return Array.from({ length: n }, (_, i) => {
+    const raw = (el.pos || [])[i] || freeDefaultRect(i);
+    const r = galleryRatio((el.frames || [])[i] || el.frame || "round");
+    const w = _cl(raw.w, 14, 100, 44);
+    const h = r ? (w * r[1]) / r[0] : _cl(raw.h, 8, 200, w);
+    return { x: _cl(raw.x, 0, 100 - w, 0), y: _cl(raw.y, 0, 300, 0), w, h };
+  });
+}
+export const galleryFreeHeight = (rects) => Math.max(36, ...rects.map((r) => r.y + r.h)) + 2;
+// letak untuk frame baru: di DEKAT frame acuan (anchor; bawaan = frame terakhir), dicoba kanan → bawah → kiri → atas,
+// ukurannya mengikuti frame acuan. Kalau tidak muat, dicari kotak kosong pertama (urutan grid 2 kolom).
+export function freeNextRect(rects, anchor) {
+  const rr = (v) => Math.round(v * 10) / 10;
+  const hit = (c) => rects.some((r) => c.x < r.x + r.w - 0.5 && c.x + c.w > r.x + 0.5 && c.y < r.y + r.h - 0.5 && c.y + c.h > r.y + 0.5);
+  const fits = (c) => c.x >= 0 && c.x + c.w <= 100 && c.y >= 0 && c.y <= 300 && !hit(c);
+  const a = rects[Number.isInteger(anchor) && anchor >= 0 && anchor < rects.length ? anchor : rects.length - 1];
+  if (a) {
+    const gap = 2, s = Math.round(Math.max(20, Math.min(44, a.w, a.h)));
+    const near = [
+      { x: a.x + a.w + gap, y: a.y }, // kanan
+      { x: Math.min(a.x, 100 - s), y: a.y + a.h + gap }, // bawah
+      { x: a.x - s - gap, y: a.y }, // kiri
+      { x: Math.min(a.x, 100 - s), y: a.y - s - gap } // atas
+    ].map((q) => ({ x: rr(q.x), y: rr(q.y), w: s, h: s }));
+    const found = near.find(fits);
+    if (found) return found;
+  }
+  for (let k = 0; k < 18; k++) {
+    const c = freeDefaultRect(k);
+    if (!hit(c)) return c;
+  }
+  return { x: 2, y: Math.max(0, ...rects.map((r) => r.y + r.h)) + 2, w: 44, h: 44 };
+}
+// ubah susunan grid (preset) jadi letak bebas yang tampilannya sama
+export function gridToFree(value) {
+  const p = GALLERY_PRESETS.find((g) => g.value === value) || GALLERY_PRESETS[0];
+  const gap = 2, colW = (100 - gap * (p.cols - 1)) / p.cols, row = p.u / 3;
+  const r1 = (v) => Math.round(v * 10) / 10;
+  return p.cells.map(([c, cs, r, rs]) => ({ x: r1((c - 1) * (colW + gap)), y: r1((r - 1) * (row + gap)), w: r1(cs * colW + (cs - 1) * gap), h: r1(rs * row + (rs - 1) * gap) }));
+}
+// Isi slot galeri dari banyak foto sekaligus: foto pertama mengganti slot yang diklik, sisanya mengisi slot kosong dari kiri.
+export function fillGallerySlots(photos, start, urls, count) {
+  const a = Array.from({ length: count }, (_, i) => (photos || [])[i] || "");
+  const list = (urls || []).filter(Boolean);
+  if (!list.length) return a;
+  const at = Number.isInteger(start) && start >= 0 && start < count ? start : -1;
+  let rest = list;
+  if (at >= 0) { a[at] = list[0]; rest = list.slice(1); }
+  let si = 0;
+  for (const u of rest) {
+    while (si < count && (a[si] || si === at)) si++;
+    if (si >= count) break;
+    a[si] = u;
+  }
+  return a;
+}
+// Berapa foto maksimal yang bisa dimasukkan sekaligus saat klik slot `start` (slot itu sendiri + semua slot kosong lain)
+export function gallerySlotRoom(photos, start, count) {
+  let n = 1;
+  for (let i = 0; i < count; i++) if (i !== start && !(photos || [])[i]) n++;
+  return n;
+}
 export function newGalleryElement(patch = {}) {
   const preset = patch.preset || "mosaic6";
   return {

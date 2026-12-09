@@ -211,7 +211,7 @@ const goBack = () => {
 
 .icon-404 {
   background: rgba(126, 206, 196, 0.15);
-  color: #2a9d8f;
+  color: #1a2e45;
 }
 .icon-402 {
   background: rgba(99, 102, 241, 0.12);
@@ -277,8 +277,7 @@ const goBack = () => {
   color: #1a2e45;
 }
 .btn-secondary:hover {
-  background: #6abfb4;
-}
+  background: #7ecec4; filter: brightness(0.94); }
 
 .btn-ghost {
   background: transparent;

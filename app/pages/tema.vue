@@ -430,7 +430,7 @@
                   <div
                     class="illus-img"
                     style="
-                      background: linear-gradient(135deg, #7ecec4, #3d9e91);
+                      background: #7ecec4;
                     "
                   ></div>
                   <div class="illus-lines">
@@ -857,9 +857,8 @@ const handleDaftar = () => alert("Daftar & Coba Gratis!");
   white-space: nowrap;
 }
 .btn-primary-hero:hover {
-  background: #6abfb4;
-  transform: translateY(-2px);
-}
+  background: #7ecec4;
+  transform: translateY(-2px); filter: brightness(0.94); }
 
 .btn-outline-hero {
   display: inline-flex;
@@ -1033,8 +1032,7 @@ const handleDaftar = () => alert("Daftar & Coba Gratis!");
   transition: background 0.15s;
 }
 .search-btn:hover {
-  background: #6abfb4;
-}
+  background: #7ecec4; filter: brightness(0.94); }
 
 /* ===========================
    ACTIVE FILTERS PILLS
@@ -1623,9 +1621,8 @@ const handleDaftar = () => alert("Daftar & Coba Gratis!");
     transform 0.2s;
 }
 .btn-apply-filter:hover {
-  background: #6abfb4;
-  transform: translateY(-1px);
-}
+  background: #7ecec4;
+  transform: translateY(-1px); filter: brightness(0.94); }
 
 .apply-count {
   font-size: 13px;

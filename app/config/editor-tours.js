@@ -84,7 +84,7 @@ export const TOUR_TOPICS = [
       { target: ".ep-acc-head .ep-toggle", title: "Aktif / nonaktif", text: "Gunakan saklar untuk menampilkan atau menyembunyikan bagian dari undangan." },
       { target: ".ep-acc-head", title: "Seret untuk mengurutkan", text: "Tahan dan seret baris ke posisi lain untuk mengubah urutan tampil di undangan." },
       { target: ".ve-btn", title: "Tampilan visual & daftar", text: "Pindah antara tampilan visual (langsung menyentuh objek di undangan) dan tampilan daftar (bagian disusun berurutan). Layar otomatis kembali ke atas setiap kali kamu pindah." },
-      { target: ".ep-colors-card", title: "Custom warna", text: "Sesuaikan warna tombol, efek, heading, dan garis tepi sesuai selera. Buka topik \"Custom warna undangan\" untuk penjelasan lengkapnya." }
+      { target: ".ve-colorbar, .ep-colors-card", title: "Custom warna", text: "Sesuaikan warna tombol, efek, heading, dan garis tepi sesuai selera. Buka topik \"Custom warna undangan\" untuk penjelasan lengkapnya." }
     ]
   },
   {
@@ -94,12 +94,9 @@ export const TOUR_TOPICS = [
     icon: "i-lucide-palette",
     types: ["scroll"],
     steps: [
-      { target: ".ep-colors-card", title: "Custom Colors Undangan", text: "Di kartu ini kamu mengganti empat warna utama undangan. Ketuk salah satu kotak untuk membuka pemilih warna, lalu pilih warna yang kamu suka." },
-      { target: ".ep-colors-grid .ep-color-item:nth-child(1)", title: "Warna Tombol", text: "Warna tombol di undangan, misalnya tombol \"Buka Undangan\", \"Lihat Lokasi\", dan \"Kirim RSVP\"." },
-      { target: ".ep-colors-grid .ep-color-item:nth-child(2)", title: "Custom Heading Modal", text: "Warna judul pada jendela pop-up (modal) di undangan, seperti pop-up detail acara, kado, atau ucapan." },
-      { target: ".ep-colors-grid .ep-color-item:nth-child(3)", title: "Warna Efek", text: "Warna efek dan hiasan yang bergerak atau menyala di undangan, seperti efek saat hover atau ketuk dan aksen animasi." },
-      { target: ".ep-colors-grid .ep-color-item:nth-child(4)", title: "Custom Border", text: "Warna garis tepi (border) pada kartu, kotak, dan bingkai di undangan." },
-      { target: ".ep-save-btn", title: "Simpan perubahan", text: "Warna belum tersimpan sebelum kamu menekan tombol ini. Setelah muncul tulisan \"Warna berhasil disimpan!\", buka Preview untuk melihat hasilnya." }
+      { target: ".ve-colorbar, .ep-colors-card", title: "Custom Colors Undangan", text: "Ketuk tombol ini untuk membuka jendela pengaturan warna. Di dalamnya ada preview langsung, jadi kamu bisa melihat hasilnya saat warna diganti." },
+      { target: ".ve-colorbar, .ep-colors-card", title: "Empat warna utama", text: "Warna Tombol (tombol \"Buka Undangan\", \"Lihat Lokasi\", \"Kirim RSVP\"), Custom Heading Modal (judul pop-up), Warna Efek (hiasan & efek menyala), dan Custom Border (garis tepi kartu dan tombol). Tiap warna bisa dimatikan dengan saklar." },
+      { target: ".ve-colorbar, .ep-colors-card", title: "Simpan, batal, reset", text: "Warna baru tersimpan setelah kamu menekan \"Simpan Warna\". \"Batal\" mengembalikan warna seperti sebelum jendela dibuka, dan \"Reset warna\" kembali ke warna bawaan tema." }
     ]
   }
 ];

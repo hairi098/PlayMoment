@@ -577,7 +577,7 @@ const prosesCheckout = async () => {
 
 /* ===== HEADER HIJAU ===== */
 .co-header {
-  background: #1eac99;
+  background: #7ecec4;
   padding: 20px 20px 100px;
   display: flex;
   align-items: center;
@@ -719,7 +719,7 @@ const prosesCheckout = async () => {
 }
 .paket-tag {
   background: #e2f4f2;
-  color: #2a9d8f;
+  color: #1a2e45;
   font-size: 11px;
   font-weight: 700;
   padding: 4px 10px;
@@ -1134,8 +1134,7 @@ const prosesCheckout = async () => {
     transform 0.1s;
 }
 .btn-checkout:hover {
-  background: #6abfb4;
-}
+  background: #7ecec4; filter: brightness(0.94); }
 .btn-checkout:active {
   transform: scale(0.98);
 }

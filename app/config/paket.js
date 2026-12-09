@@ -37,7 +37,7 @@ export const PAKET_CATALOG = [
       masaLabel: "7 Hari",
       desc: "1 undangan digital (kuota bisa diubah)",
       iconBg: "rgba(126,206,196,.15)",
-      iconColor: "#0a7060",
+      iconColor: "#7ecec4",
     },
   },
    {

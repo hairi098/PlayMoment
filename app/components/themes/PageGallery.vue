@@ -3,7 +3,7 @@
 // Galeri foto bergrid (preset kolom). Tiap foto punya bentuk/frame sendiri (frames[i]) atau ikut el.frame.
 // Di editor (pick=true) tiap foto bisa diklik satu per satu → emit "slot" (nomor foto) untuk diganti/diatur.
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
-import { ANIM_NAME, GALLERY_PRESETS, safeUrl } from "~/utils/page-defaults";
+import { ANIM_NAME, GALLERY_PRESETS, GALLERY_ALIGN_CSS, GALLERY_MAX, galleryRatio, galleryFreeRects, galleryFreeHeight, freeNextRect, safeUrl } from "~/utils/page-defaults";
 
 const props = defineProps({
   el: { type: Object, required: true },
@@ -18,6 +18,15 @@ const props = defineProps({
 const emit = defineEmits(["slot"]);
 
 const preset = computed(() => GALLERY_PRESETS.find((p) => p.value === props.el.preset) || GALLERY_PRESETS[0]);
+// Mode "Bebas": tiap frame diletakkan sendiri (x, y, w, h dalam 1% lebar galeri); di editor ada tile "+" untuk menambah frame
+const isFree = computed(() => props.el.preset === "free");
+const freeRects = computed(() => (isFree.value ? galleryFreeRects(props.el) : []));
+const showAdd = computed(() => isFree.value && props.pick && freeRects.value.length < GALLERY_MAX);
+const addRect = computed(() => (showAdd.value ? freeNextRect(freeRects.value) : null));
+const freeH = computed(() => galleryFreeHeight(addRect.value ? [...freeRects.value, addRect.value] : freeRects.value));
+const freeGridStyle = computed(() => ({ display: "block", position: "relative", height: 0, paddingBottom: `${freeH.value}%` }));
+const freePos = (r) => ({ position: "absolute", left: `${r.x}%`, top: `${(r.y / freeH.value) * 100}%`, width: `${r.w}%`, height: `${(r.h / freeH.value) * 100}%` });
+const addStyle = computed(() => (addRect.value ? freePos(addRect.value) : null));
 const gridStyle = computed(() =>
   props.fill
     ? { gridTemplateColumns: "1fr", gridAutoRows: "1fr", height: "100%" }
@@ -32,17 +41,25 @@ const allEmpty = computed(() => !(props.el.photos || []).some((p) => safeUrl(p))
 const animOn = computed(() => props.animate && !props.editable && !props.pick && props.el.anim && ANIM_NAME.test(props.el.anim));
 const cells = computed(() => {
   let k = 0; // urutan foto yang tampil → jeda muncul bergantian per foto
-  return preset.value.cells.map(([c, cs, r, rs], i) => {
+  return (isFree.value ? freeRects.value.map((rc) => [rc]) : preset.value.cells).map((d, i) => {
+    const [c, cs, r, rs] = isFree.value ? [] : d;
     const f = frameOf(i);
     const src = safeUrl(props.el.photos?.[i]) || (props.demo && allEmpty.value ? safeUrl(props.samples?.[i]) : "");
     const order = src ? k++ : k;
+    const ratio = props.fill || isFree.value ? null : galleryRatio(f);
+    const al = GALLERY_ALIGN_CSS[props.el.align] || GALLERY_ALIGN_CSS.c;
+    const fc = String(props.el.focus?.[i] || "");
     return {
       i,
       f,
       src,
+      ratio: !!ratio,
+      pos: /^\d{1,3}% \d{1,3}%$/.test(fc) ? fc : "",
+      zoom: Math.min(3, Math.max(1, Number(props.el.zoom?.[i]) || 1)), // potong/perbesar foto (1 = normal)
       animCls: animOn.value ? ["animate__animated", `animate__${props.el.anim}`] : [],
       style: {
-        gridColumn: `${c} / span ${cs}`, gridRow: `${r} / span ${rs}`,
+        ...(isFree.value ? freePos(d[0]) : { gridColumn: `${c} / span ${cs}`, gridRow: `${r} / span ${rs}` }),
+        ...(ratio ? { "--rw": ratio[0], "--rh": ratio[1], alignItems: al[0], justifyContent: al[1] } : {}),
         ...((f === "polaroid" || f === "tape") ? { rotate: `${i % 2 ? 1.5 : -1.5}deg` } : {}), // properti `rotate` terpisah dari transform → tidak hilang oleh animasi masuk
         ...(animOn.value ? { animationDelay: `${(Number(props.el.delay) || 0) + order * 0.4}s`, "--animate-duration": `${Number(props.el.dur) || 1.4}s`, animationPlayState: props.running ? "running" : "paused" } : {})
       }
@@ -50,6 +67,11 @@ const cells = computed(() => {
   });
 });
 
+// posisi foto + zoom: titik fokus (x% y%) tetap di tempatnya saat diperbesar, jadi foto selalu memenuhi frame
+const imgStyle = (c) => {
+  if (!c.pos && c.zoom <= 1) return null;
+  return { objectPosition: c.pos || undefined, ...(c.zoom > 1 ? { transform: `scale(${c.zoom})`, transformOrigin: c.pos || "50% 50%" } : {}) };
+};
 // ── Pratinjau foto (lightbox): hanya galeri di tampilan tamu. Klik foto → muncul besar, geser/scroll ke samping untuk foto berikutnya.
 const canView = computed(() => !props.pick && !props.editable && !props.fill);
 const filled = computed(() => cells.value.filter((c) => c.src));
@@ -103,17 +125,19 @@ function onCell(i, e) {
 </script>
 
 <template>
-  <div class="pg-grid" :style="gridStyle">
+  <div class="pg-grid" :style="isFree ? freeGridStyle : gridStyle">
     <div
-      v-for="c in cells" :key="c.i" class="pg-cell" :class="[`f-${c.f}`, c.animCls, { hide: !c.src && !editable && !allEmpty, pick, view: canView && c.src }]" :style="c.style"
+      v-for="c in cells" :key="c.i" class="pg-cell" :class="[`f-${c.f}`, c.animCls, { 'fr-ratio': c.ratio, hide: !c.src && !editable && !allEmpty, pick, view: canView && c.src }]" :style="c.style"
       :role="pick || (canView && c.src) ? 'button' : undefined" :aria-label="pick ? `Foto ${c.i + 1}: ketuk untuk mengganti` : canView && c.src ? `Lihat foto ${c.i + 1}` : undefined" @click="onCell(c.i, $event)"
     >
       <div class="pg-in">
-        <img v-if="c.src" :src="c.src" alt="" draggable="false" loading="lazy" @error="$event.target.style.visibility = 'hidden'" />
+        <img v-if="c.src" :src="c.src" :style="imgStyle(c)" alt="" draggable="false" loading="lazy" @error="$event.target.style.visibility = 'hidden'" />
         <svg v-else class="pg-ph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3" /><circle cx="9" cy="9" r="1.8" /><path d="m21 15-4.5-4.5L8 19" /></svg>
         <span v-if="pick" class="pg-edit" aria-hidden="true">{{ c.src ? "Ganti" : "+ Foto" }}</span>
       </div>
     </div>
+
+    <div v-if="showAdd" class="pg-cell pg-add" :style="addStyle" role="button" aria-label="Tambah frame foto" @click.stop="emit('slot', freeRects.length)"><span>+</span></div>
 
     <Teleport to="body">
       <div v-if="lbOpen" class="pg-lb" role="dialog" aria-modal="true" aria-label="Pratinjau foto" @click.self="lbOpen = false">
@@ -135,15 +159,20 @@ function onCell(i, e) {
 .pg-grid { display: grid; gap: 6px; width: 100%; }
 .pg-cell { position: relative; min-width: 0; min-height: 0; box-sizing: border-box; }
 .pg-cell.hide { visibility: hidden; }
+.pg-add { display: flex; align-items: center; justify-content: center; border: 2px dashed #7ecec4; border-radius: 12px; background: rgba(126, 206, 196, .14); color: #0f766e; font: 700 26px/1 sans-serif; cursor: pointer; }
 .pg-cell.pick { cursor: pointer; }
 .pg-cell.view { cursor: zoom-in; }
 .pg-in { position: relative; width: 100%; height: 100%; overflow: hidden; background: #d3dce0; color: #94a3b8; display: flex; align-items: center; justify-content: center; }
 .pg-in img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .pg-ph { width: 34%; max-width: 44px; height: auto; }
 /* label kecil di tiap foto (hanya editor) → jelas bahwa foto ini bisa diklik satu per satu */
-.pg-edit { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); font: 600 10px sans-serif; color: #fff; background: rgba(13, 148, 136, .92); border-radius: 999px; padding: 3px 8px; white-space: nowrap; pointer-events: none; }
+.pg-edit { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); font: 600 10px sans-serif; color: #fff; background: rgba(126, 206, 196, .92); border-radius: 999px; padding: 3px 8px; white-space: nowrap; pointer-events: none; }
 .pg-cell.pick:hover .pg-in { outline: 2px solid rgba(47, 198, 218, .95); outline-offset: -2px; }
 
+/* ── frame berukuran tetap (potret / lanskap / persegi / lebar / tinggi): muat penuh di dalam kotak layout, posisi mengikuti el.align ── */
+.pg-cell.fr-ratio { display: flex; container-type: size; }
+.pg-cell.fr-ratio .pg-in { flex: none; width: min(100cqw, calc(100cqh * var(--rw) / var(--rh))); height: min(100cqh, calc(100cqw * var(--rh) / var(--rw))); border-radius: 10px; }
+@supports not (width: 1cqw) { .pg-cell.fr-ratio .pg-in { width: 100%; height: 100%; } }
 /* ── bentuk / frame ── */
 .f-rect .pg-in { border-radius: 0; }
 .f-round .pg-in { border-radius: 12px; }

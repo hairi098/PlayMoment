@@ -390,8 +390,8 @@ const topics = [
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #7ecec4, #2a9d8f);
-  color: #fff;
+  background: #7ecec4;
+  color: #1a2e45;
   border: none;
   cursor: pointer;
   display: flex;
@@ -400,8 +400,7 @@ const topics = [
   transition: background 0.2s;
 }
 .topbar-avatar:hover {
-  background: linear-gradient(135deg, #6abfb4, #228b7e);
-}
+  background: #7ecec4; filter: brightness(0.94); }
 .topbar-avatar-initials {
   font-size: 14px;
   font-weight: 800;
@@ -433,7 +432,7 @@ const topics = [
   width: 38px;
   height: 38px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #7ecec4, #2a9d8f);
+  background: #7ecec4;
   display: flex;
   align-items: center;
   justify-content: center;

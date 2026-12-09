@@ -271,7 +271,7 @@ const handleRegister = async () => {
 .info-alert svg {
   flex-shrink: 0;
   margin-top: 2px;
-  color: #2a9d8f;
+  color: #1a2e45;
 }
 
 /* ── Form ── */
@@ -295,7 +295,7 @@ const handleRegister = async () => {
 }
 .field-error a {
   font-weight: 700;
-  color: #149284;
+  color: #1a2e45;
   text-decoration: underline;
 }
 .field.has-error input,
@@ -421,7 +421,7 @@ const handleRegister = async () => {
   padding: 10px 14px;
   border-radius: 10px;
   background: rgba(126, 206, 196, 0.15);
-  color: #0a7060;
+  color: #1a2e45;
   font-size: 13px;
   font-weight: 600;
 }

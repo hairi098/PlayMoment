@@ -130,6 +130,18 @@ export function usePageEditor() {
     p.bg = { ...p.bg, slides: [...cur, url].slice(0, 8), slideOn: true };
     _syncAll(index);
   }
+  // Tambah banyak foto slideshow sekaligus (maks. 8 per halaman)
+  function addBgSlides(index, urls) {
+    const p = _items()[index];
+    const list = (urls || []).filter(Boolean);
+    if (!p || !list.length) return 0;
+    const cur = p.bg?.slides || [];
+    const add = list.slice(0, Math.max(0, 8 - cur.length));
+    if (!add.length) return 0;
+    p.bg = { ...p.bg, slides: [...cur, ...add], slideOn: true };
+    _syncAll(index);
+    return add.length;
+  }
   function removeBgSlide(index, at) {
     const p = _items()[index];
     if (!p) return;
@@ -278,7 +290,7 @@ export function usePageEditor() {
   return {
     pages, ensurePages, mode, setMode,
     setPageIcon, setPageCustomBg, usePageMainBg, usePageCustomBg, removePageCustomBg,
-    bgAll, setBgAll, setPageBgFx, addBgSlide, removeBgSlide,
+    bgAll, setBgAll, setPageBgFx, addBgSlide, addBgSlides, removeBgSlide,
     addPage, duplicatePage, removePage, movePage, renamePage, setPageBg,
     setPagePanel, setPageVisible, reorderPage,
     addElement, addImage, addButton, addInstagram, addRsvp, addCountdown, addGiftCard, addGallery, addMap, addLayer, updateElement, removeElement, moveElement

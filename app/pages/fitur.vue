@@ -426,9 +426,8 @@ const bonusFeatures = [
   white-space: nowrap;
 }
 .btn-primary-hero:hover {
-  background: #6abfb4;
-  transform: translateY(-2px);
-}
+  background: #7ecec4;
+  transform: translateY(-2px); filter: brightness(0.94); }
 
 .btn-outline-hero {
   display: inline-flex;
@@ -805,9 +804,8 @@ const bonusFeatures = [
   white-space: nowrap;
 }
 .btn-cta-white:hover {
-  background: #6abfb4;
-  transform: translateY(-2px);
-}
+  background: #7ecec4;
+  transform: translateY(-2px); filter: brightness(0.94); }
 
 .btn-cta-outline {
   display: inline-flex;

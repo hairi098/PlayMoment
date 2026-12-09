@@ -1614,9 +1614,8 @@ const teamMembers = [
 }
 
 .btn-cta-primary:hover {
-  background: #6abfb4;
-  transform: translateY(-2px);
-}
+  background: #7ecec4;
+  transform: translateY(-2px); filter: brightness(0.94); }
 
 .btn-cta-sec {
   color: rgba(255, 255, 255, 0.7);

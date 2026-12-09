@@ -234,7 +234,7 @@ const hapus = async (c) => { if(confirm(`Hapus akun ${c.nama}?`)) await accountS
 .cust-stat.nonaktif { border-color:rgba(248,113,113,.4); background:rgba(248,113,113,.06); }
 .cs-num { font-size:24px; font-weight:900; color:#1a2e45; }
 .cs-lbl { font-size:11px; font-weight:700; color:#6b7280; text-transform:uppercase; letter-spacing:.4px; }
-.cust-paket { font-size:11px; font-weight:700; background:rgba(126,206,196,.15); color:#0a7060; padding:3px 10px; border-radius:20px; white-space:nowrap; }
+.cust-paket { font-size:11px; font-weight:700; background:rgba(126,206,196,.15); color:#1a2e45; padding:3px 10px; border-radius:20px; white-space:nowrap; }
 .cust-expired { color:#b91c1c !important; }
 .cust-toggle { border:none; border-radius:20px; padding:4px 12px; font-size:12px; font-weight:700; cursor:pointer; font-family:inherit; background:rgba(248,113,113,.15); color:#b91c1c; transition:all .18s; }
 .cust-toggle.aktif { background:rgba(104,211,145,.15); color:#166534; }

@@ -526,12 +526,12 @@ const resetTutorial = (tut) => {
 .topbar-title { font-size: 15px; font-weight: 900; color: #1a2e45; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .avatar-wrap { position: relative; flex-shrink: 0; }
-.topbar-avatar { width: 42px; height: 42px; border-radius: 50%; background: linear-gradient(135deg, #7ecec4, #2a9d8f); color: #fff; border: none; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: background 0.2s; }
-.topbar-avatar:hover { background: linear-gradient(135deg, #6abfb4, #228b7e); }
+.topbar-avatar { width: 42px; height: 42px; border-radius: 50%; background: #7ecec4; color: #1a2e45; border: none; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: background 0.2s; }
+.topbar-avatar:hover { background: #7ecec4; filter: brightness(0.94); }
 .topbar-avatar-initials { font-size: 15px; font-weight: 800; letter-spacing: 0.5px; user-select: none; line-height: 1; }
 .profile-dropdown { position: absolute; right: 0; top: calc(100% + 10px); background: #fff; border-radius: 16px; box-shadow: 0 8px 32px rgba(26,46,69,0.15); min-width: 220px; border: 1.5px solid #e8f0f7; padding: 8px 0; z-index: 200; }
 .dropdown-header { display: flex; align-items: center; gap: 12px; padding: 12px 16px; }
-.dropdown-avatar { width: 40px; height: 40px; border-radius: 50%; background: linear-gradient(135deg, #7ecec4, #2a9d8f); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.dropdown-avatar { width: 40px; height: 40px; border-radius: 50%; background: #7ecec4; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .dropdown-paket { font-size: 10px; font-weight: 800; color: #7ecec4; text-transform: uppercase; letter-spacing: 0.5px; margin: 0 0 1px; }
 .dropdown-name { font-size: 13px; font-weight: 800; color: #1a2e45; margin: 0 0 1px; }
 .dropdown-email { font-size: 11px; color: #6b7280; margin: 0; }

@@ -344,8 +344,8 @@ const iconOf = (o: { kind?: string; icon?: string }) =>
 .tl-grid { display: grid; gap: 20px 14px; justify-content: center; margin: 0 auto; }
 .tl-card { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0; background: none; border: none; cursor: pointer; text-align: center; }
 .tl-thumb { position: relative; display: block; overflow: hidden; border-radius: 12px; border: 1px solid #e2e8f0; background: #fff; box-shadow: 0 2px 10px rgba(15, 23, 42, .1); transition: box-shadow .15s, border-color .15s, transform .15s; }
-.tl-card:hover .tl-thumb, .tl-card:focus-visible .tl-thumb { border-color: #0d9488; box-shadow: 0 0 0 2px rgba(13, 148, 136, .3), 0 6px 18px rgba(15, 23, 42, .16); transform: translateY(-2px); }
-.tl-card-on .tl-thumb { border-color: #0d9488; box-shadow: 0 0 0 2px rgba(13, 148, 136, .45), 0 6px 18px rgba(15, 23, 42, .16); }
+.tl-card:hover .tl-thumb, .tl-card:focus-visible .tl-thumb { border-color: #7ecec4; box-shadow: 0 0 0 2px rgba(126, 206, 196, .3), 0 6px 18px rgba(15, 23, 42, .16); transform: translateY(-2px); }
+.tl-card-on .tl-thumb { border-color: #7ecec4; box-shadow: 0 0 0 2px rgba(126, 206, 196, .45), 0 6px 18px rgba(15, 23, 42, .16); }
 .tl-snap { position: absolute; top: 0; left: 0; display: block; transform-origin: top left; pointer-events: none; user-select: none; }
 .tl-snap :deep(.cmodal-box) { max-height: none !important; width: 100% !important; max-width: none !important; box-shadow: none !important; border-radius: 0 !important; }
 .tl-snap :deep(*) { animation: none !important; transition: none !important; }
@@ -353,17 +353,17 @@ const iconOf = (o: { kind?: string; icon?: string }) =>
 .tl-stage :deep(*) { animation: none !important; transition: none !important; }
 .tl-stage :deep([class*="animate__"]) { opacity: 1 !important; visibility: visible !important; }
 .tl-more { text-align: center; font-size: 12px; color: #94a3b8; padding: 18px 0 4px; }
-.tl-reset { display: block; margin: 18px auto 0; background: none; border: none; color: #0d9488; font-size: 13px; font-weight: 600; text-decoration: underline; cursor: pointer; }
+.tl-reset { display: block; margin: 18px auto 0; background: none; border: none; color: #1a2e45; font-size: 13px; font-weight: 600; text-decoration: underline; cursor: pointer; }
 .tl-trigger-gal { position: relative; overflow: hidden; }
 .tl-gal { padding: 10px; box-sizing: border-box; background: #fff; }
 .tl-fallback { position: absolute; inset: 0; display: block; padding: 4px; background: #f8fafc; }
 .tl-label { font-size: 13px; font-weight: 600; color: #1a2e45; line-height: 1.25; }
 .tl-tag { font-size: 11px; color: #64748b; margin-top: -3px; }
-.tl-check { position: absolute; top: 8px; right: 8px; width: 22px; height: 22px; border-radius: 50%; background: #0d9488; color: #fff; font-size: 12px; font-weight: 800; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(0, 0, 0, .25); }
+.tl-check { position: absolute; top: 8px; right: 8px; width: 22px; height: 22px; border-radius: 50%; background: #7ecec4; color: #1a2e45; font-size: 12px; font-weight: 800; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(0, 0, 0, .25); }
 .tl-filter { position: sticky; bottom: 0; z-index: 5; display: flex; align-items: center; gap: 12px; background: #fff; border-top: 1px solid #e2e8f0; padding: 12px 16px; box-shadow: 0 -4px 12px rgba(15, 23, 42, .06); }
 .tl-filter-lbl { font-size: 13px; font-weight: 600; color: #1a2e45; flex-shrink: 0; }
 .tl-select { flex: 1; min-width: 0; height: 42px; border: 1px solid #cbd5e1; border-radius: 12px; padding: 0 12px; font-size: 14px; color: #1a2e45; background: #fff; cursor: pointer; }
-.tl-select:focus { outline: none; border-color: #0d9488; box-shadow: 0 0 0 3px rgba(13, 148, 136, .2); }
+.tl-select:focus { outline: none; border-color: #7ecec4; box-shadow: 0 0 0 3px rgba(126, 206, 196, .2); }
 @media (min-width: 640px) { .tl-cats-bar { padding: 12px 20px; } .tl-main { padding: 20px; } .tl-filter { padding: 12px 20px; } }
 .tl-fade-enter-active, .tl-fade-leave-active { transition: opacity .18s; }
 .tl-fade-enter-from, .tl-fade-leave-to { opacity: 0; }

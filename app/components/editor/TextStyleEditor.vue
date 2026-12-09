@@ -7,6 +7,7 @@
 import { ref, reactive, watch, nextTick } from "vue";
 import { useUndanganStore } from "~/stores/useUndanganStore";
 import PageElementEditModal from "~/components/editor/PageElementEditModal.vue";
+import { FX_KEYS, cssColorToHex } from "~/utils/text-fx";
 
 const store = useUndanganStore();
 const modal = ref(null);
@@ -15,13 +16,10 @@ const ID = "txt";
 let cur = null; // { spec, text, init, commit, remove }
 let armed = false;
 
-const STYLE_KEYS = ["font", "size", "color", "bold", "italic", "align", "mt", "anim", "delay", "dur"];
+const STYLE_KEYS = ["font", "size", "color", "bold", "italic", "align", "mt", "anim", "delay", "dur", ...FX_KEYS]; // + efek teks & lengkung
 
-const hex2 = (n) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, "0");
-function toHex(c) {
-  const m = String(c || "").match(/rgba?\(\s*([\d.]+)[ ,]+([\d.]+)[ ,]+([\d.]+)/i);
-  return m ? `#${hex2(m[1])}${hex2(m[2])}${hex2(m[3])}` : "#000000";
-}
+// warna bawaan elemen → hex (aman untuk oklch/color-mix/dll, tidak lagi jatuh ke hitam)
+const toHex = (c) => cssColorToHex(c, "#000000");
 
 // Nilai awal = tampilan elemen saat ini (computed style), ditimpa gaya tersimpan kalau ada
 function initialStyle(dom, saved) {
@@ -34,7 +32,8 @@ function initialStyle(dom, saved) {
     bold: cs ? (parseInt(cs.fontWeight, 10) || 400) >= 600 : false,
     italic: cs?.fontStyle === "italic",
     align,
-    mt: 0, anim: "", delay: 0, dur: 1.4
+    mt: 0, anim: "", delay: 0, dur: 1.4,
+    fx: "", fxI: 50, fxOff: 50, fxDir: 45, fxBlur: 50, fxTh: 50, fxR: 50, fxSp: 50, fxCol: "", curve: 0
   };
   return { ...base, ...(saved || {}) };
 }

@@ -733,7 +733,7 @@ watch(
 .kirim-link-url {
   display: block;
   font-size: 12px;
-  color: #0a7060;
+  color: #1a2e45;
   font-weight: 600;
   word-break: break-all;
   margin-bottom: 10px;
@@ -781,7 +781,7 @@ watch(
 .btn-outline {
   background: #fff;
   border: 1.5px solid #7ecec4;
-  color: #0a7060;
+  color: #1a2e45;
   flex: 1;
 }
 
@@ -803,7 +803,7 @@ watch(
 
 .btn-text {
   background: none;
-  color: #0a7060;
+  color: #1a2e45;
   padding: 4px 8px;
 }
 
@@ -1064,7 +1064,7 @@ watch(
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  color: #0a7060;
+  color: #1a2e45;
 }
 
 .btn-icon.edit { color: #1a2e45; }
@@ -1143,7 +1143,7 @@ watch(
   border-radius: 10px;
   font-size: 13px;
   font-weight: 700;
-  color: #0a7060;
+  color: #1a2e45;
   cursor: pointer;
   font-family: inherit;
   transition: background 0.15s;
@@ -1362,7 +1362,7 @@ watch(
 }
 .impor-link:hover { text-decoration: underline; }
 .impor-link-wa {
-  color: #0a7060;
+  color: #1a2e45;
   font-weight: 700;
   text-decoration: none;
 }
@@ -1414,7 +1414,7 @@ watch(
 }
 .impor-upload-name {
   font-size: 13px;
-  color: #0a7060;
+  color: #1a2e45;
   font-weight: 700;
 }
 

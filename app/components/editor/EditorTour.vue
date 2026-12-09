@@ -153,7 +153,7 @@ const cardStyle = computed(() => ({ top: `${cardPos.value.top}px`, left: `${card
 .tour-card { position: fixed; box-sizing: border-box; background: #fff; border-radius: 16px; padding: 14px 16px 12px; box-shadow: 0 16px 48px rgba(0, 0, 0, 0.35); color: #1a2e45; transition: top .35s cubic-bezier(.22,.61,.36,1), left .35s cubic-bezier(.22,.61,.36,1); animation: tour-pop .25s ease-out; }
 @keyframes tour-pop { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 .tour-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
-.tour-topic { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #5fb8ad; }
+.tour-topic { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #7ecec4; }
 .tour-skip { border: none; background: none; font-size: 12px; color: #64748b; cursor: pointer; padding: 2px 4px; }
 .tour-title { font-size: 16px; font-weight: 700; margin: 0 0 4px; }
 .tour-text { font-size: 13.5px; line-height: 1.55; color: #475569; margin: 0 0 12px; }

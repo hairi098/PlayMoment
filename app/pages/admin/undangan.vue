@@ -43,7 +43,7 @@
     <div v-else-if="paginated.length" class="und-grid">
       <div v-for="u in paginated" :key="u.id" class="und-card">
         <!-- Thumb -->
-        <div class="und-thumb" :style="{ background: u.thumbBg || '#2a9d8f' }">
+        <div class="und-thumb" :style="{ background: u.thumbBg || '#7ecec4' }">
           <img v-if="u.thumbImg" :src="u.thumbImg" :alt="u.judul" class="und-thumb-img" />
           <div v-else class="und-thumb-mono" :style="{ color: u.thumbColor||'#fff' }">{{ u.monogram }}</div>
           <span class="und-status-badge" :class="'ustatus-'+u.status">{{ statusLabel[u.status]||u.status }}</span>
@@ -136,7 +136,7 @@ const undangan = computed(() => accountStore.invitations.map(item => {
 
 const chips = computed(() => [
   { label:'Total',   num:undangan.value.length,                                      color:'#1a2e45', bg:'#f0f7f6', border:'#d1ede9' },
-  { label:'Aktif',   num:undangan.value.filter(u=>u.status==='aktif').length,        color:'#0a7060', bg:'rgba(126,206,196,.1)', border:'rgba(126,206,196,.3)' },
+  { label:'Aktif',   num:undangan.value.filter(u=>u.status==='aktif').length,        color:'#1a2e45', bg:'rgba(126,206,196,.1)', border:'rgba(126,206,196,.3)' },
   { label:'Draft',   num:undangan.value.filter(u=>u.status==='draft').length,        color:'#b45309', bg:'rgba(246,173,85,.1)',  border:'rgba(246,173,85,.3)' },
   { label:'Selesai', num:undangan.value.filter(u=>u.status==='selesai').length,      color:'#166534', bg:'rgba(104,211,145,.1)', border:'rgba(104,211,145,.3)' },
 ])
@@ -176,7 +176,7 @@ const hapus = (u) => { activeDropdown.value=null; if(confirm(`Hapus undangan "${
 .und-status-badge { position:absolute; top:10px; left:10px; font-size:10px; font-weight:700; padding:3px 8px; border-radius:20px; }
 .ustatus-aktif { background:rgba(104,211,145,.9); color:#166534; }
 .ustatus-draft { background:rgba(246,173,85,.9); color:#92400e; }
-.ustatus-selesai { background:rgba(126,206,196,.9); color:#0a7060; }
+.ustatus-selesai { background:rgba(126,206,196,.9); color:#1a2e45; }
 .ustatus-nonaktif { background:rgba(248,113,113,.9); color:#b91c1c; }
 .und-body { padding:14px; }
 .und-body-top { display:flex; justify-content:space-between; gap:8px; margin-bottom:10px; }
@@ -190,7 +190,7 @@ const hapus = (u) => { activeDropdown.value=null; if(confirm(`Hapus undangan "${
 .und-menu-danger { color:#ef4444; }
 .und-menu-danger:hover { background:#fef2f2; }
 .und-customer { display:flex; align-items:center; gap:8px; }
-.und-paket { margin-left:auto; font-size:10px; font-weight:700; background:rgba(126,206,196,.15); color:#0a7060; padding:2px 8px; border-radius:20px; }
+.und-paket { margin-left:auto; font-size:10px; font-weight:700; background:rgba(126,206,196,.15); color:#1a2e45; padding:2px 8px; border-radius:20px; }
 
 .cust-pagination { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; }
 .pes-pg { width:32px; height:32px; border-radius:8px; border:1.5px solid #e8edf3; background:#fff; font-size:13px; font-weight:700; cursor:pointer; color:#1a2e45; font-family:inherit; }

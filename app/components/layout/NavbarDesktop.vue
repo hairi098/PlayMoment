@@ -167,6 +167,6 @@ defineEmits(["login", "daftar"]);
   transition: background 0.2s;
 }
 .btn-daftar:hover {
-  background: #0c5d53;
+  background: #1a2e45;
 }
 </style>

@@ -7,8 +7,8 @@ import PageBgSlides from "~/components/themes/PageBgSlides.vue";
 const open = defineModel("open", { type: Boolean, default: false });
 const applyAll = defineModel("applyAll", { type: Boolean, default: false });
 // fx = true → tampilkan overlay gelap/terang + slideshow (khusus editor tipe page). Editor lain: hanya Bg Utama/Custom + centang semua halaman.
-const props = defineProps({ page: { type: Object, default: null }, fx: { type: Boolean, default: false }, hideApplyAll: { type: Boolean, default: false } });
-const emit = defineEmits(["pick-custom", "use-main", "use-custom", "remove-custom", "set-fx", "pick-slide", "remove-slide"]);
+const props = defineProps({ page: { type: Object, default: null }, fx: { type: Boolean, default: false }, hideApplyAll: { type: Boolean, default: false }, showSave: { type: Boolean, default: false } });
+const emit = defineEmits(["pick-custom", "use-main", "use-custom", "remove-custom", "set-fx", "pick-slide", "remove-slide", "save"]);
 
 const FX_OPTIONS = [
   { v: "fade", label: "Memudar" },
@@ -154,7 +154,13 @@ const modalUi = {
       </div>
     </template>
     <template #footer>
-      <div class="bgm-foot"><button type="button" class="bgm-close" @click="open = false">Close</button></div>
+      <div class="bgm-foot">
+        <template v-if="showSave">
+          <button type="button" class="bgm-close bgm-close--ghost" @click="open = false">Tutup</button>
+          <button type="button" class="bgm-close bgm-save" @click="emit('save')">Simpan</button>
+        </template>
+        <button v-else type="button" class="bgm-close" @click="open = false">Close</button>
+      </div>
     </template>
   </UModal>
 </template>
@@ -166,12 +172,12 @@ const modalUi = {
 .bgm-col { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .bgm-wrap { position: relative; }
 .bgm-card { position: relative; display: block; width: 100%; aspect-ratio: 9 / 16; border-radius: 12px; overflow: hidden; border: 2px solid transparent; background: #f1f1f1; padding: 0; }
-.bgm-card.on { border-color: #0d9488; }
+.bgm-card.on { border-color: #7ecec4; }
 .bgm-img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .bgm-empty { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; color: #94a3b8; font-size: 12px; }
 .bgm-up { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; border: 1.5px dashed #c4c4c4; color: #9a9a9a; font-size: 12px; font-weight: 600; }
 .bgm-up-ico { font-size: 26px; }
-.bgm-check { position: absolute; top: 6px; left: 6px; width: 22px; height: 22px; border-radius: 999px; background: #0d9488; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; }
+.bgm-check { position: absolute; top: 6px; left: 6px; width: 22px; height: 22px; border-radius: 999px; background: #7ecec4; color: #1a2e45; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; }
 .bgm-x, .bgm-swap { position: absolute; top: 6px; width: 26px; height: 26px; border-radius: 999px; background: rgba(255, 255, 255, .92); color: #1a2e45; display: inline-flex; align-items: center; justify-content: center; font-size: 14px; box-shadow: 0 1px 4px rgba(0, 0, 0, .25); }
 .bgm-x { right: 6px; }
 .bgm-swap { right: 38px; }
@@ -185,15 +191,15 @@ const modalUi = {
 .bgm-pv-tag { position: absolute; top: 6px; left: 50%; transform: translateX(-50%); z-index: 3; padding: 2px 8px; border-radius: 999px; background: rgba(15, 23, 42, .65); color: #fff; font-size: 9px; font-weight: 600; white-space: nowrap; }
 .bgm-ov { position: absolute; inset: 0; pointer-events: none; }
 .bgm-all { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 13px; font-weight: 600; color: #1a2e45; cursor: pointer; }
-.bgm-all input, .bgm-tog input { width: 18px; height: 18px; accent-color: #0d9488; flex-shrink: 0; }
+.bgm-all input, .bgm-tog input { width: 18px; height: 18px; accent-color: #7ecec4; flex-shrink: 0; }
 .bgm-sec { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid #e2e8f0; border-radius: 12px; background: #f8fafc; }
 .bgm-sec-h { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: #1a2e45; }
 .bgm-hint { margin: 0; font-size: 12px; color: #64748b; line-height: 1.4; }
 .bgm-seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .bgm-seg button { height: 36px; border-radius: 8px; border: 1px solid #cbd5e1; background: #fff; color: #1a2e45; font-size: 13px; }
-.bgm-seg button.on { background: #0d9488; border-color: #0d9488; color: #fff; font-weight: 600; }
+.bgm-seg button.on { background: #7ecec4; border-color: #7ecec4; color: #1a2e45; font-weight: 600; }
 .bgm-range { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #475569; }
-.bgm-range input { flex: 1; min-width: 0; accent-color: #0d9488; }
+.bgm-range input { flex: 1; min-width: 0; accent-color: #7ecec4; }
 .bgm-range b { min-width: 44px; text-align: right; color: #1a2e45; font-weight: 600; }
 .bgm-slides { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .bgm-sl { position: relative; aspect-ratio: 9 / 16; border-radius: 8px; overflow: hidden; background: #e2e8f0; padding: 0; }
@@ -204,6 +210,9 @@ const modalUi = {
 .bgm-fxrow { display: flex; flex-direction: column; gap: 10px; }
 .bgm-fxlbl { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; color: #475569; }
 .bgm-sel { height: 36px; min-width: 150px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0 10px; font-size: 13px; background: #fff; color: #1a2e45; }
-.bgm-foot { display: flex; justify-content: flex-end; width: 100%; }
-.bgm-close { height: 40px; padding: 0 20px; border-radius: 10px; background: #0d9488; color: #fff; font-weight: 700; font-size: 14px; }
+.bgm-foot { display: flex; justify-content: flex-end; gap: 8px; width: 100%; }
+.bgm-close { height: 40px; padding: 0 20px; border-radius: 10px; background: #7ecec4; color: #1a2e45; font-weight: 700; font-size: 14px; }
+/* Warna tombol footer sengaja tetap (tidak mengikuti Custom Colors / warna brand / warna tombol tema) */
+.bgm-close--ghost { background: #fff; color: #1a2e45; border: 1px solid #cbd5e1; }
+.bgm-save { background: #7ecec4; color: #1a2e45; }
 </style>

@@ -189,7 +189,7 @@ const submit = async () => {
 .ba-recent:last-child { border-bottom:none; }
 .ba-masa-row { display:flex; align-items:center; justify-content:space-between; padding:8px 0; border-bottom:1px solid #f5f7fa; }
 .ba-masa-row:last-child { border-bottom:none; }
-.promo-code { background:#f0f7f6; padding:3px 8px; border-radius:6px; font-weight:800; color:#0a7060; font-size:12px; }
+.promo-code { background:#f0f7f6; padding:3px 8px; border-radius:6px; font-weight:800; color:#1a2e45; font-size:12px; }
 .fade-enter-active, .fade-leave-active { transition:opacity .25s; }
 .fade-enter-from, .fade-leave-to { opacity:0; }
 </style>

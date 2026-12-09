@@ -305,7 +305,7 @@ const menuOpen = ref(false);
   transition: background 0.2s;
 }
 .btn-daftar-full:hover {
-  background: #0c5d53;
+  background: #1a2e45;
 }
 
 /* ===== TRANSITION ===== */

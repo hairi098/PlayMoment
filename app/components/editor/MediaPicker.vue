@@ -11,6 +11,7 @@ const open = defineModel("open", { type: Boolean, default: false });
 const emit = defineEmits(["select", "select-many"]);
 const props = defineProps({
   multiple: { type: Boolean, default: false }, // pilih banyak foto sekaligus → emit "select-many" (array url)
+  max: { type: Number, default: 0 }, // batas jumlah foto yang boleh dipilih (0 = tanpa batas), hanya untuk multiple
   deletable: { type: Boolean, default: false } // tampilkan tombol hapus foto dari Media
 });
 
@@ -62,7 +63,7 @@ async function onUpload(e) {
       const url = supabase.storage.from("foto-assets").getPublicUrl(path).data.publicUrl;
       store.undangan.mediaGallery = [{ url, name: f.name }, ...(store.undangan.mediaGallery || [])];
       selected.value = url;
-      if (props.multiple && !selectedMany.value.includes(url)) selectedMany.value = [...selectedMany.value, url];
+      if (props.multiple && !selectedMany.value.includes(url) && !(props.max && selectedMany.value.length >= props.max)) selectedMany.value = [...selectedMany.value, url];
     }
   } catch {
     err.value = "Terjadi kesalahan saat upload.";
@@ -74,7 +75,10 @@ const isSel = (url) => (props.multiple ? selectedMany.value.includes(url) : sele
 const selCount = computed(() => (props.multiple ? selectedMany.value.length : selected.value ? 1 : 0));
 function pick(url) {
   if (!props.multiple) { selected.value = url; return; }
-  selectedMany.value = selectedMany.value.includes(url) ? selectedMany.value.filter((u) => u !== url) : [...selectedMany.value, url];
+  err.value = "";
+  if (selectedMany.value.includes(url)) { selectedMany.value = selectedMany.value.filter((u) => u !== url); return; }
+  if (props.max && selectedMany.value.length >= props.max) { err.value = `Maksimal ${props.max} foto.`; return; }
+  selectedMany.value = [...selectedMany.value, url];
 }
 function removeFromMedia(url) {
   store.undangan.mediaGallery = (store.undangan.mediaGallery || []).filter((m) => m.url !== url);
@@ -135,7 +139,7 @@ const modalUi = {
             <p v-if="!filteredAssets.length" class="mp-empty">Belum ada asset.</p>
           </div>
         </div>
-        <p v-if="multiple" class="mp-hint">{{ selectedMany.length ? `${selectedMany.length} foto dipilih` : "Pilih satu atau lebih foto" }}</p>
+        <p v-if="multiple" class="mp-hint">{{ selectedMany.length ? `${selectedMany.length} foto dipilih${max ? ` (maks. ${max})` : ""}` : `Pilih satu atau lebih foto${max ? ` (maks. ${max})` : ""} — bisa langsung banyak sekaligus` }}</p>
         <p v-if="err" class="mp-err">{{ err }}</p>
       </div>
     </template>
@@ -152,13 +156,13 @@ const modalUi = {
 .mp-body { display: flex; flex-direction: column; gap: 12px; color: #1a2e45; }
 .mp-tabs { display: flex; gap: 8px; }
 .mp-tabs button { flex: 1; height: 36px; border-radius: 10px; border: 1px solid #cbd5e1; background: #fff; font-size: 14px; color: #1a2e45; }
-.mp-tabs button.on { background: #0d9488; border-color: #0d9488; color: #fff; font-weight: 600; }
+.mp-tabs button.on { background: #7ecec4; border-color: #7ecec4; color: #1a2e45; font-weight: 600; }
 .mp-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; max-height: 46vh; overflow-y: auto; }
 .mp-up { aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 1.5px dashed #94a3b8; border-radius: 10px; color: #64748b; font-size: 11px; cursor: pointer; text-align: center; }
 .mp-item { position: relative; aspect-ratio: 1; border-radius: 10px; overflow: hidden; border: 2px solid transparent; background: repeating-conic-gradient(#eef0f3 0% 25%, #fff 0% 50%) 50% / 14px 14px; }
 .mp-item img { width: 100%; height: 100%; object-fit: contain; }
-.mp-item.sel { border-color: #0d9488; }
-.mp-check { position: absolute; top: 4px; right: 4px; width: 20px; height: 20px; border-radius: 999px; background: #0d9488; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; }
+.mp-item.sel { border-color: #7ecec4; }
+.mp-check { position: absolute; top: 4px; right: 4px; width: 20px; height: 20px; border-radius: 999px; background: #7ecec4; color: #1a2e45; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; }
 .mp-cell { position: relative; }
 .mp-cell .mp-item { width: 100%; }
 .mp-del { position: absolute; left: 4px; top: 4px; width: 24px; height: 24px; border-radius: 999px; background: rgba(15, 23, 42, .72); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; }
@@ -170,6 +174,6 @@ const modalUi = {
 .mp-err { color: #dc2626; font-size: 12px; }
 .mp-foot { display: flex; justify-content: flex-end; gap: 10px; width: 100%; }
 .mp-cancel { height: 40px; padding: 0 16px; border-radius: 10px; background: #cbd5e1; color: #1a2e45; font-weight: 600; font-size: 14px; }
-.mp-ok { height: 40px; padding: 0 20px; border-radius: 10px; background: #0d9488; color: #fff; font-weight: 700; font-size: 14px; }
+.mp-ok { height: 40px; padding: 0 20px; border-radius: 10px; background: #7ecec4; color: #1a2e45; font-weight: 700; font-size: 14px; }
 .mp-ok:disabled { opacity: .4; }
 </style>

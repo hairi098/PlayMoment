@@ -26,7 +26,7 @@
   --pm-page: #f5f8fb;
   --pm-surface: #ffffff;
   --pm-teal: #7ecec4;
-  --pm-teal-dark: #149284;
+  --pm-teal-dark: #1a2e45;
   --pm-teal-soft: #e6f7f5;
   --pm-danger: #dc2626;
   --pm-radius: 14px;
@@ -112,7 +112,7 @@
   height: 42px !important;
   min-width: 42px !important;
   min-height: 42px !important;
-  border: 1px solid rgba(40, 184, 168, 0.28) !important;
+  border: 1px solid rgba(126, 206, 196, 0.28) !important;
   border-radius: 50% !important;
   background: var(--pm-teal-soft) !important;
   color: var(--pm-teal-dark) !important;
@@ -203,7 +203,7 @@
 .dashboard-layout:has(.sidebar) .filter-select:focus,
 .dashboard-layout:has(.sidebar) .form-input:focus {
   border-color: var(--pm-teal) !important;
-  box-shadow: 0 0 0 4px rgba(40, 184, 168, 0.12) !important;
+  box-shadow: 0 0 0 4px rgba(126, 206, 196, 0.12) !important;
 }
 
 .dashboard-layout:has(.sidebar) .btn-buat-undangan,
@@ -213,8 +213,8 @@
 .dashboard-layout:has(.sidebar) .btn-edit-full {
   border-radius: 12px !important;
   background: var(--pm-teal) !important;
-  color: #092f2b !important;
-  box-shadow: 0 10px 20px rgba(40, 184, 168, 0.18) !important;
+  color: #1a2e45 !important;
+  box-shadow: 0 10px 20px rgba(126, 206, 196, 0.18) !important;
 }
 
 .dashboard-layout:has(.sidebar) .btn-buat-undangan:hover,
@@ -265,7 +265,7 @@
 }
 
 .user-avatar {
-  background: rgba(40, 184, 168, 0.16) !important;
+  background: rgba(126, 206, 196, 0.16) !important;
 }
 
 .user-greeting {
@@ -275,7 +275,7 @@
 
 .user-paket {
   color: #9be3dc !important;
-  background: rgba(40, 184, 168, 0.12) !important;
+  background: rgba(126, 206, 196, 0.12) !important;
 }
 
 .sidebar-nav {
@@ -299,7 +299,7 @@
 
 .sidebar .nav-item.router-link-active,
 .sidebar .nav-item.router-link-exact-active {
-  background: rgba(40, 184, 168, 0.16) !important;
+  background: rgba(126, 206, 196, 0.16) !important;
   color: #b6f2ec !important;
 }
 
@@ -310,7 +310,7 @@
 .btn-buat {
   border-radius: 12px !important;
   background: var(--pm-teal) !important;
-  color: #092f2b !important;
+  color: #1a2e45 !important;
 }
 
 .btn-logout {
@@ -336,8 +336,8 @@
 
 .bottom-nav .nav-center-circle {
   background: var(--pm-teal) !important;
-  color: #092f2b !important;
-  box-shadow: 0 12px 24px rgba(40, 184, 168, 0.26) !important;
+  color: #1a2e45 !important;
+  box-shadow: 0 12px 24px rgba(126, 206, 196, 0.26) !important;
 }
 
 @media (min-width: 640px) {

@@ -68,7 +68,7 @@ defineProps({
 .app-loading-bar {
   height: 100%;
   width: 40%;
-  background: linear-gradient(90deg, #7ecec4, #2a9d8f);
+  background: #7ecec4;
   border-radius: 99px;
   animation: pm-slide 1.2s ease-in-out infinite;
 }

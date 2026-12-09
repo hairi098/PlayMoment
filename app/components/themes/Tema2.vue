@@ -1816,12 +1816,12 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
 .invitation-root {
   position: fixed;
   inset: 0;
-  background: var(--c-tombol, #5bbfb5);
+  background: var(--c-tombol, #7ecec4);
 }
 
 @media (min-width: 600px) and (max-aspect-ratio: 4/3) {
   .invitation-root {
-    background: var(--c-tombol, #5bbfb5);
+    background: var(--c-tombol, #7ecec4);
   }
 }
 
@@ -2185,7 +2185,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
    ═══════════════════════════════════════════════ */
 :root {
   --c-border: #1a2e45;
-  --c-primary-text: #1a6b5a;
+  --c-primary-text: #1a2e45;
   --c-mempelai-text: #7c3aed;
 }
 

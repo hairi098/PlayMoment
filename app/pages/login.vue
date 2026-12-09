@@ -379,7 +379,7 @@ const handleLogin = async () => {
 .info-alert svg {
   flex-shrink: 0;
   margin-top: 2px;
-  color: #2a9d8f;
+  color: #1a2e45;
 }
 
 /* ── Form ── */
@@ -395,7 +395,7 @@ const handleLogin = async () => {
   margin-top: -4px;
   font-size: 13px;
   font-weight: 600;
-  color: #149284;
+  color: #1a2e45;
   text-decoration: none;
 }
 .forgot-link:hover {

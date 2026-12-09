@@ -266,7 +266,7 @@ const statusBadge = computed(() => {
 /* ===== HERO ===== */
 .ty-hero {
   position: relative;
-  background: linear-gradient(135deg, #1eac99 0%, #14857a 100%);
+  background: #7ecec4;
   border-radius: 0 0 28px 28px;
   padding: 48px 24px 60px;
   text-align: center;
@@ -321,7 +321,7 @@ const statusBadge = computed(() => {
   z-index: 1;
 }
 .hero-check-icon svg {
-  color: #1eac99;
+  color: #1a2e45;
 }
 
 @keyframes pulseRing {
@@ -382,7 +382,7 @@ const statusBadge = computed(() => {
   color: #1a2e45;
 }
 .brand-moment {
-  color: #1eac99;
+  color: #1a2e45;
 }
 .card-meta {
   display: flex;
@@ -485,7 +485,7 @@ const statusBadge = computed(() => {
   color: #059669;
 }
 .kode-unik {
-  color: #1eac99;
+  color: #1a2e45;
 }
 .promo-tag {
   background: #ecfdf5;
@@ -514,7 +514,7 @@ const statusBadge = computed(() => {
 .total-val {
   font-size: 18px;
   font-weight: 900;
-  color: #1eac99;
+  color: #1a2e45;
 }
 
 /* Status Badges */
@@ -606,8 +606,8 @@ const statusBadge = computed(() => {
   gap: 10px;
   width: 100%;
   padding: 16px;
-  background: linear-gradient(135deg, #1eac99 0%, #14857a 100%);
-  color: #fff;
+  background: #7ecec4;
+  color: #1a2e45;
   border: none;
   border-radius: 16px;
   font-size: 16px;
@@ -618,7 +618,7 @@ const statusBadge = computed(() => {
   transition:
     opacity 0.2s,
     transform 0.1s;
-  box-shadow: 0 6px 20px rgba(30, 172, 153, 0.35);
+  box-shadow: 0 6px 20px rgba(126, 206, 196, 0.35);
   letter-spacing: -0.2px;
 }
 .btn-login:hover {
@@ -635,7 +635,7 @@ const statusBadge = computed(() => {
   margin: 14px 0 0;
 }
 .wa-link {
-  color: #1eac99;
+  color: #1a2e45;
   font-weight: 700;
   text-decoration: none;
 }

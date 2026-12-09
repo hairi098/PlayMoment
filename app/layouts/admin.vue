@@ -269,9 +269,9 @@ async function handleLogout() {
 }
 .al-user-avatar {
   width: 38px; height: 38px; border-radius: 50%;
-  background: linear-gradient(135deg, #7ecec4, #2a9d8f);
+  background: #7ecec4;
   display: flex; align-items: center; justify-content: center;
-  font-size: 15px; font-weight: 800; color: #fff; flex-shrink: 0;
+  font-size: 15px; font-weight: 800; color: #1a2e45; flex-shrink: 0;
 }
 .al-user-name { font-size: 13px; font-weight: 700; color: #fff; margin: 0 0 3px; }
 .al-user-role {
@@ -371,10 +371,10 @@ async function handleLogout() {
 .al-profile-wrap { position: relative; }
 .al-profile-btn {
   width: 36px; height: 36px; border-radius: 50%;
-  background: linear-gradient(135deg, #7ecec4, #2a9d8f);
+  background: #7ecec4;
   border: none; cursor: pointer;
   display: flex; align-items: center; justify-content: center;
-  font-size: 14px; font-weight: 800; color: #fff;
+  font-size: 14px; font-weight: 800; color: #1a2e45;
 }
 .al-profile-btn:hover { opacity: .88; }
 .al-profile-initial { pointer-events: none; }
@@ -389,9 +389,9 @@ async function handleLogout() {
 .al-pd-header { display: flex; align-items: center; gap: 10px; padding: 14px 16px; }
 .al-pd-avatar {
   width: 36px; height: 36px; border-radius: 50%;
-  background: linear-gradient(135deg, #7ecec4, #2a9d8f);
+  background: #7ecec4;
   display: flex; align-items: center; justify-content: center;
-  font-size: 14px; font-weight: 800; color: #fff; flex-shrink: 0;
+  font-size: 14px; font-weight: 800; color: #1a2e45; flex-shrink: 0;
 }
 .al-pd-role { font-size: 10px; font-weight: 700; color: #7ecec4; text-transform: uppercase; letter-spacing: .5px; margin: 0 0 2px; }
 .al-pd-name { font-size: 13px; font-weight: 700; color: #1a2e45; margin: 0 0 1px; }

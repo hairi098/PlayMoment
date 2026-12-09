@@ -231,7 +231,7 @@ const hapus = (p) => { if (confirm(`Hapus pesanan #${p.id}?`)) accountStore.dele
 .pes-chip-lbl { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.4px; }
 .pes-inv { font-size:10px; font-weight:700; color:#9ca3af; background:#f0f4f8; padding:2px 7px; border-radius:5px; display:inline-block; margin-top:3px; }
 .pes-paid { font-size:10px; font-weight:700; color:#166534; background:rgba(104,211,145,.15); padding:2px 7px; border-radius:5px; display:inline-block; margin-top:3px; }
-.pes-paket { font-size:11px; font-weight:700; background:rgba(126,206,196,.15); color:#0a7060; padding:3px 10px; border-radius:20px; white-space:nowrap; }
+.pes-paket { font-size:11px; font-weight:700; background:rgba(126,206,196,.15); color:#1a2e45; padding:3px 10px; border-radius:20px; white-space:nowrap; }
 .pes-pagination { display:flex; align-items:center; justify-content:space-between; padding:14px 20px; border-top:1px solid #e8edf3; flex-wrap:wrap; gap:10px; }
 .pes-pg { width:32px; height:32px; border-radius:8px; border:1.5px solid #e8edf3; background:#fff; font-size:13px; font-weight:700; cursor:pointer; color:#1a2e45; font-family:inherit; transition:all .15s; }
 .pes-pg:hover:not(:disabled) { border-color:#7ecec4; color:#7ecec4; }

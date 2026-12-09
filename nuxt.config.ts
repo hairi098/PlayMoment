@@ -29,6 +29,8 @@ export default defineNuxtConfig({
     sessionSecret: process.env.SESSION_SECRET || "",
     public: {
       siteUrl: process.env.NUXT_PUBLIC_SITE_URL || "https://playmoment.id",
+      // Google Fonts API (opsional) — kunci diisi lewat .env
+      googleFontsKey: process.env.NUXT_PUBLIC_GOOGLE_FONTS_KEY || "",
     },
   },
 

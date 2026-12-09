@@ -128,7 +128,7 @@ const modalUi = {
 .lp-grid { display: grid; gap: 20px 14px; justify-content: center; margin: 0 auto; }
 .lp-card { display: flex; flex-direction: column; align-items: center; gap: 6px; background: none; border: none; padding: 0; cursor: pointer; text-align: center; }
 .lp-thumb { position: relative; display: block; overflow: hidden; border-radius: 12px; border: 1px solid #e2e8f0; background: #fff; box-shadow: 0 2px 10px rgba(15, 23, 42, 0.1); transition: box-shadow 0.15s, border-color 0.15s, transform 0.15s; }
-.lp-card:hover .lp-thumb, .lp-card:focus-visible .lp-thumb { border-color: #0d9488; box-shadow: 0 0 0 2px rgba(13, 148, 136, 0.3), 0 6px 18px rgba(15, 23, 42, 0.16); transform: translateY(-2px); }
+.lp-card:hover .lp-thumb, .lp-card:focus-visible .lp-thumb { border-color: #7ecec4; box-shadow: 0 0 0 2px rgba(126, 206, 196, 0.3), 0 6px 18px rgba(15, 23, 42, 0.16); transform: translateY(-2px); }
 /* desain diam: tidak bisa diklik & tanpa animasi apa pun di dalam thumbnail */
 .lp-stage { display: block; position: relative; overflow: hidden; pointer-events: none; }
 .lp-stage :deep(*) { animation: none !important; transition: none !important; }
@@ -136,7 +136,7 @@ const modalUi = {
 .lp-filter { position: sticky; bottom: 0; z-index: 5; display: flex; align-items: center; gap: 12px; background: #fff; border-top: 1px solid #e2e8f0; padding: 12px 16px; box-shadow: 0 -4px 12px rgba(15, 23, 42, 0.06); }
 .lp-filter-lbl { font-size: 13px; font-weight: 600; color: #1a2e45; flex-shrink: 0; }
 .lp-select { flex: 1; min-width: 0; height: 42px; border: 1px solid #cbd5e1; border-radius: 12px; padding: 0 12px; font-size: 14px; color: #1a2e45; background: #fff; cursor: pointer; }
-.lp-select:focus { outline: none; border-color: #0d9488; box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.2); }
+.lp-select:focus { outline: none; border-color: #7ecec4; box-shadow: 0 0 0 3px rgba(126, 206, 196, 0.2); }
 .lp-more { text-align: center; font-size: 12px; color: #94a3b8; padding: 18px 0 4px; }
 .lp-name { font-size: 13px; font-weight: 600; color: #1a2e45; line-height: 1.25; }
 .lp-tag { font-size: 11px; color: #64748b; margin-top: -3px; }

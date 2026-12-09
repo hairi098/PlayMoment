@@ -52,8 +52,8 @@ const modalUi = {
 .pi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; max-height: 52vh; overflow-y: auto; }
 .pi-item { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 10px 2px; border: 1px solid #e2e8f0; border-radius: 12px; background: #fff; color: #1a2e45; font-size: 22px; }
 .pi-item span { font-size: 10px; line-height: 1.1; text-align: center; color: #64748b; }
-.pi-item.on { border-color: #0d9488; background: #e6f4f1; color: #0d9488; }
-.pi-item.on span { color: #0d9488; font-weight: 600; }
+.pi-item.on { border-color: #7ecec4; background: #e6f4f1; color: #1a2e45; }
+.pi-item.on span { color: #1a2e45; font-weight: 600; }
 .pi-foot { display: flex; justify-content: flex-end; width: 100%; }
-.pi-close { height: 40px; padding: 0 20px; border-radius: 10px; background: #0d9488; color: #fff; font-weight: 700; font-size: 14px; }
+.pi-close { height: 40px; padding: 0 20px; border-radius: 10px; background: #7ecec4; color: #1a2e45; font-weight: 700; font-size: 14px; }
 </style>

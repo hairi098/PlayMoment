@@ -124,7 +124,7 @@ const recentOrders = computed(() => [...accountStore.orders].slice(0, 8))
 
 .td-mono { font-weight:700; color:#7ecec4; font-family:monospace; }
 .td-user { display:flex; align-items:center; gap:10px; }
-.td-av { width:32px; height:32px; border-radius:50%; background:linear-gradient(135deg,#7ecec4,#2a9d8f); display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:700; color:#fff; flex-shrink:0; }
+.td-av { width:32px; height:32px; border-radius:50%; background:#7ecec4; display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:700; color:#1a2e45; flex-shrink:0; }
 .td-nm { font-size:13px; font-weight:700; color:#1a2e45; margin:0 0 1px; white-space:nowrap; }
 .td-sub { font-size:11px; color:#9ca3af; margin:0; white-space:nowrap; }
 .td-empty { text-align:center; color:#a0aec0; padding:24px; font-size:13px; }

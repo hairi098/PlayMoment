@@ -221,7 +221,7 @@ const modalUi = {
 .shv-hl { overflow: hidden; pointer-events: none; color: #e2e8f0; }
 .shv-hl code { font: inherit; }
 .shv-code { overflow: auto; resize: none; background: transparent; color: transparent; caret-color: #fff; outline: none; }
-.shv-code::selection { background: rgba(45, 212, 191, .35); }
+.shv-code::selection { background: rgba(126, 206, 196, .35); }
 .shv-hl :deep(.t-tag) { color: #f472b6; }
 .shv-hl :deep(.t-attr) { color: #fbbf24; }
 .shv-hl :deep(.t-data) { color: #7dd3fc; }
@@ -231,10 +231,10 @@ const modalUi = {
 .shv-empty { padding: 40px 0; text-align: center; font-size: 13px; color: #64748b; }
 .shv-warn { margin: 0; padding: 8px 12px 8px 28px; border-radius: 10px; background: #fef3c7; color: #92400e; font-size: 12px; line-height: 1.5; }
 .shv-hint { margin: 0; font-size: 12px; line-height: 1.5; color: #64748b; }
-.shv-hint code { color: #0f766e; font-size: 11px; }
+.shv-hint code { color: #1a2e45; font-size: 11px; }
 .shv-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 .shv-meta { margin-right: auto; font-size: 12px; color: #64748b; }
-.shv-btn { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border-radius: 10px; background: #0d9488; color: #fff; font-size: 13px; font-weight: 600; }
+.shv-btn { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border-radius: 10px; background: #7ecec4; color: #1a2e45; font-size: 13px; font-weight: 600; }
 .shv-btn:disabled { opacity: .45; cursor: not-allowed; }
 .shv-btn.ghost { background: #fff; color: #1a2e45; border: 1px solid #cbd5e1; }
 </style>

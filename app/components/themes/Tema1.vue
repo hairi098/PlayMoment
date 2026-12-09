@@ -4,6 +4,8 @@ import { useUndanganStore } from "@/stores/useUndanganStore";
 import { useAccountStore } from "@/stores/useAccountStore";
 import LayoutPicker from "./LayoutPicker.vue";
 import { PAGE_FONT_URL } from "~/utils/page-defaults";
+import { ensureFontValue } from "~/utils/page-fonts";
+import { fxCssProps, cssColorToHex } from "~/utils/text-fx";
 import { templatesFor, plainPage, isTplKey, effectiveLayout } from "~/utils/section-templates";
 import SectionTemplate from "./SectionTemplate.vue";
 import SectionQuotes from "./SectionQuotes.vue";
@@ -1257,12 +1259,18 @@ function applyStyle(el: any, spec: any) {
   const st = typeof spec === "string" && m ? m[spec] : null;
   if (!st) return;
   const set = (p: string, v: string) => { el.style.setProperty(p, v); el.__styled.push(p); };
-  if (st.font) set("font-family", st.font);
+  if (st.font) { ensureFontValue(st.font, !!st.bold); set("font-family", st.font); } // muat Google Font yang tersimpan (preview & tamu)
   if (st.size) set("font-size", `${Number(st.size)}px`);
   if (st.color) set("color", st.color);
   if (st.bold !== undefined) set("font-weight", st.bold ? "700" : "400");
   if (st.italic !== undefined) set("font-style", st.italic ? "italic" : "normal");
   if (st.align) set("text-align", st.align);
+  if (st.fx) { // efek teks (Bersinar, Neon, Kerangka, dst) — dipasang SETELAH warna supaya Berongga/Neon bisa menimpa color
+    const cs = getComputedStyle(el);
+    const ta = st.align || cs.textAlign;
+    const fx = fxCssProps({ ...st, color: st.color || cssColorToHex(cs.color), align: ta === "right" || ta === "end" ? "right" : ta === "left" || ta === "start" ? "left" : "center" });
+    Object.entries(fx).forEach(([k, v]) => set(k, v as string));
+  }
   if (Number(st.mt) > 0) set("margin-top", `${Number(st.mt)}px`);
   if (st.anim && /^[A-Za-z]{2,32}$/.test(st.anim)) {
     void el.offsetWidth; // paksa animasi mulai ulang saat diubah
@@ -3606,12 +3614,12 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
 .invitation-root {
   position: fixed;
   inset: 0;
-  background: var(--c-tombol, #5bbfb5);
+  background: var(--c-tombol, #7ecec4);
 }
 
 @media (min-width: 600px) and (max-aspect-ratio: 4/3) {
   .invitation-root {
-    background: var(--c-tombol, #5bbfb5);
+    background: var(--c-tombol, #7ecec4);
   }
 }
 
@@ -3976,7 +3984,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
    ═══════════════════════════════════════════════ */
 :root {
   --c-border: #1a2e45;
-  --c-primary-text: #1a6b5a;
+  --c-primary-text: #1a2e45;
   --c-mempelai-text: #7c3aed;
 }
 

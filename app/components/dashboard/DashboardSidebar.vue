@@ -247,8 +247,8 @@ function getInitials(name) {
   flex-shrink: 0;
 }
 .user-avatar-initials {
-  background: linear-gradient(135deg, #7ecec4, #2a9d8f);
-  color: #fff;
+  background: #7ecec4;
+  color: #1a2e45;
   font-size: 14px;
   font-weight: 800;
   letter-spacing: 0.5px;
@@ -329,8 +329,7 @@ function getInitials(name) {
   transition: background 0.2s;
 }
 .btn-buat:hover {
-  background: #6abfb4;
-}
+  background: #7ecec4; filter: brightness(0.94); }
 
 .btn-logout {
   display: flex;

@@ -46,10 +46,10 @@ definePageMeta({ ssr: false });
 useHead({
   style: [{
     innerHTML: `
-      html, body { margin:0; padding:0; background:#5bbfb5; }
+      html, body { margin:0; padding:0; background:#7ecec4; }
       #preview-init-loading {
         position: fixed; inset: 0; z-index: 9999;
-        background: #5bbfb5;
+        background: #7ecec4;
         display: flex; align-items: center; justify-content: center;
         transition: background 0.3s ease;
       }
@@ -245,7 +245,7 @@ onMounted(async () => {
   }
 
   // ✅ Update warna loading background agar serasi dengan tema
-  const tombol = store.customColors?.tombol || '#5bbfb5';
+  const tombol = store.customColors?.tombol || '#7ecec4';
   const el = document.getElementById('preview-init-loading');
   if (el) {
     el.style.background = tombol;

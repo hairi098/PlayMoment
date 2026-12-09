@@ -189,6 +189,20 @@
             />
           </ClientOnly>
         </div>
+        <!-- Custom Colors: tepat di bawah tampilan visual; ketuk → modal dengan preview langsung -->
+        <button type="button" class="ve-colorbar" data-tour="colors" @click="colorOpen = true">
+          <span class="ve-colorbar-dots" aria-hidden="true">
+            <i v-for="c in customColors" :key="c.key" :class="{ off: !isColorOn(c.key) }" :style="isColorOn(c.key) ? { background: store.customColors[c.key] } : null" />
+          </span>
+          <span class="ve-colorbar-txt">
+            <b>Custom Colors</b>
+            <small>Tombol, heading modal, efek &amp; border</small>
+          </span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+        </button>
+        <Transition name="color-saved">
+          <div v-if="warnaSaved" class="ep-color-saved-notice ve-colorbar-note">Warna berhasil disimpan!</div>
+        </Transition>
         <div class="ve-chips">
           <span class="ve-chips-label">Pengaturan:</span>
           <button class="ve-chip" @click="musikOpen = true">Musik</button>
@@ -1095,6 +1109,7 @@
         v-model:open="bgcOpen"
         fx
         hide-apply-all
+        show-save
         :page="bgcPage"
         @set-fx="bgcFx"
         @pick-slide="bgcPickSlide"
@@ -1103,69 +1118,32 @@
         @use-main="bgcUseMain"
         @use-custom="bgcUseCustom"
         @remove-custom="bgcRemove"
+        @save="bgcSave"
       />
-      <MediaPicker v-if="!isPageType" v-model:open="bgcPickerOpen" @select="bgcPicked" />
+      <MediaPicker v-if="!isPageType" v-model:open="bgcPickerOpen" :multiple="bgcTarget === 'slide'" :max="bgcMax" @select="bgcPicked" @select-many="bgcPickedMany" />
 
-      <!-- ── CUSTOM COLORS ── -->
-      <div v-if="!isPageType" class="ep-colors-card">
+      <!-- ── CUSTOM COLORS ── (tampilan visual: tombolnya ada tepat di bawah tampilan visual; tampilan daftar: kartu ini) -->
+      <div v-if="!isPageType && !veActive" class="ep-colors-card">
         <h3 class="ep-colors-title">Custom Colors Undangan</h3>
-        <div class="ep-colors-grid">
-          <label v-for="c in customColors" :key="c.key" class="ep-color-item" :class="{ 'ep-color-off': !isColorOn(c.key) }">
-            <input
-              type="color"
-              class="ep-color-input"
-              :disabled="!isColorOn(c.key)"
-              :value="store.customColors[c.key] || '#000000'"
-              @input="store.customColors[c.key] = $event.target.value"
-            />
-            <span
-              class="ep-color-dot"
-              :style="isColorOn(c.key) ? { background: store.customColors[c.key] } : null"
-            ></span>
-            <span class="ep-color-lbl">
-              {{ c.label }}
-              <small v-if="!isColorOn(c.key)" class="ep-color-sub">Nonaktif · tanpa warna</small>
-            </span>
-            <button
-              type="button"
-              class="ep-toggle ep-toggle-sm ep-color-tog"
-              :class="{ 'ep-toggle-on': isColorOn(c.key) }"
-              :title="isColorOn(c.key) ? 'Nonaktifkan warna ini' : 'Aktifkan warna ini'"
-              :aria-pressed="isColorOn(c.key)"
-              @click.prevent.stop="toggleColor(c.key)"
-            >
-              <span class="ep-toggle-knob"></span>
-            </button>
-          </label>
-        </div>
+        <button type="button" class="ve-colorbar ve-colorbar-flat" @click="colorOpen = true">
+          <span class="ve-colorbar-dots" aria-hidden="true">
+            <i v-for="c in customColors" :key="c.key" :class="{ off: !isColorOn(c.key) }" :style="isColorOn(c.key) ? { background: store.customColors[c.key] } : null" />
+          </span>
+          <span class="ve-colorbar-txt">
+            <b>Atur warna</b>
+            <small>Ada preview langsung di dalamnya</small>
+          </span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+        </button>
         <a href="#" class="ep-colors-tutorial" @click.prevent="startTour('warna')">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M10 8.5l5 3.5-5 3.5z" /></svg>
           Lihat tutorial
         </a>
-        <button type="button" class="ep-save-btn" @click="simpanWarna">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5" /></svg>
-          Simpan Perubahan
-        </button>
         <Transition name="color-saved">
-          <div v-if="warnaSaved" class="ep-color-saved-notice">
-            <svg
-              width="16"
-              height="16"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              stroke-width="2.5"
-            >
-              <path
-                d="M20 6L9 17l-5-5"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
-            </svg>
-            Warna berhasil disimpan!
-          </div>
+          <div v-if="warnaSaved" class="ep-color-saved-notice">Warna berhasil disimpan!</div>
         </Transition>
       </div>
+      <ColorCustomModal v-if="!isPageType" v-model:open="colorOpen" @save="simpanWarna" />
 
       <!-- ── WATERMARK — satu kartu, dipakai di Editor 1 & Editor 2 ── -->
       <section class="ep-wm-section" aria-labelledby="ep-wm-title">
@@ -1897,7 +1875,8 @@
     <!-- ══ MODAL: Media (tampilan sama dengan editor halaman) ══ -->
     <MediaPicker
       v-model:open="galleryMediaOpen"
-      :multiple="galleryMediaTarget === null"
+      multiple
+      :max="galleryMediaMax"
       deletable
       @select="onGalleryPicked"
       @select-many="onGalleryPickedMany"
@@ -2078,7 +2057,7 @@
           <!-- Link -->
           <section class="kirim-section-card" style="border: 1px solid #e5e7eb; border-radius: 14px; padding: 14px; background: #fff; margin-bottom: 12px;">
             <p class="kirim-card-title" style="font-size: 14px; font-weight: 800; color: #1a2e45; margin: 0 0 10px;">Link Undangan</p>
-            <a :href="undanganLink" target="_blank" rel="noopener" class="kirim-link-url" style="display: block; font-size: 12px; color: #0a7060; font-weight: 600; word-break: break-all; margin-bottom: 10px;">
+            <a :href="undanganLink" target="_blank" rel="noopener" class="kirim-link-url" style="display: block; font-size: 12px; color: #1a2e45; font-weight: 600; word-break: break-all; margin-bottom: 10px;">
               {{ undanganLink }}
             </a>
             <input
@@ -2089,7 +2068,7 @@
               style="margin-bottom: 10px;"
             />
             <div class="kirim-link-actions" style="display: flex; gap: 10px; flex-wrap: wrap;">
-              <button type="button" class="btn-outline" style="background: #fff; border: 1.5px solid #7ecec4; color: #0a7060; flex: 1; border-radius: 10px; font-size: 13px; font-weight: 700; padding: 10px 16px; cursor: pointer;" @click="shareUndangan">
+              <button type="button" class="btn-outline" style="background: #fff; border: 1.5px solid #7ecec4; color: #1a2e45; flex: 1; border-radius: 10px; font-size: 13px; font-weight: 700; padding: 10px 16px; cursor: pointer;" @click="shareUndangan">
                 Share
               </button>
               <button type="button" class="btn-primary" style="background: #7ecec4; color: #1a2e45; flex: 1; border-radius: 10px; font-size: 13px; font-weight: 700; padding: 10px 16px; cursor: pointer; border: none;" @click="copyLink()">
@@ -2102,7 +2081,7 @@
           <section class="kirim-section-card" style="border: 1px solid #e5e7eb; border-radius: 14px; padding: 14px; background: #fff; margin-bottom: 12px;">
             <div class="kirim-card-head" style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px;">
               <p class="kirim-card-title" style="font-size: 14px; font-weight: 800; color: #1a2e45; margin: 0;">Template Pesan</p>
-              <button type="button" class="btn-text" style="background: none; color: #0a7060; padding: 4px 8px; border: none; font-size: 13px; font-weight: 700; cursor: pointer;" @click="openTemplateModal">
+              <button type="button" class="btn-text" style="background: none; color: #1a2e45; padding: 4px 8px; border: none; font-size: 13px; font-weight: 700; cursor: pointer;" @click="openTemplateModal">
                 Edit Template
               </button>
             </div>
@@ -2134,7 +2113,7 @@
               style="display: none;"
               @change="handleImportFile"
             />
-            <button type="button" class="btn-outline" style="background: #fff; border: 1.5px solid #7ecec4; color: #0a7060; flex: 1; border-radius: 10px; font-size: 13px; font-weight: 700; padding: 10px 16px; cursor: pointer;" @click="triggerImport">
+            <button type="button" class="btn-outline" style="background: #fff; border: 1.5px solid #7ecec4; color: #1a2e45; flex: 1; border-radius: 10px; font-size: 13px; font-weight: 700; padding: 10px 16px; cursor: pointer;" @click="triggerImport">
               Impor (.txt / .csv)
             </button>
             <button type="button" class="btn-primary" style="background: #7ecec4; color: #1a2e45; flex: 1; border-radius: 10px; font-size: 13px; font-weight: 700; padding: 10px 16px; cursor: pointer; border: none;" @click="openTamuModal">
@@ -2211,7 +2190,7 @@
                   {{ statusLabel(tamu) }}
                 </span>
                 <div class="kirim-tamu-btns" style="display: flex; gap: 4px;">
-                  <button type="button" class="btn-icon" style="width: 34px; height: 34px; border: 1px solid #e5e7eb; border-radius: 8px; background: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; color: #0a7060;" title="Kirim WA" @click="kirimKeSatu(tamu)">
+                  <button type="button" class="btn-icon" style="width: 34px; height: 34px; border: 1px solid #e5e7eb; border-radius: 8px; background: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; color: #1a2e45;" title="Kirim WA" @click="kirimKeSatu(tamu)">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                       <line x1="22" y1="2" x2="11" y2="13" />
                       <polygon points="22 2 15 22 11 13 2 9 22 2" />
@@ -2350,7 +2329,9 @@ import SectionQuotes from "~/components/themes/SectionQuotes.vue";
 import LayoutPicker from "~/components/themes/LayoutPicker.vue";
 import MediaPicker from "~/components/editor/MediaPicker.vue";
 import PageBgModal from "~/components/editor/PageBgModal.vue";
+import { fillGallerySlots, gallerySlotRoom } from "~/utils/page-defaults";
 import SectionGallery from "~/components/themes/SectionGallery.vue";
+import ColorCustomModal from "~/components/editor/ColorCustomModal.vue";
 import { templatesFor, plainPage, isTplKey, effectiveLayout } from "~/utils/section-templates";
 import { EFFECT_SOUNDS, TYPING_SOUNDS, soundPick, setSoundPick, sharedAudioContext, playEffect, playTyping } from "~/utils/sound-presets";
 import { TOUR_TOPICS, TOUR_SEEN_KEY, topicsFor } from "~/config/editor-tours";
@@ -2730,6 +2711,11 @@ function restoreAllEls() {
 }
 function onVisualEditImage(field) {
   const f = String(field || "");
+  // Klik background cover (Tema 1) → buka editor background (Bg Utama / Bg Custom / overlay / slideshow), bukan langsung Media
+  if (f === "fotoCouple") {
+    bgcOpen.value = true;
+    return;
+  }
   if (f.startsWith("lovestory:")) {
     const idx = Number(f.split(":")[1]);
     const items = store.sectionContents?.lovestory?.items || [];
@@ -4377,7 +4363,26 @@ function onImageUrlInput() {
 // Hasil dari MediaPicker (tampilan Media yang sama dengan editor halaman)
 function onImagePicked(url) { mediaSelected.value = url; saveImage(); }
 function onGalleryPicked(url) { mediaSelected.value = url; saveGalleryMedia(); }
-function onGalleryPickedMany(urls) { galleryMultiSelect.value = urls; saveGalleryMedia(); }
+// Galeri: pilih banyak foto sekaligus. Klik satu slot → foto pertama mengganti slot itu, sisanya mengisi slot kosong lain.
+const GALERI_MAX = 8;
+const galleryMediaMax = computed(() => {
+  const t = galleryMediaTarget.value;
+  if (t === null || t === undefined) return 0;
+  return gallerySlotRoom(store.undangan.galeri || [], t, GALERI_MAX);
+});
+function onGalleryPickedMany(urls) {
+  const list = (urls || []).filter(Boolean);
+  if (!list.length) return;
+  const t = galleryMediaTarget.value;
+  if (t === null || t === undefined) { galleryMultiSelect.value = list; saveGalleryMedia(); return; }
+  const base = [...(store.undangan.galeri || [])];
+  const count = Math.max(GALERI_MAX, base.length);
+  store.undangan.galeri = fillGallerySlots(base, t, list, count);
+  persistEditorSnapshot();
+  galleryMediaOpen.value = false;
+  galleryMultiSelect.value = [];
+  mediaSelected.value = "";
+}
 
 function saveImage() {
   const { target } = imageModal;
@@ -4500,6 +4505,7 @@ const customColors = [
 ];
 
 const warnaSaved = ref(false);
+const colorOpen = ref(false);
 // ── Background cover editor 1 (disimpan di store.sectionContents.bgCustom → ikut autosave & preview)
 // Isi: custom, active, overlayColor, overlayAlpha, slideOn, slides[], slideFx, slideSec
 const bgcOpen = ref(false);
@@ -4522,6 +4528,12 @@ const bgcPage = computed(() => {
     }
   };
 });
+function bgcSave() {
+  // Simpan background cover langsung ke DB (tidak tunggu autosave), lalu tutup modal
+  persistEditorSnapshot();
+  bgcOpen.value = false;
+  showToast("✅ Background cover tersimpan");
+}
 function bgcFx(patch) { Object.assign(bgcData(), patch); }
 function bgcUseMain() { bgcData().active = false; }
 function bgcUseCustom() { const b = bgcData(); if (b.custom) b.active = true; }
@@ -4548,6 +4560,15 @@ function bgcPicked(url) {
     b.custom = url;
     b.active = true;
   }
+}
+// Slideshow: pilih banyak foto sekaligus dari Media (maks. 8 foto)
+const bgcMax = computed(() => Math.max(1, 8 - ((store.sectionContents.bgCustom && store.sectionContents.bgCustom.slides) || []).length));
+function bgcPickedMany(urls) {
+  const list = (urls || []).filter(Boolean);
+  if (!list.length) return;
+  const b = bgcData();
+  b.slides = [...(b.slides || []), ...list].slice(0, 8);
+  b.slideOn = true;
 }
 watch(bgcPickerOpen, (v) => {
   if (!v) setTimeout(() => { bgcOpen.value = true; }, 220);
@@ -4920,7 +4941,7 @@ async function simpanPengaturan() {
   gap: 14px;
   padding: 40px 36px;
   text-align: center;
-  background: #5bbfb5;
+  background: #7ecec4;
   border-radius: 24px;
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
   min-width: 260px;
@@ -5161,15 +5182,15 @@ async function simpanPengaturan() {
   color: #374151;
   transition: all 0.15s;
   box-shadow:
-    0 4px 0 #5bbdb3,
+    0 4px 0 #7ecec4,
     0 6px 12px rgba(126, 206, 196, 0.25);
 }
 .ep-sc-item:hover {
   background: #ffffff;
-  border-color: #5bbdb3;
+  border-color: #7ecec4;
   transform: translateY(2px);
   box-shadow:
-    0 2px 0 #5bbdb3,
+    0 2px 0 #7ecec4,
     0 4px 8px rgba(126, 206, 196, 0.2);
 }
 .ep-sc-ico {
@@ -5312,7 +5333,7 @@ async function simpanPengaturan() {
   box-shadow: 0 2px 8px rgba(126, 206, 196, 0.22);
 }
 .ep-color-item:focus-within {
-  border-color: #5bbdb3;
+  border-color: #7ecec4;
   box-shadow: 0 0 0 3px rgba(126, 206, 196, 0.3);
 }
 .ep-color-input {
@@ -5349,7 +5370,7 @@ async function simpanPengaturan() {
   align-items: center;
   gap: 6px;
   font-size: 12.5px;
-  color: #2f8f85;
+  color: #1a2e45;
   font-weight: 700;
   margin-bottom: 14px;
   padding: 6px 12px;
@@ -5450,8 +5471,8 @@ async function simpanPengaturan() {
 .ep-acc-item.ep-sec-off .ep-acc-head {
   opacity: 0.55;
 }
-.ep-acc-item.ep-acc-over { box-shadow: 0 -3px 0 #0d9488; }
-.ep-acc-item.ep-acc-over-end { box-shadow: 0 3px 0 #0d9488; }
+.ep-acc-item.ep-acc-over { box-shadow: 0 -3px 0 #7ecec4; }
+.ep-acc-item.ep-acc-over-end { box-shadow: 0 3px 0 #7ecec4; }
 .ep-acc-item.ep-acc-dragging {
   position: relative;
   z-index: 20;
@@ -5613,7 +5634,7 @@ async function simpanPengaturan() {
   cursor: grab;
   transition: all 0.15s;
   box-shadow:
-    0 4px 0 #5bbdb3,
+    0 4px 0 #7ecec4,
     0 6px 16px rgba(126, 206, 196, 0.2);
   height: 137px;
   position: relative;
@@ -5621,11 +5642,11 @@ async function simpanPengaturan() {
   box-sizing: border-box;
 }
 .ep-sec-card:hover {
-  border-color: #5bbdb3;
+  border-color: #7ecec4;
   background: #f9fffe;
   transform: translateY(2px);
   box-shadow:
-    0 2px 0 #5bbdb3,
+    0 2px 0 #7ecec4,
     0 4px 8px rgba(126, 206, 196, 0.15);
 }
 .ep-sec-card.ep-sec-off {
@@ -5696,7 +5717,7 @@ async function simpanPengaturan() {
 /* ── WATERMARK ── */
 .ep-wm-section { margin: 12px 16px 0; background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 16px; box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05); }
 .ep-wm-head { display: flex; align-items: flex-start; gap: 12px; }
-.ep-wm-ico { width: 36px; height: 36px; border-radius: 10px; background: #eef7f6; color: #2f8f85; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.ep-wm-ico { width: 36px; height: 36px; border-radius: 10px; background: #eef7f6; color: #1a2e45; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .ep-wm-title { font-size: 14px; font-weight: 800; color: #1a2e45; margin: 0; }
 .ep-wm-sub { font-size: 12px; color: #6b7c7a; margin: 2px 0 0; line-height: 1.4; }
 .ep-wm-list { list-style: none; margin: 12px 0 0; padding: 0; }
@@ -5739,7 +5760,7 @@ async function simpanPengaturan() {
 }
 .ep-music-ganti-btn {
   background: #e0f7f4;
-  color: #0f766e;
+  color: #1a2e45;
   border: none;
   border-radius: 6px;
   padding: 4px 10px;
@@ -5781,7 +5802,7 @@ async function simpanPengaturan() {
 }
 .ep-btn-outline:hover {
   border-color: #7ecec4;
-  color: #0f766e;
+  color: #1a2e45;
 }
 .ep-btn-primary {
   flex: 1;
@@ -5999,7 +6020,7 @@ async function simpanPengaturan() {
   align-items: center;
   gap: 6px;
   font-size: 11px;
-  color: #80cbc4;
+  color: #7ecec4;
   cursor: pointer;
 }
 .wa-preview-text {
@@ -6110,14 +6131,14 @@ async function simpanPengaturan() {
 .mz-status-label { font-size: 11px; font-weight: 700; letter-spacing: 0.4px; text-transform: uppercase; opacity: 0.7; }
 .mz-status-now { font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mz-search { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px; border: 1.5px solid #e2e8f0; border-radius: 12px; background: #fff; color: #94a3b8; transition: border-color 0.15s, box-shadow 0.15s; }
-.mz-search:focus-within { border-color: #7ecec4; box-shadow: 0 0 0 3px rgba(126, 206, 196, 0.25); color: #0d9488; }
+.mz-search:focus-within { border-color: #7ecec4; box-shadow: 0 0 0 3px rgba(126, 206, 196, 0.25); color: #1a2e45; }
 .mz-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: 14px; color: #1a2e45; -webkit-appearance: none; appearance: none; }
 .mz-search input::placeholder { color: #94a3b8; }
 .mz-search input::-webkit-search-cancel-button { display: none; }
 .mz-search-clear { width: 22px; height: 22px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; background: #e2e8f0; color: #475569; flex-shrink: 0; }
 .mz-search-clear:hover { background: #cbd5e1; }
 .mz-meta { display: flex; justify-content: space-between; align-items: center; margin-top: -6px; font-size: 12px; font-weight: 600; color: #94a3b8; }
-.mz-meta-play { color: #0d9488; }
+.mz-meta-play { color: #1a2e45; }
 .mz-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .mz-item { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1.5px solid #eef2f6; border-radius: 14px; background: #fff; transition: border-color 0.15s, background 0.15s; }
 .mz-item:hover { border-color: #cfe9e5; background: #fafdfd; }
@@ -6125,22 +6146,22 @@ async function simpanPengaturan() {
 .mz-play { width: 42px; height: 42px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; background: #1a2e45; color: #fff; transition: background 0.15s, transform 0.1s; }
 .mz-play:hover { background: #27476b; }
 .mz-play:active { transform: scale(0.95); }
-.mz-play.is-playing { background: #0d9488; }
+.mz-play.is-playing { background: #7ecec4; }
 .mz-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .mz-title { font-size: 14px; font-weight: 700; line-height: 1.25; color: #1a2e45; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mz-sub { display: flex; align-items: center; font-size: 12px; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mz-eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 12px; margin-right: 6px; flex-shrink: 0; }
-.mz-eq i { display: block; width: 3px; height: 100%; border-radius: 1px; background: #0d9488; transform-origin: bottom; animation: mz-eq 0.9s ease-in-out infinite; }
+.mz-eq i { display: block; width: 3px; height: 100%; border-radius: 1px; background: #7ecec4; transform-origin: bottom; animation: mz-eq 0.9s ease-in-out infinite; }
 .mz-eq i:nth-child(2) { animation-delay: 0.2s; }
 .mz-eq i:nth-child(3) { animation-delay: 0.4s; }
 @keyframes mz-eq { 0%, 100% { transform: scaleY(0.3); } 50% { transform: scaleY(1); } }
 .mz-pick { display: inline-flex; align-items: center; gap: 5px; height: 34px; padding: 0 14px; border-radius: 10px; flex-shrink: 0; border: 1.5px solid #1a2e45; background: #fff; color: #1a2e45; font-size: 12px; font-weight: 700; white-space: nowrap; transition: background 0.15s, color 0.15s; }
 .mz-pick:hover { background: #1a2e45; color: #fff; }
-.mz-pick.is-active { border-color: #0d9488; background: #0d9488; color: #fff; }
+.mz-pick.is-active { border-color: #7ecec4; background: #7ecec4; color: #1a2e45; }
 .mz-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 28px 12px; text-align: center; color: #94a3b8; font-size: 13px; }
 .mz-empty p { margin: 0; }
 .mz-more { width: 100%; height: 42px; border: 1.5px dashed #cbd5e1; border-radius: 12px; background: transparent; color: #475569; font-size: 13px; font-weight: 700; transition: border-color 0.15s, color 0.15s; }
-.mz-more:hover { border-color: #7ecec4; color: #0d9488; }
+.mz-more:hover { border-color: #7ecec4; color: #1a2e45; }
 @media (max-width: 380px) {
   .mz { padding: 12px; }
   .mz-item { gap: 10px; padding: 9px 10px; }
@@ -6313,7 +6334,7 @@ async function simpanPengaturan() {
 }
 .field-pill {
   background: #f0faf9;
-  color: #0f766e;
+  color: #1a2e45;
   border: 1.5px solid #c8ede9;
   border-radius: 50px;
   padding: 6px 14px;
@@ -6348,7 +6369,7 @@ async function simpanPengaturan() {
 .ep-tool-btn:hover {
   background: #f0faf9;
   border-color: #7ecec4;
-  color: #0f766e;
+  color: #1a2e45;
 }
 .ep-tool-danger {
   color: #dc2626 !important;
@@ -6396,7 +6417,7 @@ async function simpanPengaturan() {
 }
 .img-upload-btn:hover {
   border-color: #7ecec4;
-  color: #0f766e;
+  color: #1a2e45;
   background: #f0faf9;
 }
 .img-file-input {
@@ -6602,7 +6623,7 @@ async function simpanPengaturan() {
   font-style: italic;
 }
 .sec-field-main.is-clickable:hover .sec-field-preview:not(.is-empty) {
-  color: #0f766e;
+  color: #1a2e45;
 }
 .sec-field-thumb {
   width: 56px;
@@ -6796,7 +6817,7 @@ async function simpanPengaturan() {
   padding: 9px 14px;
   font-size: 12px;
   font-weight: 700;
-  color: #0f766e;
+  color: #1a2e45;
   cursor: pointer;
   transition: all 0.15s;
   justify-content: center;
@@ -6960,7 +6981,7 @@ async function simpanPengaturan() {
   padding: 10px 12px;
   cursor: pointer;
   background: #f0faf9;
-  color: #5dbdb2;
+  color: #7ecec4;
   font-size: 12px;
   font-weight: 600;
   transition: all 0.18s;
@@ -8393,7 +8414,7 @@ async function simpanPengaturan() {
 .ve-wrap { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 4px 12px 12px; width: 100%; box-sizing: border-box; }
 .ve-tabs { display: flex; gap: 6px; background: #eef7f6; padding: 4px; border-radius: 999px; width: min(100%, 480px); }
 .ve-tab { flex: 1; border: 0; background: transparent; padding: 9px 12px; border-radius: 999px; font-weight: 700; font-size: 13px; color: #4b6b68; cursor: pointer; }
-.ve-tab-on { background: #5bbfb5; color: #fff; box-shadow: 0 2px 8px rgba(91, 191, 181, 0.4); }
+.ve-tab-on { background: #7ecec4; color: #1a2e45; box-shadow: 0 2px 8px rgba(126, 206, 196, 0.4); }
 .ve-hint { margin: 0; font-size: 12px; color: #6b7c7a; text-align: center; max-width: 480px; }
 /* kanvas penuh seperti editor tipe halaman (bukan bingkai ponsel): lebar mengikuti layar, maks 480px */
 /* tombol kanan atas (lampu, musik, contact) di editor: turunkan agar tidak terlalu tinggi / menempel tepi atas kanvas */
@@ -8409,13 +8430,26 @@ async function simpanPengaturan() {
 .ve-toggle-row:first-of-type { border-top: none; }
 .ve-toggle-name { font-size: 13px; font-weight: 600; color: #1f2937; }
 .ve-toggle-off .ve-toggle-name { color: #9ca3af; text-decoration: line-through; }
-.ve-chip { border: 1px solid #cfe9e5; background: #fff; color: #2f8f85; border-radius: 999px; padding: 7px 14px; font-size: 12.5px; font-weight: 700; cursor: pointer; transition: background .15s, border-color .15s; }
+.ve-chip { border: 1px solid #cfe9e5; background: #fff; color: #1a2e45; border-radius: 999px; padding: 7px 14px; font-size: 12.5px; font-weight: 700; cursor: pointer; transition: background .15s, border-color .15s; }
 .ve-chip:hover { background: #f0faf9; border-color: #7ecec4; }
 .ve-link { border: 0; background: transparent; color: #6b7c7a; font-size: 12px; text-decoration: underline; cursor: pointer; }
 .ve-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid #cfe9e5; background: #fff; color: #1a2e45; border-radius: 12px; padding: 10px 18px; font-size: 13px; font-weight: 700; cursor: pointer; box-shadow: 0 1px 3px rgba(15, 23, 42, .06); transition: background .15s, border-color .15s, box-shadow .15s; }
 .ve-btn:hover { background: #f0faf9; border-color: #7ecec4; box-shadow: 0 3px 10px rgba(126, 206, 196, .25); }
 .ve-btn:active { transform: scale(.98); }
 .ve-list-head { display: flex; justify-content: center; padding: 8px 16px; }
+/* Custom Colors: tombol di bawah tampilan visual */
+.ve-colorbar { display: flex; align-items: center; gap: 12px; width: min(100%, 480px); padding: 12px 14px; border: 1.5px solid #cfe9e5; border-radius: 14px; background: #fff; color: #1a2e45; text-align: left; cursor: pointer; box-shadow: 0 1px 3px rgba(15, 23, 42, .06); transition: border-color .15s, box-shadow .15s, background .15s; }
+.ve-colorbar:hover { border-color: #7ecec4; background: #f8fffe; box-shadow: 0 3px 10px rgba(126, 206, 196, .25); }
+.ve-colorbar-flat { width: 100%; margin-bottom: 12px; }
+.ve-colorbar-dots { display: inline-flex; flex-shrink: 0; }
+.ve-colorbar-dots i { width: 24px; height: 24px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(15, 23, 42, .15); margin-left: -7px; }
+.ve-colorbar-dots i:first-child { margin-left: 0; }
+.ve-colorbar-dots i.off { background: repeating-linear-gradient(45deg, #e2e8f0 0 3px, #f8fafc 3px 6px); }
+.ve-colorbar-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.ve-colorbar-txt b { font-size: 13.5px; }
+.ve-colorbar-txt small { font-size: 11.5px; color: #64748b; }
+.ve-colorbar-note { width: min(100%, 480px); box-sizing: border-box; margin-top: 0; }
+
 </style>
 
 <!-- FIX DARK MODE: tidak scoped, biar berlaku ke :root/html juga -->

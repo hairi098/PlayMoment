@@ -613,7 +613,7 @@ const generateInvoiceHtml = (inv) => {
     body{font-family:'Nunito','Segoe UI',sans-serif;background:#f0f7f6;color:#1a2e45;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:32px 16px 48px}
     .co-phone{width:100%;max-width:460px}
     /* Header hijau — identik .trx-header */
-    .trx-header{display:flex;align-items:center;justify-content:space-between;padding:20px 20px 100px;background:#1eac99;border-radius:18px 18px 0 0}
+    .trx-header{display:flex;align-items:center;justify-content:space-between;padding:20px 20px 100px;background:#7ecec4;border-radius:18px 18px 0 0}
     .trx-header-title{font-size:17px;font-weight:800;color:#fff;letter-spacing:0.2px}
     .print-badge{font-size:11px;font-weight:700;color:rgba(255,255,255,0.75);background:rgba(255,255,255,0.18);padding:4px 10px;border-radius:20px}
     /* Body overlap */
@@ -623,7 +623,7 @@ const generateInvoiceHtml = (inv) => {
     /* Brand */
     .receipt-brand{font-size:26px;font-weight:900;text-align:center;margin-bottom:14px;letter-spacing:-0.5px}
     .brand-play{color:#1a2e45}
-    .brand-moment{color:#1eac99}
+    .brand-moment{color:#1a2e45}
     /* Meta */
     .receipt-meta{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
     .meta-date{font-size:11px;color:#9ca3af;font-weight:600}
@@ -841,8 +841,8 @@ const filteredInvoices = computed(() => {
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #7ecec4, #2a9d8f);
-  color: #fff;
+  background: #7ecec4;
+  color: #1a2e45;
   border: none;
   cursor: pointer;
   display: flex;
@@ -851,8 +851,7 @@ const filteredInvoices = computed(() => {
   transition: background 0.2s;
 }
 .topbar-avatar:hover {
-  background: linear-gradient(135deg, #6abfb4, #228b7e);
-}
+  background: #7ecec4; filter: brightness(0.94); }
 .topbar-avatar-initials {
   font-size: 14px;
   font-weight: 800;
@@ -883,7 +882,7 @@ const filteredInvoices = computed(() => {
   width: 38px;
   height: 38px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #7ecec4, #2a9d8f);
+  background: #7ecec4;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1132,7 +1131,7 @@ const filteredInvoices = computed(() => {
   height: 36px;
   border-radius: 9px;
   background: #f0f7f6;
-  color: #2a9d8f;
+  color: #1a2e45;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1248,10 +1247,10 @@ const filteredInvoices = computed(() => {
 }
 .btn-lihat:hover {
   background: #f0f7f6;
-  color: #2a9d8f;
+  color: #1a2e45;
 }
 .btn-unduh {
-  color: #0d9488;
+  color: #1a2e45;
 }
 .btn-unduh:not(:disabled):hover {
   background: #f0fdf4;

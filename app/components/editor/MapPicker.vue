@@ -164,9 +164,9 @@ onBeforeUnmount(() => { map?.remove(); map = null; marker = null; });
 .mp-loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 600 13px sans-serif; color: rgba(0, 0, 0, 0.5); }
 .mp-search { display: flex; align-items: center; border: 1px solid #cbd5e1; border-radius: 12px; background: #fff; overflow: hidden; }
 .mp-input { flex: 1; min-width: 0; height: 42px; border: 0; outline: 0; padding: 0 14px; font-size: 14px; color: #1a2e45; background: transparent; }
-.mp-go { width: 44px; height: 42px; border: 0; background: transparent; color: #0d9488; font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.mp-go { width: 44px; height: 42px; border: 0; background: transparent; color: #1a2e45; font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
 .mp-go:disabled, .mp-me:disabled { opacity: 0.5; cursor: default; }
-.mp-me { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 10px; border: 1px solid #99d5cf; background: #f0fdfa; color: #0f766e; font-size: 13px; font-weight: 600; cursor: pointer; }
+.mp-me { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 10px; border: 1px solid #7ecec4; background: #f0fdfa; color: #1a2e45; font-size: 13px; font-weight: 600; cursor: pointer; }
 .mp-msg { margin: 0; font-size: 12px; color: #64748b; }
 .mp-msg.bad { color: #b42318; }
 </style>

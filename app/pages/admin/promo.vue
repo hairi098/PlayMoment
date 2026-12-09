@@ -103,7 +103,7 @@ const hapus = (p) => { if (confirm(`Hapus promo "${p.code}"?`)) accountStore.del
 
 <style scoped>
 .promo-wrap { display:flex; flex-direction:column; gap:20px; }
-.promo-code { background:#f0f7f6; padding:4px 9px; border-radius:6px; font-weight:800; color:#0a7060; font-size:12px; }
+.promo-code { background:#f0f7f6; padding:4px 9px; border-radius:6px; font-weight:800; color:#1a2e45; font-size:12px; }
 .promo-toggle { border:none; border-radius:20px; padding:4px 12px; font-size:12px; font-weight:700; cursor:pointer; font-family:inherit; background:rgba(248,113,113,.15); color:#b91c1c; transition:all .18s; }
 .promo-toggle.on { background:rgba(104,211,145,.15); color:#166534; }
 .modal-enter-active, .modal-leave-active { transition:opacity .2s; }

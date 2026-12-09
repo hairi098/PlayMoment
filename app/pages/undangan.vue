@@ -791,8 +791,8 @@ const summaryStats = computed(() => [
   width: 42px;
   height: 42px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #7ecec4, #2a9d8f);
-  color: #fff;
+  background: #7ecec4;
+  color: #1a2e45;
   border: none;
   cursor: pointer;
   display: flex;
@@ -801,8 +801,7 @@ const summaryStats = computed(() => [
   transition: background 0.2s;
 }
 .topbar-avatar:hover {
-  background: linear-gradient(135deg, #6abfb4, #228b7e);
-}
+  background: #7ecec4; filter: brightness(0.94); }
 .topbar-avatar-initials {
   font-size: 15px;
   font-weight: 800;
@@ -1244,11 +1243,10 @@ button.btn-edit-full {
   flex-shrink: 0;
 }
 .btn-copy.copied {
-  background: #6abfb4;
+  background: #7ecec4;
 }
 .btn-copy:hover {
-  background: #6abfb4;
-}
+  background: #7ecec4; filter: brightness(0.94); }
 
 /* Aksi baris atas */
 .card-actions {
@@ -1279,11 +1277,11 @@ button.btn-edit-full {
 }
 .btn-lihat:hover {
   background: #f0f7f6;
-  color: #2a9d8f;
+  color: #1a2e45;
 }
 .btn-kirim:hover {
   background: #f0f7f6;
-  color: #2a9d8f;
+  color: #1a2e45;
 }
 .btn-hapus {
   color: #9ca3af;
@@ -1320,9 +1318,8 @@ button.btn-edit-full {
   letter-spacing: 0.2px;
 }
 .btn-edit-full:hover {
-  background: #6abfb4;
-  color: #1a2e45;
-}
+  background: #7ecec4;
+  color: #1a2e45; filter: brightness(0.94); }
 
 /* ===========================
    MODAL KONFIRMASI HAPUS
@@ -1724,7 +1721,7 @@ button.btn-edit-full {
   gap: 14px;
   padding: 40px 36px;
   text-align: center;
-  background: #5bbfb5;
+  background: #7ecec4;
   border-radius: 24px;
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
   min-width: 260px;

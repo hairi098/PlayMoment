@@ -344,8 +344,8 @@ const saveForm = async () => {
   width: 42px;
   height: 42px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #7ecec4, #2a9d8f);
-  color: #fff;
+  background: #7ecec4;
+  color: #1a2e45;
   border: none;
   cursor: pointer;
   display: flex;
@@ -353,7 +353,7 @@ const saveForm = async () => {
   justify-content: center;
   transition: background 0.2s;
 }
-.topbar-avatar:hover { background: linear-gradient(135deg, #6abfb4, #228b7e); }
+.topbar-avatar:hover { background: #7ecec4; filter: brightness(0.94); }
 .topbar-avatar-initials {
   font-size: 15px;
   font-weight: 800;
@@ -384,7 +384,7 @@ const saveForm = async () => {
   width: 38px;
   height: 38px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #7ecec4, #2a9d8f);
+  background: #7ecec4;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -446,14 +446,14 @@ const saveForm = async () => {
   width: 88px;
   height: 88px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #7ecec4, #2a9d8f);
+  background: #7ecec4;
   border: 4px solid #7ecec4;
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 28px;
   font-weight: 900;
-  color: #fff;
+  color: #1a2e45;
   letter-spacing: 1px;
   text-transform: uppercase;
 }
@@ -469,7 +469,7 @@ const saveForm = async () => {
 .paket-label { font-size: 13px; font-weight: 600; color: #6b7280; }
 .paket-expiry {
   display: flex; align-items: center; gap: 4px;
-  font-size: 11px; font-weight: 600; color: #2a9d8f;
+  font-size: 11px; font-weight: 600; color: #1a2e45;
 }
 .paket-badge {
   background: #1a2e45; color: #7ecec4;
@@ -514,7 +514,7 @@ const saveForm = async () => {
   transition: background 0.2s, transform 0.2s;
   min-height: 48px;
 }
-.btn-update:hover { background: #6abfb4; transform: translateY(-2px); }
+.btn-update:hover { background: #7ecec4; transform: translateY(-2px); filter: brightness(0.94); }
 .btn-update:active { transform: scale(0.98); }
 .btn-update:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
 
@@ -525,7 +525,7 @@ const saveForm = async () => {
   border-radius: 8px; padding: 10px 14px; margin-bottom: 12px; margin-top: -6px;
 }
 .msg-success {
-  font-size: 13px; font-weight: 600; color: #2a9d8f;
+  font-size: 13px; font-weight: 600; color: #1a2e45;
   background: #f0fdf9; border: 1px solid #b2f0e8;
   border-radius: 8px; padding: 10px 14px; margin-bottom: 12px; margin-top: -6px;
 }

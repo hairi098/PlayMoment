@@ -135,7 +135,7 @@ const notifSettings = ref([
 ])
 
 const securityOpts = ref([
-  { key:'twofa', label:'Autentikasi Dua Faktor', desc:'Tambah lapisan keamanan saat login.', btnLabel:'Aktifkan', bg:'rgba(126,206,196,.15)', color:'#0a7060', action:()=>showToast('Fitur 2FA segera tersedia.'), svg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>' },
+  { key:'twofa', label:'Autentikasi Dua Faktor', desc:'Tambah lapisan keamanan saat login.', btnLabel:'Aktifkan', bg:'rgba(126,206,196,.15)', color:'#1a2e45', action:()=>showToast('Fitur 2FA segera tersedia.'), svg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>' },
   { key:'log',   label:'Log Aktivitas',          desc:'Riwayat semua tindakan di panel admin.', btnLabel:'Lihat Log', bg:'rgba(246,173,85,.15)', color:'#c07a00', action:()=>showToast('Log sedang dimuat...'), svg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>' },
 ])
 
@@ -158,10 +158,10 @@ const simpanNotif  = () => showToast('Notifikasi berhasil disimpan.')
 @media(max-width:640px) { .peng-tabs { flex-direction:row; flex-wrap:wrap; } }
 .peng-tab { display:flex; align-items:center; gap:8px; padding:10px 12px; border-radius:10px; border:none; background:none; cursor:pointer; font-family:inherit; font-size:13px; font-weight:600; color:#6b7280; text-align:left; transition:all .18s; }
 .peng-tab:hover { background:#f0f4f8; color:#1a2e45; }
-.peng-tab.active { background:rgba(126,206,196,.15); color:#0a7060; font-weight:700; }
+.peng-tab.active { background:rgba(126,206,196,.15); color:#1a2e45; font-weight:700; }
 .peng-panel { min-height:300px; }
 .peng-avatar-row { display:flex; align-items:center; gap:14px; margin-bottom:20px; }
-.peng-avatar { width:52px; height:52px; border-radius:50%; background:linear-gradient(135deg,#7ecec4,#2a9d8f); display:flex; align-items:center; justify-content:center; font-size:20px; font-weight:800; color:#fff; flex-shrink:0; }
+.peng-avatar { width:52px; height:52px; border-radius:50%; background:#7ecec4; display:flex; align-items:center; justify-content:center; font-size:20px; font-weight:800; color:#1a2e45; flex-shrink:0; }
 .ba-section { font-size:11px; font-weight:700; color:#9ca3af; text-transform:uppercase; letter-spacing:.8px; margin:0 0 12px; padding-bottom:8px; border-bottom:1px solid #f0f4f8; }
 .peng-paket-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(180px,1fr)); gap:12px; }
 .peng-paket-card { border:1.5px solid #e8edf3; border-radius:12px; padding:14px; }

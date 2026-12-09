@@ -123,7 +123,7 @@ const totalOrder = computed(() => transaksi.value.length)
 const totalRevenue = computed(() => transaksi.value.filter(t=>t.status==='selesai').reduce((s,t)=>s+parseInt((t.total||'0').replace(/\./g,''),10),0).toLocaleString('id-ID'))
 
 const kpis = computed(() => [
-  { label:'Total Pendapatan', value:'Rp '+totalRevenue.value, color:'#0a7060', bg:'rgba(126,206,196,.15)', svg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>' },
+  { label:'Total Pendapatan', value:'Rp '+totalRevenue.value, color:'#1a2e45', bg:'rgba(126,206,196,.15)', svg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>' },
   { label:'Total Pesanan', value:totalOrder.value, color:'#b45309', bg:'rgba(246,173,85,.15)', svg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/></svg>' },
   { label:'Selesai', value:transaksi.value.filter(t=>t.status==='selesai').length, color:'#166534', bg:'rgba(104,211,145,.15)', svg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18"><polyline points="20 6 9 17 4 12"/></svg>' },
   { label:'Dibatalkan', value:transaksi.value.filter(t=>t.status==='batal').length, color:'#b91c1c', bg:'rgba(248,113,113,.15)', svg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>' },
@@ -158,7 +158,7 @@ const exportCSV = () => {
 .lap-legend-row { display:flex; align-items:center; gap:8px; padding:6px 0; border-bottom:1px solid #f5f7fa; }
 .lap-legend-row:last-child { border-bottom:none; }
 .lap-legend-dot { width:10px; height:10px; border-radius:50%; flex-shrink:0; }
-.cust-paket { font-size:11px; font-weight:700; background:rgba(126,206,196,.15); color:#0a7060; padding:3px 10px; border-radius:20px; white-space:nowrap; }
+.cust-paket { font-size:11px; font-weight:700; background:rgba(126,206,196,.15); color:#1a2e45; padding:3px 10px; border-radius:20px; white-space:nowrap; }
 .cust-pagination { display:flex; align-items:center; justify-content:space-between; padding:14px 20px; border-top:1px solid #e8edf3; flex-wrap:wrap; gap:10px; }
 .pes-pg { width:32px; height:32px; border-radius:8px; border:1.5px solid #e8edf3; background:#fff; font-size:13px; font-weight:700; cursor:pointer; color:#1a2e45; font-family:inherit; }
 .pes-pg:hover:not(:disabled) { border-color:#7ecec4; }

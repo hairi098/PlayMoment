@@ -498,7 +498,7 @@ onUnmounted(() => {
   align-items: center;
   justify-content: space-between;
   padding: 20px 20px 100px;
-  background: #1eac99;
+  background: #7ecec4;
   flex-shrink: 0;
 }
 
@@ -556,7 +556,7 @@ onUnmounted(() => {
   color: #1a2e45;
 }
 .brand-moment {
-  color: #1eac99;
+  color: #1a2e45;
 }
 
 /* ===== META ===== */
@@ -790,7 +790,7 @@ onUnmounted(() => {
 .btn-salin {
   font-size: 11px;
   font-weight: 700;
-  color: #1eac99;
+  color: #1a2e45;
   background: #e8f7f5;
   border: none;
   border-radius: 8px;
@@ -846,8 +846,7 @@ onUnmounted(() => {
     transform 0.1s;
 }
 .btn-sudah-bayar:hover {
-  background: #6abfb4;
-}
+  background: #7ecec4; filter: brightness(0.94); }
 .btn-sudah-bayar:active {
   transform: scale(0.98);
 }
@@ -890,7 +889,7 @@ onUnmounted(() => {
   gap: 6px;
   font-size: 12px;
   font-weight: 700;
-  color: #2a9d8f;
+  color: #1a2e45;
   text-decoration: none;
   background: #e2f4f2;
   padding: 10px 12px;
@@ -925,7 +924,7 @@ onUnmounted(() => {
   width: calc(100% - 40px);
 }
 .toast-confirmed svg {
-  color: #1eac99;
+  color: #1a2e45;
   margin-top: 1px;
 }
 
@@ -974,15 +973,15 @@ onUnmounted(() => {
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #1eac99, #14857a);
-  color: #fff;
+  background: #7ecec4;
+  color: #1a2e45;
   font-size: 14px;
   font-weight: 800;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  box-shadow: 0 4px 10px rgba(30, 172, 153, 0.3);
+  box-shadow: 0 4px 10px rgba(126, 206, 196, 0.3);
 }
 .step-content {
   flex: 1;

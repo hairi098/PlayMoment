@@ -280,7 +280,7 @@ const togglePlay = (musik) => {
 .asset-wrap { display:flex; flex-direction:column; gap:20px; }
 .asset-tabs { display:flex; gap:8px; flex-wrap:wrap; }
 .asset-tab { padding:10px 18px; border-radius:10px; border:1.5px solid #e8edf3; background:#fff; font-size:13px; font-weight:700; color:#6b7280; cursor:pointer; font-family:inherit; display:flex; align-items:center; gap:8px; transition:all .18s; }
-.asset-tab:hover { border-color:#7ecec4; color:#0a7060; }
+.asset-tab:hover { border-color:#7ecec4; color:#1a2e45; }
 .asset-tab.active { background:#1a2e45; color:#fff; border-color:#1a2e45; }
 .asset-tab-count { background:rgba(255,255,255,.2); border-radius:20px; padding:1px 7px; font-size:11px; }
 .asset-tab:not(.active) .asset-tab-count { background:#f0f4f8; color:#6b7280; }
@@ -297,10 +297,10 @@ const togglePlay = (musik) => {
 .asset-dropzone.hover { border-color:#7ecec4; background:#f0faf9; }
 .asset-dropzone.hasfile { border-color:#7ecec4; border-style:solid; }
 .asset-dz-preview { max-height:120px; border-radius:8px; object-fit:contain; }
-.asset-play-btn { background:linear-gradient(135deg,#7ecec4,#2a9d8f); border:none; border-radius:50%; width:32px; height:32px; display:flex; align-items:center; justify-content:center; cursor:pointer; color:#fff; font-size:12px; flex-shrink:0; transition:transform .15s; }
+.asset-play-btn { background:#7ecec4; border:none; border-radius:50%; width:32px; height:32px; display:flex; align-items:center; justify-content:center; cursor:pointer; color:#1a2e45; font-size:12px; flex-shrink:0; transition:transform .15s; }
 .asset-play-btn:hover { transform:scale(1.1); }
 .asset-play-btn.playing { background:linear-gradient(135deg,#f6ad55,#e67e22); }
-.promo-code { background:#f0f7f6; padding:3px 8px; border-radius:6px; font-weight:800; color:#0a7060; font-size:10px; }
+.promo-code { background:#f0f7f6; padding:3px 8px; border-radius:6px; font-weight:800; color:#1a2e45; font-size:10px; }
 .modal-enter-active,.modal-leave-active { transition:opacity .2s; }
 .modal-enter-from,.modal-leave-to { opacity:0; }
 .fade-enter-active,.fade-leave-active { transition:opacity .25s; }

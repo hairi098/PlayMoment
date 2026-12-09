@@ -2,6 +2,11 @@
 // components/editor/PageEditor.vue
 // Editor "tipe halaman" (Tema 2): daftar halaman (drag, toggle, Edit) → toolbar + kanvas.
 // Klik elemen di kanvas → modal edit. Semua foto WAJIB dipilih dari Media (MediaPicker).
+import ColorField from "~/components/editor/ColorField.vue";
+import FontField from "~/components/editor/FontField.vue";
+import TextEffectField from "~/components/editor/TextEffectField.vue";
+import CurvedText from "~/components/themes/CurvedText.vue";
+import { fxStyle, isCurved, FX_KEYS } from "~/utils/text-fx";
 import { ref, reactive, computed, watch, onMounted, onBeforeUnmount, nextTick } from "vue";
 import { useElementSize } from "@vueuse/core";
 import { usePageEditor } from "~/composables/usePageEditor";
@@ -12,12 +17,15 @@ import PageIconPicker from "~/components/editor/PageIconPicker.vue";
 import PageBgModal from "~/components/editor/PageBgModal.vue";
 import PageLayoutPicker from "~/components/editor/PageLayoutPicker.vue";
 import GalleryFramePicker from "~/components/editor/GalleryFramePicker.vue";
+import GalleryShapeChips from "~/components/editor/GalleryShapeChips.vue";
+import GalleryLayoutCards from "~/components/editor/GalleryLayoutCards.vue";
+import GalleryFreeCanvas from "~/components/editor/GalleryFreeCanvas.vue";
 import MapPicker from "~/components/editor/MapPicker.vue";
 import PageGallery from "~/components/themes/PageGallery.vue";
 import SectionHtmlViewer from "~/components/admin/SectionHtmlViewer.vue";
 import { useAuth } from "~/composables/useAuth";
 import {
-  PAGE_STAGE, PAGE_FONTS, PAGE_FONT_URL, ANIMATE_CSS_URL, IMAGE_SHAPES, ENTRANCES, LOOPS, BTN_ACTIONS, COUNTDOWN_ZONES, GIFT_STYLES, GALLERY_PRESETS, GALLERY_FRAMES, galleryCount, safeUrl, igUser, tokenKey, hasToken, pageIconName, parseLatLng
+  PAGE_STAGE, PAGE_FONTS, PAGE_FONT_URL, ANIMATE_CSS_URL, IMAGE_SHAPES, ENTRANCES, LOOPS, BTN_ACTIONS, COUNTDOWN_ZONES, GIFT_STYLES, GALLERY_PRESETS, GALLERY_FRAMES, galleryCount, galleryN, GALLERY_MAX, galleryFreeRects, galleryFreeHeight, freeNextRect, gridToFree, fillGallerySlots, gallerySlotRoom, GALLERY_ALIGNS, galleryRatio, safeUrl, igUser, tokenKey, hasToken, pageIconName, parseLatLng
 } from "~/utils/page-defaults";
 
 useHead({ link: [{ rel: "stylesheet", href: PAGE_FONT_URL }, ...(ANIMATE_CSS_URL ? [{ rel: "stylesheet", href: ANIMATE_CSS_URL }] : [])] });
@@ -48,7 +56,7 @@ const {
   pages, ensurePages, addPage, duplicatePage, removePage, renamePage, setPageBg,
   setPagePanel, setPageVisible, reorderPage, mode, setMode,
   setPageIcon, setPageCustomBg, usePageMainBg, usePageCustomBg, removePageCustomBg,
-  bgAll, setBgAll, setPageBgFx, addBgSlide, removeBgSlide,
+  bgAll, setBgAll, setPageBgFx, addBgSlide, addBgSlides, removeBgSlide,
   addElement, addImage, addButton, addInstagram, addRsvp, addCountdown, addGiftCard, addGallery, addMap, addLayer, updateElement, removeElement, moveElement
 } = usePageEditor();
 
@@ -218,6 +226,20 @@ function pickBgSlide() {
   bgOpen.value = false;
   nextTick(() => setTimeout(() => { pickerOpen.value = true; }, 220));
 }
+// Pilih banyak foto sekaligus: slideshow background & slot galeri. Target lain tetap satu foto.
+const pickerMulti = computed(() => pickerTarget.value === "bgslide" || pickerTarget.value === "gslot");
+const pickerMax = computed(() => {
+  if (pickerTarget.value === "bgslide") return Math.max(1, 8 - ((page.value && page.value.bg && page.value.bg.slides) || []).length);
+  if (pickerTarget.value === "gslot") return gallerySlotRoom(draft.gPhotos, draft.gSlot, gCount());
+  return 0;
+});
+function onPickedMany(urls) {
+  const list = (urls || []).filter(Boolean);
+  if (!list.length) return;
+  if (pickerTarget.value === "bgslide") addBgSlides(current.value, list);
+  else if (pickerTarget.value === "gslot") draft.gPhotos = fillGallerySlots(draft.gPhotos, draft.gSlot, list, gCount());
+  else onPicked(list[0]);
+}
 function onPicked(url) {
   if (pickerTarget.value === "bgcustom") setPageCustomBg(current.value, url);
   else if (pickerTarget.value === "bgslide") addBgSlide(current.value, url);
@@ -240,12 +262,13 @@ const editingId = ref(null);
 const editingType = ref("text"); // text | image | button | layer | rsvp | countdown | giftcard | gallery | gallery-slot | map
 const draft = reactive({
   text: "", font: PAGE_FONTS[3].value, size: 16, color: "#000000", bold: false, italic: false, align: "center", mt: 0,
+  fx: "", fxI: 50, fxOff: 50, fxDir: 45, fxBlur: 50, fxTh: 50, fxR: 50, fxSp: 50, fxCol: "", curve: 0,
   src: "", shape: "oval", w: 190, h: 250, frame: "ornate", frameUrl: "",
   label: "", action: "next", url: "", bg: "#96483e",
   lh: "left", lv: "top", x: 0, y: 0, lw: 50, rot: 0, flip: false, front: true, loop: "",
   doneText: "", showWishes: true, rsvpDisplay: "form", rsvpOpenLabel: "",
   cdTarget: "", cdTz: "WIB",
-  look: "", gPreset: "mosaic6", gFrame: "round", gFrameOrig: "round", gFrames: [], gPhotos: [], gSlot: 0, gSlotSrc: "", gSlotFrame: "round", gApplyAll: false,
+  look: "", gPreset: "mosaic6", gFrame: "round", gFrameOrig: "round", gFrames: [], gPhotos: [], gSlot: 0, gSlotSrc: "", gSlotFrame: "round", gApplyAll: false, gAlign: "c", gFocus: [], gFx: 50, gFy: 50, gZoom: 1, gZooms: [], gPos: [],
   gcBank: "", gcNumber: "", gcHolder: "", gcLogo: "", gcStyle: "silver", gcCopy: true,
   mapName: "", mapAddress: "", mapCoords: "", mapZoom: 16, mapH: 230, mapCaption: true, mapLink: true, mapLinkLabel: "Petunjuk Arah",
   anim: "", delay: 0, dur: 1
@@ -279,7 +302,7 @@ function openEdit(id) {
   } else if (el.type === "countdown") {
     Object.assign(draft, { cdTarget: el.target || "", cdTz: el.tz || "WIB", font: el.font, size: el.size || 20, color: el.color || "#ffffff", bg: el.bg || "#b76b78" });
   } else if (el.type === "gallery") {
-    Object.assign(draft, { gPreset: el.preset || "mosaic6", gFrame: el.frame || "round", gFrameOrig: el.frame || "round", gFrames: [...(el.frames || [])], gPhotos: [...(el.photos || [])] });
+    Object.assign(draft, { gPreset: el.preset || "mosaic6", gFrame: el.frame || "round", gFrameOrig: el.frame || "round", gFrames: [...(el.frames || [])], gPhotos: [...(el.photos || [])], gAlign: el.align || "c", gFocus: [...(el.focus || [])], gZooms: [...(el.zoom || [])], gPos: [...(el.pos || [])] });
   } else if (el.type === "map") {
     const hasPt = el.lat !== "" && el.lng !== "" && el.lat != null && el.lng != null && Number.isFinite(Number(el.lat)) && Number.isFinite(Number(el.lng));
     Object.assign(draft, { mapName: el.name || "", mapAddress: el.address || "", mapCoords: hasPt ? `${el.lat}, ${el.lng}` : "", mapZoom: el.zoom || 16, mapH: el.h || 230, mapCaption: el.caption !== false, mapLink: el.link !== false, mapLinkLabel: el.linkLabel || "Petunjuk Arah", color: el.color || "#4a3a3a", bg: el.bg || "#b76b78" });
@@ -292,12 +315,18 @@ function openEdit(id) {
     editLocked.value = !props.designer && !editBound.value && hasToken(el.text);
     Object.assign(draft, {
       text: editBound.value ? String(store.undangan[editBound.value] ?? "") : el.text,
-      font: el.font, size: el.size, color: el.color, bold: !!el.bold, italic: !!el.italic, align: el.align || "center"
+      font: el.font, size: el.size, color: el.color, bold: !!el.bold, italic: !!el.italic, align: el.align || "center", ...fxLoad(el)
     });
   }
   modalOpen.value = true;
 }
 const onAdd = (fn) => { const id = fn(current.value); if (id) openEdit(id); };
+
+
+// ── efek teks & bentuk lengkung (disimpan di elemen: fx, fxI, fxOff, fxDir, fxBlur, fxTh, fxR, fxSp, fxCol, curve) ──
+const FX_DEFAULT = { fx: "", fxI: 50, fxOff: 50, fxDir: 45, fxBlur: 50, fxTh: 50, fxR: 50, fxSp: 50, fxCol: "", curve: 0 };
+const fxLoad = (el) => Object.fromEntries(FX_KEYS.map((k) => [k, el?.[k] ?? FX_DEFAULT[k]]));
+const fxPatch = () => (draft.fx ? Object.fromEntries(FX_KEYS.map((k) => [k, draft[k]])) : { fx: "", curve: Number(draft.curve) || 0 });
 
 const clamp = (v, a, b, d) => Math.min(b, Math.max(a, Number(v) || d));
 function save() {
@@ -327,25 +356,32 @@ function save() {
   if (t === "gallery-slot") {
     const el = page.value?.elements.find((e) => e.id === editingId.value);
     if (el) {
-      const n = galleryCount(el.preset);
+      const n = galleryN(el);
       const photos = Array.from({ length: n }, (_, i) => String(el.photos?.[i] || ""));
       photos[draft.gSlot] = goodUrl(draft.gSlotSrc);
-      if (draft.gApplyAll) updateElement(current.value, editingId.value, { photos, frame: draft.gSlotFrame, frames: [] });
+      // posisi foto di dalam frame (object-position): "x% y%", kosong = tengah
+      const focus = Array.from({ length: n }, (_, i) => String(el.focus?.[i] || ""));
+      const fx = clamp(draft.gFx, 0, 100, 50), fy = clamp(draft.gFy, 0, 100, 50);
+      focus[draft.gSlot] = fx === 50 && fy === 50 ? "" : `${fx}% ${fy}%`;
+      // potong/perbesar: 0 = normal
+      const zoom = Array.from({ length: n }, (_, i) => Number(el.zoom?.[i]) || 0);
+      zoom[draft.gSlot] = draft.gZoom > 1 ? Math.min(3, Number(draft.gZoom.toFixed(2))) : 0;
+      if (draft.gApplyAll) updateElement(current.value, editingId.value, { photos, focus, zoom, frame: draft.gSlotFrame, frames: [] });
       else {
         const frames = Array.from({ length: n }, (_, i) => el.frames?.[i] || "");
         frames[draft.gSlot] = draft.gSlotFrame === (el.frame || "round") ? "" : draft.gSlotFrame;
-        updateElement(current.value, editingId.value, { photos, frames });
+        updateElement(current.value, editingId.value, { photos, focus, zoom, frames });
       }
     }
     modalOpen.value = false;
     return;
   }
   if (t === "gallery") {
-    const n = galleryCount(draft.gPreset);
+    const n = gCount();
     const photos = Array.from({ length: n }, (_, i) => goodUrl(draft.gPhotos?.[i]));
     // pilih bentuk di sini = berlaku untuk semua foto (bentuk khusus per foto direset); kalau bentuk tidak diubah, pilihan per foto dipertahankan
     const frames = draft.gFrame !== draft.gFrameOrig ? [] : (draft.gFrames || []).slice(0, n);
-    const patch = { preset: draft.gPreset, frame: draft.gFrame, frames, photos, ...animPatch };
+    const patch = { preset: draft.gPreset, frame: draft.gFrame, frames, photos, align: draft.gAlign || "c", focus: (draft.gFocus || []).slice(0, n), zoom: (draft.gZooms || []).slice(0, n), pos: gFree.value ? galleryFreeRects({ photos, frames, frame: draft.gFrame, pos: draft.gPos }).map((r) => ({ x: Math.round(r.x * 10) / 10, y: Math.round(r.y * 10) / 10, w: Math.round(r.w * 10) / 10, h: Math.round(r.h * 10) / 10 })) : [], ...animPatch };
     if (props.designer) patch.mt = clamp(draft.mt, 0, 300, 0);
     updateElement(current.value, editingId.value, patch);
     modalOpen.value = false;
@@ -379,7 +415,7 @@ function save() {
   // ── MODE USER: hanya data (+ animasi) ──
   if (!props.designer) {
     if (t === "text") {
-      const style = { font: draft.font, size: clamp(draft.size, 8, 120, 16), color: draft.color, bold: draft.bold, italic: draft.italic, align: draft.align };
+      const style = { font: draft.font, size: clamp(draft.size, 8, 120, 16), color: draft.color, bold: draft.bold, italic: draft.italic, align: draft.align, ...fxPatch() };
       if (editBound.value) { D[editBound.value] = draft.text; updateElement(current.value, editingId.value, { ...style, ...animPatch }); }
       else if (editLocked.value) updateElement(current.value, editingId.value, { ...style, ...animPatch });
       else updateElement(current.value, editingId.value, { text: draft.text, ...style, ...animPatch });
@@ -413,7 +449,7 @@ function save() {
       rot: clamp(draft.rot, -180, 180, 0) * 1, flip: draft.flip, loop: draft.loop, ...animPatch
     };
   } else {
-    patch = { text: draft.text, font: draft.font, size: clamp(draft.size, 8, 120, 16), color: draft.color, bold: draft.bold, italic: draft.italic, align: draft.align, ...common };
+    patch = { text: draft.text, font: draft.font, size: clamp(draft.size, 8, 120, 16), color: draft.color, bold: draft.bold, italic: draft.italic, align: draft.align, ...fxPatch(), ...common };
   }
   updateElement(current.value, editingId.value, patch);
   modalOpen.value = false;
@@ -438,15 +474,22 @@ const demoCls = computed(() => (draft.anim && /^[A-Za-z]{2,32}$/.test(draft.anim
 const isImgType = computed(() => editingType.value === "image" || editingType.value === "layer");
 const isBtnType = computed(() => editingType.value === "button" || editingType.value === "rsvp");
 const isBoxType = computed(() => editingType.value === "countdown" || editingType.value === "giftcard" || editingType.value === "gallery" || editingType.value === "map");
-const galleryPresetOptions = computed(() => GALLERY_PRESETS.filter((g) => !g.hidden));
+const galleryPresetOptions = computed(() => [...GALLERY_PRESETS.filter((g) => !g.hidden), { value: "free", label: "Bebas (atur letak sendiri)" }]);
 // Klik satu foto di galeri → modal khusus: ganti foto + pilih bentuk (bisa untuk foto ini saja atau semua foto)
-function openSlotEdit({ id, slot }) {
-  const el = page.value?.elements.find((e) => e.id === id);
+function openSlotEdit({ id, slot: slot0 }) {
+  let slot = slot0;
+  let el = page.value?.elements.find((e) => e.id === id);
   if (!el) return;
+  if (el.preset === "free" && slot >= galleryN(el)) { // ketuk "+" di kanvas → frame baru
+    slot = addFreeFrame(el);
+    if (slot < 0) return;
+    el = page.value?.elements.find((e) => e.id === id);
+    if (!el) return;
+  }
   editingId.value = id;
   editingType.value = "gallery-slot";
   editBound.value = ""; editLocked.value = false; editBindImg.value = ""; editBindUrl.value = ""; editIg.value = false;
-  Object.assign(draft, { gSlot: slot, gSlotSrc: el.photos?.[slot] || "", gSlotFrame: el.frames?.[slot] || el.frame || "round", gApplyAll: false });
+  Object.assign(draft, { gSlot: slot, gSlotSrc: el.photos?.[slot] || "", gSlotFrame: el.frames?.[slot] || el.frame || "round", gApplyAll: false, gZoom: Math.min(3, Math.max(1, Number(el.zoom?.[slot]) || 1)), gFx: Number((/^(\d{1,3})% \d{1,3}%$/.exec(el.focus?.[slot] || "") || [])[1] ?? 50), gFy: Number((/^\d{1,3}% (\d{1,3})%$/.exec(el.focus?.[slot] || "") || [])[1] ?? 50) });
   modalOpen.value = true;
 }
 // Titik lokasi di modal peta: kosong / valid / tidak dikenali
@@ -460,10 +503,179 @@ function onMapFound({ name, address }) {
   if (!String(draft.mapName || "").trim() && name) draft.mapName = name.slice(0, 80);
   if (address) draft.mapAddress = address.slice(0, 200);
 }
-const gSlots = computed(() => Array.from({ length: galleryCount(draft.gPreset) }, (_, i) => i));
+const gSlots = computed(() => Array.from({ length: gCount() }, (_, i) => i));
+// "Pengaturan lanjutan" galeri: tertutup setiap modal dibuka, supaya tampilan awal sederhana
+const advOpen = ref(false);
+watch(modalOpen, (v) => { if (v) { advOpen.value = false; freeSel.value = 0; } });
 function pickSlot(i) { draft.gSlot = i; pickMedia("gslot"); }
+// Geser urutan foto di galeri (tukar posisi dengan foto di sebelahnya) — foto, bentuk per foto, dan posisi fokus ikut pindah
+function moveSlot(i, d) {
+  const n = gCount(), j = i + d;
+  if (j < 0 || j >= n) return;
+  const swap = (arr) => { const a = Array.from({ length: n }, (_, k) => (arr || [])[k] || ""); [a[i], a[j]] = [a[j], a[i]]; return a; };
+  draft.gPhotos = swap(draft.gPhotos); draft.gFrames = swap(draft.gFrames); draft.gFocus = swap(draft.gFocus); draft.gZooms = swap(draft.gZooms);
+}
+const galleryHasRatio = computed(() => !!galleryRatio(draft.gFrame) || (draft.gFrames || []).some((f) => galleryRatio(f)));
 function clearSlot(i) { const a = [...(draft.gPhotos || [])]; a[i] = ""; draft.gPhotos = a; }
 const previewBoxLabel = computed(() => (editingType.value === "countdown" ? "00 Hari • 00 Jam • 00 Menit" : editingType.value === "gallery" ? "Galeri foto" : editingType.value === "map" ? "Peta lokasi" : draft.gcBank || "Kartu Gift"));
+// ── Atur foto galeri langsung di atas fotonya: geser untuk posisi, tombol +/− atau scroll untuk potong/perbesar ──
+const cropBoxEl = ref(null);
+const cropNat = reactive({ w: 0, h: 0 });
+const clampPct = (v) => Math.round(Math.min(100, Math.max(0, v)));
+// bentuk kotak potong = rasio frame; kalau frame mengikuti kotak layout, pakai perkiraan rasio kotaknya
+const cropRatio = computed(() => {
+  const r = galleryRatio(draft.gSlotFrame);
+  if (r) return r[0] / r[1];
+  const el = page.value?.elements.find((e) => e.id === editingId.value);
+  if (el?.preset === "free") { const rc = galleryFreeRects(el)[draft.gSlot]; if (rc) return Math.max(0.3, Math.min(3, rc.w / rc.h)); }
+  const p = GALLERY_PRESETS.find((g) => g.value === el?.preset) || GALLERY_PRESETS[0];
+  const c = p.cells[draft.gSlot] || p.cells[0];
+  return Math.max(0.45, Math.min(2.2, (300 * c[1] / p.cols) / (p.u * c[3])));
+});
+const cropBoxStyle = computed(() => ({ aspectRatio: String(cropRatio.value), width: `min(100%, ${Math.round(240 * cropRatio.value)}px)` }));
+const cropImgStyle = computed(() => {
+  const p = `${draft.gFx}% ${draft.gFy}%`;
+  return { objectPosition: p, transformOrigin: p, transform: draft.gZoom > 1 ? `scale(${draft.gZoom})` : undefined };
+});
+function onCropLoad(e) { cropNat.w = e.target.naturalWidth; cropNat.h = e.target.naturalHeight; }
+let cropDrag = null;
+function cropDown(e) {
+  if (!cropBoxEl.value) return;
+  try { cropBoxEl.value.setPointerCapture(e.pointerId); } catch (_) { /* abaikan */ }
+  cropDrag = { x: e.clientX, y: e.clientY, fx: draft.gFx, fy: draft.gFy };
+}
+function cropMove(e) {
+  if (!cropDrag || !cropNat.w || !cropBoxEl.value) return;
+  const b = cropBoxEl.value.getBoundingClientRect();
+  const s = Math.max(b.width / cropNat.w, b.height / cropNat.h);
+  const ox = cropNat.w * s * draft.gZoom - b.width, oy = cropNat.h * s * draft.gZoom - b.height;
+  if (ox > 0.5) draft.gFx = clampPct(cropDrag.fx - ((e.clientX - cropDrag.x) / ox) * 100);
+  if (oy > 0.5) draft.gFy = clampPct(cropDrag.fy - ((e.clientY - cropDrag.y) / oy) * 100);
+}
+function cropUp() { cropDrag = null; }
+function setZoom(v) { draft.gZoom = Math.min(3, Math.max(1, Math.round(v * 100) / 100)); }
+function cropWheel(e) { setZoom(draft.gZoom - e.deltaY * 0.002); }
+function resetCrop() { draft.gZoom = 1; draft.gFx = 50; draft.gFy = 50; }
+// Pratinjau animasi galeri: satu foto asli di dalam frame-nya (bukan tulisan "Galeri foto")
+const galleryPreviewEl = computed(() => {
+  const good = (u) => (safeUrl(u) ? String(u).trim() : "");
+  if (editingType.value === "gallery-slot") {
+    const src = good(draft.gSlotSrc);
+    return src ? { preset: "single", frame: draft.gSlotFrame, frames: [], photos: [src], focus: [`${draft.gFx}% ${draft.gFy}%`], zoom: [draft.gZoom], align: "c" } : null;
+  }
+  if (editingType.value === "gallery") {
+    const i = (draft.gPhotos || []).findIndex((p) => good(p));
+    if (i < 0) return null;
+    const frame = draft.gFrame !== draft.gFrameOrig ? draft.gFrame : (draft.gFrames?.[i] || draft.gFrame);
+    return { preset: "single", frame, frames: [], photos: [good(draft.gPhotos[i])], focus: [String(draft.gFocus?.[i] || "")], zoom: [Number(draft.gZooms?.[i]) || 1], align: draft.gAlign || "c" };
+  }
+  return null;
+});
+// ── Galeri "Bebas": tambah / hapus frame (maks 9) dan geser letaknya sendiri seperti di Canva ──
+const gFree = computed(() => draft.gPreset === "free");
+const gCount = () => (gFree.value ? Math.max(1, Math.min(GALLERY_MAX, draft.gPhotos.length)) : galleryCount(draft.gPreset));
+const padTo = (a, n, v) => Array.from({ length: n }, (_, i) => (a || [])[i] ?? v);
+const slotEl = computed(() => (editingType.value === "gallery-slot" ? page.value?.elements.find((e) => e.id === editingId.value) : null));
+const slotIsFree = computed(() => slotEl.value?.preset === "free");
+const slotN = computed(() => (slotEl.value ? galleryN(slotEl.value) : 0));
+// galeri bergrid → mode Bebas (letak tiap foto sama seperti sebelumnya)
+function toFreeEl(el) {
+  if (el.preset === "free") return el;
+  const n = galleryCount(el.preset);
+  updateElement(current.value, el.id, { preset: "free", photos: padTo(el.photos, n, ""), frames: padTo(el.frames, n, ""), focus: padTo(el.focus, n, ""), zoom: padTo(el.zoom, n, 0), pos: gridToFree(el.preset) });
+  return page.value?.elements.find((e) => e.id === el.id);
+}
+// tambah satu frame kosong di galeri; hasilnya nomor frame baru (-1 kalau sudah 9)
+function addFreeFrame(el0, anchor) {
+  const el = toFreeEl(el0);
+  if (!el) return -1;
+  const n = (el.photos || []).length;
+  if (n >= GALLERY_MAX) return -1;
+  const rects = galleryFreeRects(el);
+  updateElement(current.value, el.id, { photos: [...padTo(el.photos, n, ""), ""], frames: [...padTo(el.frames, n, ""), ""], focus: [...padTo(el.focus, n, ""), ""], zoom: [...padTo(el.zoom, n, 0), 0], pos: [...rects, freeNextRect(rects, anchor)] });
+  return n;
+}
+// dari modal satu foto: simpan dulu, lalu buat frame baru dan langsung buka untuk diisi foto
+function addFrameFromSlot() {
+  const id = editingId.value;
+  const slot0 = draft.gSlot; // frame baru muncul di dekat foto yang sedang diedit
+  if (slotN.value >= GALLERY_MAX) return;
+  save();
+  nextTick(() => {
+    const el = page.value?.elements.find((e) => e.id === id);
+    if (!el) return;
+    const k = addFreeFrame(el, slot0);
+    if (k >= 0) openSlotEdit({ id, slot: k });
+  });
+}
+function removeFrameFromSlot() {
+  const el = slotEl.value;
+  if (!el || el.preset !== "free") return;
+  const n = galleryN(el);
+  if (n <= 1) return;
+  const del = (a, v) => { const b = padTo(a, n, v); b.splice(draft.gSlot, 1); return b; };
+  const rects = galleryFreeRects(el);
+  rects.splice(draft.gSlot, 1);
+  updateElement(current.value, el.id, { photos: del(el.photos, ""), frames: del(el.frames, ""), focus: del(el.focus, ""), zoom: del(el.zoom, 0), pos: rects });
+  modalOpen.value = false;
+}
+// ── di modal Edit Galeri: kanvas mini, frame bisa digeser ──
+const freeSel = ref(0);
+const freeEffFrames = computed(() => (draft.gFrame !== draft.gFrameOrig ? [] : draft.gFrames || []));
+const freeRects = computed(() => (gFree.value ? galleryFreeRects({ photos: draft.gPhotos, frames: freeEffFrames.value, frame: draft.gFrame, pos: draft.gPos }) : []));
+function freeAdd() {
+  const n = draft.gPhotos.length;
+  if (n >= GALLERY_MAX) return;
+  const rects = freeRects.value.map((r) => ({ ...r }));
+  draft.gPhotos = [...padTo(draft.gPhotos, n, ""), ""];
+  draft.gFrames = [...padTo(draft.gFrames, n, ""), ""];
+  draft.gFocus = [...padTo(draft.gFocus, n, ""), ""];
+  draft.gZooms = [...padTo(draft.gZooms, n, 0), 0];
+  draft.gPos = [...rects, freeNextRect(rects, freeSel.value)];
+  freeSel.value = n;
+}
+function freeRemove(i) {
+  const n = draft.gPhotos.length;
+  if (n <= 1) return;
+  const del = (a, v) => { const b = padTo(a, n, v); b.splice(i, 1); return b; };
+  const rects = freeRects.value.map((r) => ({ ...r }));
+  rects.splice(i, 1);
+  draft.gPhotos = del(draft.gPhotos, ""); draft.gFrames = del(draft.gFrames, ""); draft.gFocus = del(draft.gFocus, ""); draft.gZooms = del(draft.gZooms, 0);
+  draft.gPos = rects;
+  freeSel.value = Math.min(freeSel.value, n - 2);
+}
+// ── Bentuk per frame (mode Bebas): memilih bentuk hanya mengubah frame yang dipilih; "untuk semua frame" menyamakan semuanya ──
+const selFrame = computed(() => freeEffFrames.value[freeSel.value] || draft.gFrame);
+function setFrameShape(i, v) {
+  if (draft.gFrame !== draft.gFrameOrig) { draft.gFrames = []; draft.gFrameOrig = draft.gFrame; } // bentuk "semua" yang belum disimpan dikunci dulu
+  const a = padTo(draft.gFrames, draft.gPhotos.length, "");
+  a[i] = v === draft.gFrame ? "" : v;
+  draft.gFrames = a;
+}
+function applyShapeAll(v) { draft.gFrame = v; draft.gFrameOrig = v; draft.gFrames = []; }
+// ganti susunan; kalau pindah ke "Bebas", letak frame mengikuti susunan sebelumnya
+function onPresetPick(v) {
+  const ov = draft.gPreset;
+  draft.gPreset = v;
+  if (v === "free" && ov !== "free") {
+    const n = galleryCount(ov);
+    draft.gPhotos = padTo(draft.gPhotos, n, ""); draft.gFrames = padTo(draft.gFrames, n, ""); draft.gFocus = padTo(draft.gFocus, n, ""); draft.gZooms = padTo(draft.gZooms, n, 0);
+    draft.gPos = gridToFree(ov);
+    freeSel.value = 0;
+  }
+}
+// tombol "+ Tambah frame" di modal galeri (galeri bergrid otomatis jadi Bebas)
+function freeAddBtn() {
+  if (gCount() >= GALLERY_MAX) return;
+  if (!gFree.value) onPresetPick("free");
+  freeAdd();
+}
+// Dari modal satu foto → simpan perubahannya, lalu buka pengaturan galeri (susunan, posisi frame, urutan foto, animasi)
+function openGalleryFromSlot() {
+  const id = editingId.value;
+  save();
+  nextTick(() => openEdit(id));
+}
 const previewImgSrc = computed(() => (safeUrl(draft.src) ? String(draft.src).trim() : ""));
 const lumOf = (hex) => {
   const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || "").trim());
@@ -489,8 +701,10 @@ const previewImgStyle = computed(() => {
 });
 const previewTextStyle = computed(() => ({
   fontFamily: draft.font || undefined, fontSize: Math.min(Number(draft.size) || 16, 28) + "px", color: draft.color || "#000",
-  fontWeight: draft.bold ? 700 : 400, fontStyle: draft.italic ? "italic" : "normal", textAlign: draft.align || "center"
+  fontWeight: draft.bold ? 700 : 400, fontStyle: draft.italic ? "italic" : "normal", textAlign: draft.align || "center",
+  ...fxStyle(draft)
 }));
+const previewEl = computed(() => ({ ...draft, size: Math.min(Number(draft.size) || 16, 28) }));
 const previewBtnStyle = computed(() => ({
   fontFamily: draft.font || undefined, fontSize: Math.min(Number(draft.size) || 14, 20) + "px", color: draft.color || "#fff", background: draft.bg || "#96483e"
 }));
@@ -507,11 +721,11 @@ const modalUi = {
 };
 
 // ── aksi halaman ──
-// Tambah halaman: tombol membuka modal pilih layout → halaman baru disisipkan setelah halaman yang sedang terbuka
-// (atau di akhir kalau tidak ada yang terbuka), lalu langsung dibuka & digulir ke layar.
+// Tambah halaman: tombol membuka modal pilih layout → halaman baru SELALU di paling bawah (akhir daftar),
+// lalu langsung dibuka & digulir ke layar. Salin halaman (onDup) tetap diletakkan tepat setelah halaman yang disalin.
 const layoutOpen = ref(false);
 function onPickLayout(newPage) {
-  const at = addPage(current.value >= 0 ? current.value : null, newPage);
+  const at = addPage(null, newPage);
   openId.value = pages.value[at]?.id ?? openId.value;
   scrollToPage(openId.value);
 }
@@ -644,7 +858,7 @@ function togglePanel() {
 
     <button type="button" class="pe-addpage" @click="layoutOpen = true"><UIcon name="i-lucide-plus" /> Tambah Halaman</button>
 
-    <MediaPicker v-model:open="pickerOpen" @select="onPicked" />
+    <MediaPicker v-model:open="pickerOpen" :multiple="pickerMulti" :max="pickerMax" @select="onPicked" @select-many="onPickedMany" />
     <PageLayoutPicker v-model:open="layoutOpen" :data="store.undangan" @select="onPickLayout" />
     <PageIconPicker v-model:open="iconOpen" :page="page" @select="setPageIcon(current, $event)" />
     <PageBgModal
@@ -687,8 +901,8 @@ function togglePanel() {
             <p class="em-hint">Kolom isian (nama, kehadiran, jumlah, ucapan) mengikuti pengaturan RSVP undangan. Jawaban tamu masuk ke daftar tamu.</p>
             <template v-if="designer">
               <div class="em-row">
-                <label class="em-lbl">Warna tombol <input v-model="draft.bg" type="color" class="em-color" /></label>
-                <label class="em-lbl em-right">Warna teks <input v-model="draft.color" type="color" class="em-color" /></label>
+                <label class="em-lbl">Warna tombol <ColorField v-model="draft.bg" default-value="#b76b78" /></label>
+                <label class="em-lbl em-right">Warna teks <ColorField v-model="draft.color" default-value="#000000" /></label>
               </div>
               <div class="em-row">
                 <label class="em-lbl">Jarak atas <input v-model.number="draft.mt" type="number" min="0" max="300" class="em-num" /> px</label>
@@ -712,11 +926,11 @@ function togglePanel() {
             </label>
             <p class="em-hint">Hitung mundur berjalan sampai waktu ini, sama di semua HP tamu. Setelah lewat, semua angka menjadi 00.</p>
             <div class="em-row">
-              <label class="em-lbl">Warna kotak <input v-model="draft.bg" type="color" class="em-color" /></label>
-              <label class="em-lbl em-right">Warna teks <input v-model="draft.color" type="color" class="em-color" /></label>
+              <label class="em-lbl">Warna kotak <ColorField v-model="draft.bg" default-value="#b76b78" /></label>
+              <label class="em-lbl em-right">Warna teks <ColorField v-model="draft.color" default-value="#000000" /></label>
             </div>
             <div class="em-row">
-              <select v-model="draft.font" class="em-select"><option v-for="f in PAGE_FONTS" :key="f.value" :value="f.value">{{ f.label }}</option></select>
+              <FontField v-model="draft.font" preview-text="12 : 30" :size="Number(draft.size) || 20" :color="draft.color" />
               <label class="em-lbl em-right">Ukuran angka <input v-model.number="draft.size" type="number" min="10" max="48" class="em-num" /></label>
             </div>
             <div v-if="designer" class="em-row">
@@ -728,41 +942,69 @@ function togglePanel() {
             </div>
           </template>
 
-          <!-- GALERI: EDIT SATU FOTO (klik foto di kanvas) -->
+          <!-- GALERI: EDIT SATU FOTO (ketuk foto di kanvas). Tampilan sederhana: foto + bentuk. Sisanya di "Pengaturan lanjutan" (bawah). -->
           <template v-else-if="editingType === 'gallery-slot'">
             <div class="em-gs-top">
-              <div class="em-gs-thumb">
-                <img v-if="draft.gSlotSrc" :src="safeUrl(draft.gSlotSrc)" alt="" />
-                <span v-else>Belum ada foto</span>
+              <div v-if="draft.gSlotSrc" ref="cropBoxEl" class="em-crop" :style="cropBoxStyle" @pointerdown.prevent="cropDown" @pointermove="cropMove" @pointerup="cropUp" @pointercancel="cropUp" @wheel.prevent="cropWheel">
+                <img :src="safeUrl(draft.gSlotSrc)" :style="cropImgStyle" alt="" draggable="false" @load="onCropLoad" />
+                <span class="em-crop-hint"><UIcon name="i-lucide-move" /> Geser foto untuk mengatur posisi</span>
               </div>
+              <div v-else class="em-gs-thumb">Belum ada foto</div>
+              <div v-if="draft.gSlotSrc" class="em-zoom">
+                <button type="button" class="em-zoom-b" aria-label="Perkecil" :disabled="draft.gZoom <= 1" @click="setZoom(draft.gZoom - 0.25)"><UIcon name="i-lucide-minus" /></button>
+                <span class="em-zoom-v"><UIcon name="i-lucide-crop" /> Perbesar foto {{ Math.round(draft.gZoom * 100) }}%</span>
+                <button type="button" class="em-zoom-b" aria-label="Perbesar" :disabled="draft.gZoom >= 3" @click="setZoom(draft.gZoom + 0.25)"><UIcon name="i-lucide-plus" /></button>
+              </div>
+              <button v-if="draft.gSlotSrc && (draft.gZoom !== 1 || draft.gFx !== 50 || draft.gFy !== 50)" type="button" class="em-gs-del em-gs-reset em-crop-reset" @click="resetCrop">Atur ulang posisi &amp; potongan</button>
               <div class="em-gs-act">
-                <button type="button" class="em-media" @click="pickMedia('gslotone')"><UIcon name="i-lucide-images" /> {{ draft.gSlotSrc ? "Ganti Foto" : "Pilih Foto dari Media" }}</button>
-                <button v-if="draft.gSlotSrc" type="button" class="em-gs-del" @click="draft.gSlotSrc = ''"><UIcon name="i-lucide-trash-2" /> Hapus foto</button>
+                <button type="button" class="em-media em-media-lg" @click="pickMedia('gslotone')"><UIcon name="i-lucide-images" /> {{ draft.gSlotSrc ? "Ganti Foto" : "Pilih Foto dari Media" }}</button>
+                <button v-if="draft.gSlotSrc" type="button" class="em-gs-del em-gs-btn" @click="draft.gSlotSrc = ''"><UIcon name="i-lucide-trash-2" /> Hapus foto</button>
               </div>
             </div>
             <div class="em-field-lbl">Bentuk foto</div>
-            <GalleryFramePicker v-model="draft.gSlotFrame" :photo="safeUrl(draft.gSlotSrc)" />
-            <label class="em-lbl"><input v-model="draft.gApplyAll" type="checkbox" /> Pakai bentuk ini untuk semua foto di galeri</label>
+            <GalleryShapeChips v-model="draft.gSlotFrame" :photo="safeUrl(draft.gSlotSrc)" />
+            <label class="em-lbl em-check"><input v-model="draft.gApplyAll" type="checkbox" /> Samakan bentuk ini untuk semua foto di galeri</label>
           </template>
 
-          <!-- GALERI (user & desainer): susunan kolom, bentuk semua foto -->
+          <!-- GALERI: susunan, foto, bentuk. Mode "Bebas" & tambah frame ada di "Pengaturan lanjutan" (bawah). -->
           <template v-else-if="editingType === 'gallery'">
-            <label class="em-field">
-              <span class="em-field-lbl">Susunan kolom</span>
-              <select v-model="draft.gPreset" class="em-select"><option v-for="g in galleryPresetOptions" :key="g.value" :value="g.value">{{ g.label }}</option></select>
-            </label>
-            <div class="em-field-lbl">Bentuk semua foto</div>
-            <GalleryFramePicker v-model="draft.gFrame" :photo="safeUrl(draft.gPhotos.find(Boolean) || '')" />
-            <p class="em-hint">Tip: klik langsung satu foto di galeri untuk mengganti foto atau bentuknya satu per satu. Memilih bentuk di sini berlaku untuk semua foto.</p>
-            <div class="em-slots">
+            <div class="em-field-lbl">Susunan foto</div>
+            <GalleryLayoutCards :model-value="gFree ? '' : draft.gPreset" @update:model-value="onPresetPick" />
+            <template v-if="gFree">
+              <p class="em-hint">Seret frame untuk memindahkan. Tarik titik di sudut frame yang dipilih untuk memperbesar atau memperkecil. Pilih salah satu susunan di atas untuk kembali ke susunan siap pakai.</p>
+              <GalleryFreeCanvas :rects="freeRects" :photos="draft.gPhotos" :frames="freeEffFrames" :frame="draft.gFrame" v-model:selected="freeSel" @update:rects="draft.gPos = $event" />
+              <button type="button" class="em-more" :disabled="gCount() >= 9" @click="freeAdd"><UIcon name="i-lucide-plus" /><span>Tambah frame ({{ gCount() }}/9)</span></button>
+              <div class="em-fsel">
+                <div class="em-field-lbl">Frame {{ freeSel + 1 }} (yang dipilih)</div>
+                <div class="em-gs-act">
+                  <button type="button" class="em-media em-media-lg" @click="pickSlot(freeSel)"><UIcon name="i-lucide-images" /> {{ draft.gPhotos[freeSel] ? "Ganti foto" : "Pilih foto" }}</button>
+                  <button v-if="freeRects.length > 1" type="button" class="em-gs-del em-gs-btn" @click="freeRemove(freeSel)"><UIcon name="i-lucide-trash-2" /> Hapus frame ini</button>
+                </div>
+                <div class="em-field-lbl">Bentuk frame {{ freeSel + 1 }}</div>
+                <GalleryShapeChips :model-value="selFrame" :photo="safeUrl(draft.gPhotos[freeSel] || '')" @update:model-value="setFrameShape(freeSel, $event)" />
+                <button type="button" class="em-more" @click="applyShapeAll(selFrame)"><UIcon name="i-lucide-copy-check" /><span>Pakai bentuk ini untuk semua frame</span></button>
+              </div>
+            </template>
+            <div class="em-field-lbl">Foto galeri</div>
+            <p class="em-hint">Ketuk kotak untuk memilih foto. Pakai panah untuk mengubah urutan.</p>
+          <div class="em-slots">
               <div v-for="i in gSlots" :key="i" class="em-slot">
                 <button type="button" class="em-slot-btn" :aria-label="`Foto ${i + 1}`" @click="pickSlot(i)">
                   <img v-if="draft.gPhotos[i]" :src="safeUrl(draft.gPhotos[i])" alt="" />
                   <span v-else>+</span>
                 </button>
                 <button v-if="draft.gPhotos[i]" type="button" class="em-slot-x" title="Hapus foto" @click="clearSlot(i)"><UIcon name="i-lucide-x" /></button>
+                <span v-if="draft.gPhotos[i]" class="em-slot-mv">
+                  <button type="button" title="Geser ke kiri" :disabled="i === 0" @click="moveSlot(i, -1)"><UIcon name="i-lucide-chevron-left" /></button>
+                  <button type="button" title="Geser ke kanan" :disabled="i === gSlots.length - 1" @click="moveSlot(i, 1)"><UIcon name="i-lucide-chevron-right" /></button>
+                </span>
               </div>
             </div>
+            <template v-if="!gFree">
+              <div class="em-field-lbl">Bentuk foto</div>
+              <GalleryShapeChips v-model="draft.gFrame" :photo="safeUrl(draft.gPhotos.find(Boolean) || '')" />
+              <p class="em-hint">Berlaku untuk semua foto. Untuk satu foto saja, ketuk fotonya langsung di undangan.</p>
+            </template>
             <div v-if="designer" class="em-row">
               <label class="em-lbl">Jarak atas <input v-model.number="draft.mt" type="number" min="0" max="300" class="em-num" /> px</label>
               <span class="em-right em-move">
@@ -792,8 +1034,8 @@ function togglePanel() {
             <label class="em-lbl"><input v-model="draft.mapLink" type="checkbox" /> Tampilkan tombol arah ke Google Maps</label>
             <input v-if="draft.mapLink" v-model="draft.mapLinkLabel" class="em-input" placeholder="Teks tombol" maxlength="30" />
             <div class="em-row">
-              <label class="em-lbl">Warna teks <input v-model="draft.color" type="color" class="em-color" /></label>
-              <label class="em-lbl em-right">Warna tombol <input v-model="draft.bg" type="color" class="em-color" /></label>
+              <label class="em-lbl">Warna teks <ColorField v-model="draft.color" default-value="#000000" /></label>
+              <label class="em-lbl em-right">Warna tombol <ColorField v-model="draft.bg" default-value="#b76b78" /></label>
             </div>
             <div v-if="designer" class="em-row">
               <label class="em-lbl">Jarak atas <input v-model.number="draft.mt" type="number" min="0" max="300" class="em-num" /> px</label>
@@ -838,12 +1080,13 @@ function togglePanel() {
                 <button type="button" class="em-tog" :class="{ on: draft.italic }" style="font-style: italic" aria-label="Miring" @click="draft.italic = !draft.italic">I</button>
                 <button type="button" class="em-tog" :class="{ on: draft.bold }" style="font-weight: 700" aria-label="Tebal" @click="draft.bold = !draft.bold">B</button>
                 <button v-for="a in aligns" :key="a.v" type="button" class="em-tog" :class="{ on: draft.align === a.v }" @click="draft.align = a.v"><UIcon :name="a.icon" /></button>
-                <select v-model="draft.font" class="em-select"><option v-for="f in PAGE_FONTS" :key="f.value" :value="f.value">{{ f.label }}</option></select>
+                <FontField v-model="draft.font" :preview-text="draft.text" :size="Number(draft.size) || 24" :color="draft.color" :bold="draft.bold" :italic="draft.italic" />
               </div>
               <div class="em-row">
-                <label class="em-lbl">Warna Text <input v-model="draft.color" type="color" class="em-color" /></label>
+                <label class="em-lbl">Warna Text <ColorField v-model="draft.color" default-value="#000000" /></label>
                 <label class="em-lbl em-right">Ukuran <input v-model.number="draft.size" type="number" min="8" max="120" class="em-num" /> px</label>
               </div>
+              <div class="em-row"><TextEffectField :el="draft" /></div>
             </template>
             <template v-else-if="editingType === 'image'">
               <div class="em-bigpv" :class="{ empty: !draft.src }" :style="bigPvBox">
@@ -874,12 +1117,13 @@ function togglePanel() {
               <button type="button" class="em-tog" :class="{ on: draft.italic }" style="font-style: italic" @click="draft.italic = !draft.italic">I</button>
               <button type="button" class="em-tog" :class="{ on: draft.bold }" style="font-weight: 700" @click="draft.bold = !draft.bold">B</button>
               <button v-for="a in aligns" :key="a.v" type="button" class="em-tog" :class="{ on: draft.align === a.v }" @click="draft.align = a.v"><UIcon :name="a.icon" /></button>
-              <select v-model="draft.font" class="em-select"><option v-for="f in PAGE_FONTS" :key="f.value" :value="f.value">{{ f.label }}</option></select>
+              <FontField v-model="draft.font" :preview-text="draft.text" :size="Number(draft.size) || 24" :color="draft.color" :bold="draft.bold" :italic="draft.italic" />
             </div>
             <div class="em-row">
-              <label class="em-lbl">Warna Text <input v-model="draft.color" type="color" class="em-color" /></label>
+              <label class="em-lbl">Warna Text <ColorField v-model="draft.color" default-value="#000000" /></label>
               <label class="em-lbl em-right">Ukuran <input v-model.number="draft.size" type="number" min="8" max="120" class="em-num" /> px</label>
             </div>
+            <div class="em-row"><TextEffectField :el="draft" /></div>
           </template>
 
           <!-- FOTO -->
@@ -921,11 +1165,11 @@ function togglePanel() {
             <input v-else-if="draft.action === 'link'" v-model="draft.url" type="url" class="em-input" placeholder="https://maps.app.goo.gl/…" />
             <input v-if="draft.action === 'wa'" v-model="draft.url" type="tel" class="em-input" placeholder="Nomor WhatsApp, mis. 0812xxxx" />
             <div class="em-row">
-              <label class="em-lbl">Warna tombol <input v-model="draft.bg" type="color" class="em-color" /></label>
-              <label class="em-lbl em-right">Warna teks <input v-model="draft.color" type="color" class="em-color" /></label>
+              <label class="em-lbl">Warna tombol <ColorField v-model="draft.bg" default-value="#b76b78" /></label>
+              <label class="em-lbl em-right">Warna teks <ColorField v-model="draft.color" default-value="#000000" /></label>
             </div>
             <div class="em-row">
-              <select v-model="draft.font" class="em-select"><option v-for="f in PAGE_FONTS" :key="f.value" :value="f.value">{{ f.label }}</option></select>
+              <FontField v-model="draft.font" :preview-text="draft.label" :size="Number(draft.size) || 18" :color="draft.color" />
               <label class="em-lbl em-right">Ukuran <input v-model.number="draft.size" type="number" min="10" max="30" class="em-num" /></label>
             </div>
           </template>
@@ -987,8 +1231,10 @@ function togglePanel() {
                 <div :key="demoKey" class="em-pv" :class="demoCls" :style="{ '--animate-duration': (draft.dur || 1) + 's' }">
                   <img v-if="isImgType && previewImgSrc" :src="previewImgSrc" class="em-pv-img" :style="previewImgStyle" alt="" />
                   <span v-else-if="isImgType" class="em-pv-empty">Belum ada foto</span>
+                  <span v-else-if="galleryPreviewEl" class="em-pv-gal"><PageGallery :el="galleryPreviewEl" editable /></span>
                   <span v-else-if="isBoxType" class="em-pv-btn" style="background:#475569;color:#fff;font-size:13px">{{ previewBoxLabel }}</span>
                   <span v-else-if="isBtnType" class="em-pv-btn" :style="previewBtnStyle">{{ draft.label || "Tombol" }}</span>
+                  <CurvedText v-else-if="isCurved(draft)" :el="previewEl" :text="draft.text || 'Contoh teks'" />
                   <span v-else class="em-pv-text" :style="previewTextStyle">{{ draft.text || "Contoh teks" }}</span>
                 </div>
               </div>
@@ -1031,13 +1277,45 @@ function togglePanel() {
                   <div :key="demoKey" class="em-pv" :class="demoCls" :style="{ '--animate-duration': (draft.dur || 1) + 's' }">
                     <img v-if="isImgType && previewImgSrc" :src="previewImgSrc" class="em-pv-img" :style="previewImgStyle" alt="" />
                     <span v-else-if="isImgType" class="em-pv-empty">Belum ada foto</span>
+                    <span v-else-if="galleryPreviewEl" class="em-pv-gal"><PageGallery :el="galleryPreviewEl" editable /></span>
                     <span v-else-if="isBoxType" class="em-pv-btn" style="background:#475569;color:#fff;font-size:13px">{{ previewBoxLabel }}</span>
                   <span v-else-if="isBtnType" class="em-pv-btn" :style="previewBtnStyle">{{ draft.label || "Tombol" }}</span>
+                    <CurvedText v-else-if="isCurved(draft)" :el="previewEl" :text="draft.text || 'Contoh teks'" />
                     <span v-else class="em-pv-text" :style="previewTextStyle">{{ draft.text || "Contoh teks" }}</span>
                   </div>
                 </div>
                 <button type="button" class="em-play" @click="demoKey++"><UIcon name="i-lucide-play" /> Lihat animasi</button>
               </div>
+            </div>
+          </template>
+
+          <!-- PENGATURAN LANJUTAN GALERI (tertutup secara default) -->
+          <template v-if="editingType === 'gallery-slot' || (editingType === 'gallery' && !gFree)">
+            <div class="em-sep" />
+            <button type="button" class="em-adv" :aria-expanded="advOpen" @click="advOpen = !advOpen">
+              <UIcon name="i-lucide-sliders-horizontal" /><span>Pengaturan lanjutan</span><UIcon name="i-lucide-chevron-down" class="em-adv-chev" :class="{ open: advOpen }" />
+            </button>
+            <div v-if="advOpen" class="em-adv-body">
+              <template v-if="editingType === 'gallery-slot'">
+                <button type="button" class="em-more" @click="openGalleryFromSlot"><UIcon name="i-lucide-layout-grid" /><span>Atur susunan &amp; urutan foto galeri</span><UIcon name="i-lucide-chevron-right" /></button>
+                <button type="button" class="em-more" :disabled="slotN >= 9" @click="addFrameFromSlot"><UIcon name="i-lucide-plus" /><span>Tambah frame ({{ slotN }}/9)</span></button>
+                <button v-if="slotIsFree && slotN > 1" type="button" class="em-gs-del em-gs-btn" @click="removeFrameFromSlot"><UIcon name="i-lucide-trash-2" /> Hapus frame ini</button>
+              </template>
+              <template v-else>
+                <template v-if="!gFree">
+                  <button type="button" class="em-more" @click="onPresetPick('free')"><UIcon name="i-lucide-move" /><span>Atur letak frame sendiri (mode bebas)</span></button>
+                  <p class="em-hint">Untuk yang sudah mahir: geser dan ubah ukuran tiap frame sesuka hati. Lebih nyaman dipakai di layar besar.</p>
+                </template>
+                <button type="button" class="em-more" :disabled="gCount() >= 9" @click="freeAddBtn"><UIcon name="i-lucide-plus" /><span>Tambah frame ({{ gCount() }}/9)</span></button>
+                <p v-if="!gFree" class="em-hint">Menambah frame mengaktifkan mode bebas.</p>
+                <template v-if="galleryHasRatio && !gFree">
+                  <div class="em-field-lbl">Posisi frame di dalam kotak</div>
+                  <div class="em-pos" role="radiogroup" aria-label="Posisi frame">
+                    <button v-for="a in GALLERY_ALIGNS" :key="a" type="button" class="em-pos-b" :class="{ on: (draft.gAlign || 'c') === a }" role="radio" :aria-checked="(draft.gAlign || 'c') === a" @click="draft.gAlign = a"><span /></button>
+                  </div>
+                  <p class="em-hint">Pilih letak frame: tengah, atas, bawah, kiri, atau kanan.</p>
+                </template>
+              </template>
             </div>
           </template>
         </div>
@@ -1056,8 +1334,8 @@ function togglePanel() {
 <style scoped>
 .pe-root { display: flex; flex-direction: column; gap: 10px; margin: 4px 0 0; width: 100%; }
 .pe-item { scroll-margin-top: 12px; border-radius: 12px; transition: box-shadow .15s; }
-.pe-item.over { box-shadow: 0 -3px 0 #0d9488; }
-.pe-item.over-end { box-shadow: 0 3px 0 #0d9488; }
+.pe-item.over { box-shadow: 0 -3px 0 #7ecec4; }
+.pe-item.over-end { box-shadow: 0 3px 0 #7ecec4; }
 .pe-item.dragging { position: relative; z-index: 20; opacity: .92; transition: none; pointer-events: none; filter: drop-shadow(0 8px 14px rgba(26, 46, 69, .28)); }
 .pe-row { margin: 0 12px; display: flex; align-items: center; gap: 12px; background: #fff; border-radius: 12px; padding: 10px 12px; box-shadow: 0 1px 6px rgba(26, 46, 69, .1); }
 .pe-handle { color: #f97316; font-size: 20px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 40px; height: 40px; margin: -8px -6px -8px -8px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
@@ -1065,12 +1343,12 @@ function togglePanel() {
 .pe-rname { flex: 1; min-width: 0; font-size: 14px; color: #1a2e45; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pe-tog { position: relative; width: 44px; height: 26px; border-radius: 999px; background: #94a3b8; flex-shrink: 0; transition: background .15s; }
 .pe-tog span { position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 999px; background: #fff; transition: transform .15s; }
-.pe-tog.on { background: #0d9488; }
+.pe-tog.on { background: #7ecec4; }
 .pe-tog.on span { transform: translateX(18px); }
 .pe-mode { margin: 0 12px; display: flex; align-items: center; gap: 8px; background: #fff; border-radius: 12px; padding: 8px 12px; box-shadow: 0 1px 6px rgba(26, 46, 69, .1); }
 .pe-mode-lbl { flex: 1; font-size: 13px; color: #1a2e45; }
 .pe-mode-btn { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 8px; border: 1px solid #cbd5e1; background: #fff; color: #1a2e45; font-size: 13px; }
-.pe-mode-btn.on { background: #0d9488; border-color: #0d9488; color: #fff; font-weight: 600; }
+.pe-mode-btn.on { background: #7ecec4; border-color: #7ecec4; color: #1a2e45; font-weight: 600; }
 .pe-music { margin: 0 12px; display: flex; align-items: center; gap: 10px; background: #fff; border-radius: 12px; padding: 8px 12px; box-shadow: 0 1px 6px rgba(26, 46, 69, .1); }
 .pe-music-ico { color: #b76b78; flex-shrink: 0; }
 .pe-music-name { flex: 1; min-width: 0; font-size: 13px; color: #1a2e45; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1081,19 +1359,19 @@ function togglePanel() {
 .pe-open { background: #f4f4f5; padding: 12px 0 14px; margin-top: -4px; }
 .pe-toolbar { display: flex; align-items: center; gap: 8px; margin: 0 12px 12px; }
 .pe-ico { width: 38px; height: 38px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #cbd5e1; border-radius: 10px; color: #1a2e45; background: #fff; flex-shrink: 0; cursor: pointer; font-size: 18px; }
-.pe-ico.on { background: #e6f4f1; border-color: #0d9488; color: #0d9488; }
+.pe-ico.on { background: #e6f4f1; border-color: #7ecec4; color: #1a2e45; }
 .pe-ico:disabled { opacity: .35; }
 .pe-name { flex: 1; min-width: 0; height: 38px; border: 1px solid #cbd5e1; border-radius: 10px; padding: 0 12px; font-size: 14px; color: #1a2e45; background: #fff; }
 .pe-stage-area { display: flex; justify-content: center; padding: 0 12px; width: 100%; box-sizing: border-box; }
 .pe-stage-wrap { position: relative; overflow: hidden; border-radius: 22px; }
 .pe-bar { display: flex; align-items: center; gap: 8px; padding: 12px 12px 0; overflow-x: auto; }
 .pe-bar2 { padding-top: 8px; }
-.pe-btn { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 8px; background: #0d9488; color: #fff; font-size: 13px; font-weight: 600; flex-shrink: 0; white-space: nowrap; }
+.pe-btn { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 8px; background: #7ecec4; color: #1a2e45; font-size: 13px; font-weight: 600; flex-shrink: 0; white-space: nowrap; }
 .pe-btn.ghost { background: #fff; color: #1a2e45; border: 1px solid #cbd5e1; }
 .pe-clr { display: inline-flex; align-items: center; gap: 4px; color: #1a2e45; flex-shrink: 0; }
 .pe-clr input[type="color"] { width: 32px; height: 32px; padding: 0; border: 1px solid #cbd5e1; border-radius: 8px; background: none; cursor: pointer; }
-.pe-range { width: 84px; accent-color: #0d9488; }
-.em-range { width: 90px; accent-color: #0d9488; vertical-align: middle; }
+.pe-range { width: 84px; accent-color: #7ecec4; }
+.em-range { width: 90px; accent-color: #7ecec4; vertical-align: middle; }
 .pe-addpage { margin: 0 12px; display: flex; align-items: center; justify-content: center; gap: 6px; height: 42px; border: 1px dashed #94a3b8; border-radius: 12px; color: #1a2e45; font-size: 14px; background: #fff; }
 
 /* modal */
@@ -1102,13 +1380,13 @@ function togglePanel() {
 .em-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .em-tog { min-width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #cbd5e1; border-radius: 8px; color: #1a2e45; background: #fff; flex-shrink: 0; font-size: 13px; }
 .em-tog.wide { flex: 1; padding: 0 10px; }
-.em-tog.on { background: #0d9488; border-color: #0d9488; color: #fff; }
+.em-tog.on { background: #7ecec4; border-color: #7ecec4; color: #1a2e45; }
 .em-select { flex: 1; min-width: 0; height: 36px; border: 1px solid #cbd5e1; border-radius: 10px; padding: 0 10px; font-size: 14px; background: #fff; color: #1a2e45; }
 /* dropdown di kolom (em-body) jangan ikut flex:1 vertikal; penuh lebar, teks panjang dipotong rapi */
 .em-body > .em-select { flex: none; width: 100%; max-width: 100%; text-overflow: ellipsis; }
 @media (max-width: 640px) { .em-select, .em-input { font-size: 16px; } }
 .em-input { width: 100%; height: 38px; border: 1px solid #cbd5e1; border-radius: 10px; padding: 0 12px; font-size: 14px; background: #fff; color: #1a2e45; }
-.em-media { display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 14px; border-radius: 10px; background: #0d9488; color: #fff; font-size: 13px; font-weight: 600; flex-shrink: 0; }
+.em-media { display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 14px; border-radius: 10px; background: #7ecec4; color: #1a2e45; font-size: 13px; font-weight: 600; flex-shrink: 0; }
 .em-bigpv { display: flex; align-items: center; justify-content: center; margin-bottom: 4px; }
 .em-bigpv.empty { background: #f1f5f9; border-radius: 14px; }
 .em-center { justify-content: center; }
@@ -1131,20 +1409,45 @@ function togglePanel() {
 .em-preview-stage.dark { background: #475569; border-color: #475569; }
 .em-pv { max-width: 100%; display: flex; justify-content: center; }
 .em-pv-img { display: block; }
+.em-crop { position: relative; margin: 0 auto; overflow: hidden; border-radius: 14px; background: #e2e8f0; border: 1px solid #e2e8f0; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.em-crop:active { cursor: grabbing; }
+.em-crop img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+.em-crop-hint { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; background: rgba(15, 23, 42, .65); color: #fff; font-size: 11px; font-weight: 600; white-space: nowrap; pointer-events: none; }
+.em-zoom { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.em-zoom-b { width: 34px; height: 34px; border-radius: 999px; border: 1.5px solid #cbd5e1; background: #fff; color: #1a2e45; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.em-zoom-b:disabled { opacity: .35; cursor: default; }
+.em-zoom-v { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: #1a2e45; min-width: 150px; justify-content: center; }
+.em-crop-reset { align-self: center; }
+.em-pv-gal { display: block; width: 84px; zoom: 1.7; pointer-events: none; }
+.em-more { display: flex; align-items: center; gap: 8px; width: 100%; padding: 12px 14px; border: 1.5px solid #7ecec4; border-radius: 12px; background: #e6f4f1; color: #0f766e; font-size: 13px; font-weight: 600; text-align: left; cursor: pointer; }
+.em-more span { flex: 1; }
+.em-more:disabled { opacity: .45; cursor: default; }
 .em-pv-empty { font-size: 12px; color: #64748b; }
 .em-pv-text { display: block; max-width: 100%; white-space: pre-wrap; word-break: break-word; line-height: 1.3; }
 .em-pv-btn { display: inline-block; padding: 8px 18px; border-radius: 999px; font-weight: 600; max-width: 100%; word-break: break-word; }
-.em-play { display: inline-flex; justify-content: center; align-items: center; gap: 6px; height: 40px; padding: 0 14px; border-radius: 10px; background: #0d9488; color: #fff; font-size: 13px; font-weight: 600; flex-shrink: 0; }
-.em-gs-top { display: flex; align-items: center; gap: 14px; }
-.em-gs-thumb { width: 96px; height: 96px; flex-shrink: 0; border-radius: 12px; overflow: hidden; background: #e2e8f0; color: #64748b; font-size: 11px; display: flex; align-items: center; justify-content: center; text-align: center; }
+.em-play { display: inline-flex; justify-content: center; align-items: center; gap: 6px; height: 40px; padding: 0 14px; border-radius: 10px; background: #7ecec4; color: #1a2e45; font-size: 13px; font-weight: 600; flex-shrink: 0; }
+.em-gs-top { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
+.em-gs-thumb { width: 100%; aspect-ratio: 4 / 3; max-height: 280px; border-radius: 14px; overflow: hidden; background: #e2e8f0; color: #64748b; font-size: 12px; display: flex; align-items: center; justify-content: center; text-align: center; border: 1px solid #e2e8f0; }
 .em-gs-thumb img { width: 100%; height: 100%; object-fit: cover; }
-.em-gs-act { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.em-gs-act { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 .em-gs-del { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #b91c1c; }
-.em-slots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.em-slots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .em-slot { position: relative; }
-.em-slot-btn { width: 100%; aspect-ratio: 1; border: 1px dashed #94a3b8; border-radius: 10px; background: #f1f5f9; color: #64748b; font-size: 22px; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+.em-slot-mv { position: absolute; left: 5px; bottom: 5px; display: inline-flex; gap: 4px; }
+.em-slot-mv button { width: 26px; height: 26px; border-radius: 8px; background: rgba(255, 255, 255, .92); color: #1a2e45; font-size: 13px; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 1px 3px rgba(0, 0, 0, .3); }
+.em-slot-mv button:disabled { opacity: .35; }
+.em-pos { display: grid; grid-template-columns: repeat(3, 44px); gap: 8px; padding: 10px; border: 1px solid #e2e8f0; border-radius: 14px; background: #f8fafc; width: max-content; }
+.em-pos-b { width: 44px; height: 44px; border-radius: 10px; border: 1.5px solid #cbd5e1; background: #fff; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: border-color .15s, background .15s; }
+.em-pos-b span { width: 10px; height: 10px; border-radius: 999px; background: #94a3b8; }
+.em-pos-b.on { border-color: #7ecec4; background: #7ecec4; }
+.em-pos-b.on span { background: #1a2e45; }
+.em-focus { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border: 1px solid #e2e8f0; border-radius: 12px; background: #f8fafc; }
+.em-focus .em-lbl { display: grid; grid-template-columns: 78px 1fr; align-items: center; gap: 10px; font-size: 13px; color: #475569; }
+.em-range-w { width: 100%; min-width: 0; height: 22px; }
+.em-gs-reset { align-self: flex-start; color: #0f766e; font-weight: 600; }
+.em-slot-btn { width: 100%; aspect-ratio: 1; border: 1.5px dashed #94a3b8; border-radius: 12px; background: #f1f5f9; color: #64748b; font-size: 26px; overflow: hidden; display: flex; align-items: center; justify-content: center; }
 .em-slot-btn img { width: 100%; height: 100%; object-fit: cover; }
-.em-slot-x { position: absolute; top: 3px; right: 3px; width: 22px; height: 22px; border-radius: 999px; background: rgba(15, 23, 42, .75); color: #fff; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; }
+.em-slot-x { position: absolute; top: 5px; right: 5px; width: 26px; height: 26px; border-radius: 999px; background: rgba(15, 23, 42, .75); color: #fff; font-size: 14px; display: inline-flex; align-items: center; justify-content: center; }
 .em-sep { height: 1px; background: #e2e8f0; }
 .em-lbl { display: flex; align-items: center; gap: 8px; font-size: 14px; }
 .em-right { margin-left: auto; }
@@ -1154,5 +1457,22 @@ function togglePanel() {
 .em-foot { display: flex; align-items: center; justify-content: flex-end; gap: 10px; width: 100%; }
 .em-del.danger { background: #fee2e2; color: #b42318; }
 .em-del { height: 40px; padding: 0 16px; border-radius: 10px; background: #cbd5e1; color: #1a2e45; font-weight: 600; font-size: 14px; }
-.em-save { height: 40px; padding: 0 20px; border-radius: 10px; background: #0d9488; color: #fff; font-weight: 700; font-size: 14px; }
+.em-save { height: 40px; padding: 0 20px; border-radius: 10px; background: #7ecec4; color: #1a2e45; font-weight: 700; font-size: 14px; }
+/* ── galeri: ramah sentuh (HP) & pengaturan lanjutan ── */
+.em-adv { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 0 14px; border: 1.5px solid #cbd5e1; border-radius: 12px; background: #fff; color: #1a2e45; font-size: 14px; font-weight: 600; cursor: pointer; }
+.em-adv span { flex: 1; text-align: left; }
+.em-adv-chev { transition: transform .2s; }
+.em-adv-chev.open { transform: rotate(180deg); }
+.em-adv-body { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid #e2e8f0; border-radius: 12px; background: #f8fafc; }
+.em-more { min-height: 48px; }
+.em-media-lg { height: 48px; }
+.em-gs-btn { min-height: 44px; }
+.em-check { min-height: 44px; }
+.em-check input { width: 20px; height: 20px; flex-shrink: 0; }
+.em-zoom-b { width: 44px; height: 44px; }
+.em-tog { min-width: 40px; height: 40px; }
+.em-slots { gap: 12px; }
+.em-fsel { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid #e2e8f0; border-radius: 12px; background: #f8fafc; }
+.em-slot-mv button { width: 34px; height: 34px; }
+.em-slot-x { width: 32px; height: 32px; }
 </style>

@@ -1421,9 +1421,8 @@ const openFaq = ref(null);
   transition: background 0.2s, transform 0.2s;
 }
 .btn-pilih-pkg:hover {
-  background: #5bb8ac;
-  transform: translateY(-1px);
-}
+  background: #7ecec4;
+  transform: translateY(-1px); filter: brightness(0.94); }
 
 .pricing-note {
   text-align: center;
@@ -2014,9 +2013,8 @@ const openFaq = ref(null);
   white-space: nowrap;
 }
 .cta-btn-primary:hover {
-  background: #6abfb4;
-  transform: translateY(-2px);
-}
+  background: #7ecec4;
+  transform: translateY(-2px); filter: brightness(0.94); }
 
 .cta-btn-outline {
   display: inline-flex;

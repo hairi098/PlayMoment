@@ -921,8 +921,8 @@ export const useAccountStore = defineStore("account", {
         rsvp_aktif: payload.rsvpAktif ?? true,
         theme_color:
           payload.themeColor ??
-          "linear-gradient(135deg, #2a9d8f 0%, #52b8ac 100%)",
-        thumb_bg: payload.thumbBg ?? "#2a9d8f",
+          "#7ecec4",
+        thumb_bg: payload.thumbBg ?? "#7ecec4",
         thumb_color: payload.thumbColor ?? "#fff",
         monogram:
           payload.monogram ??

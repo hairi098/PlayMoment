@@ -427,8 +427,8 @@ const handleNext = async () => {
   text-decoration: none;
   cursor: pointer;
 }
-.nc-btn.primary { background: #2a9d8f; color: #fff; }
-.nc-btn.primary:hover { background: #228b7e; }
+.nc-btn.primary { background: #7ecec4; color: #1a2e45; }
+.nc-btn.primary:hover { background: #7ecec4; filter: brightness(0.94); }
 .nc-btn.outline { border: 1px solid #cbd5e1; color: #1a2e45; background: #fff; }
 .nc-btn.outline:hover { background: #f8fafc; }
 .nc-back { font-size: 13px; color: #64748b; text-decoration: none; margin-top: 6px; }
@@ -458,7 +458,7 @@ const handleNext = async () => {
   justify-content: center;
   gap: 6px;
   background: #f0faf9;
-  color: #3d9e91;
+  color: #1a2e45;
   border: 1px solid #c8ede9;
   border-radius: 50px;
   padding: 5px 12px;
@@ -561,7 +561,7 @@ const handleNext = async () => {
 }
 .quota-hint {
   font-size: 12px;
-  color: #0a7060;
+  color: #1a2e45;
   font-weight: 600;
 }
 
