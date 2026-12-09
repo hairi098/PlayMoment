@@ -1080,13 +1080,14 @@ function togglePanel() {
                 <button type="button" class="em-tog" :class="{ on: draft.italic }" style="font-style: italic" aria-label="Miring" @click="draft.italic = !draft.italic">I</button>
                 <button type="button" class="em-tog" :class="{ on: draft.bold }" style="font-weight: 700" aria-label="Tebal" @click="draft.bold = !draft.bold">B</button>
                 <button v-for="a in aligns" :key="a.v" type="button" class="em-tog" :class="{ on: draft.align === a.v }" @click="draft.align = a.v"><UIcon :name="a.icon" /></button>
-                <FontField v-model="draft.font" :preview-text="draft.text" :size="Number(draft.size) || 24" :color="draft.color" :bold="draft.bold" :italic="draft.italic" />
+                
               </div>
               <div class="em-row">
                 <label class="em-lbl">Warna Text <ColorField v-model="draft.color" default-value="#000000" /></label>
                 <label class="em-lbl em-right">Ukuran <input v-model.number="draft.size" type="number" min="8" max="120" class="em-num" /> px</label>
               </div>
-              <div class="em-row"><TextEffectField :el="draft" /></div>
+              <div class="em-row em-fontrow"><FontField v-model="draft.font" :preview-text="draft.text" :size="Number(draft.size) || 24" :color="draft.color" :bold="draft.bold" :italic="draft.italic" /></div>
+                <div class="em-row"><TextEffectField :el="draft" /></div>
             </template>
             <template v-else-if="editingType === 'image'">
               <div class="em-bigpv" :class="{ empty: !draft.src }" :style="bigPvBox">
@@ -1117,13 +1118,14 @@ function togglePanel() {
               <button type="button" class="em-tog" :class="{ on: draft.italic }" style="font-style: italic" @click="draft.italic = !draft.italic">I</button>
               <button type="button" class="em-tog" :class="{ on: draft.bold }" style="font-weight: 700" @click="draft.bold = !draft.bold">B</button>
               <button v-for="a in aligns" :key="a.v" type="button" class="em-tog" :class="{ on: draft.align === a.v }" @click="draft.align = a.v"><UIcon :name="a.icon" /></button>
-              <FontField v-model="draft.font" :preview-text="draft.text" :size="Number(draft.size) || 24" :color="draft.color" :bold="draft.bold" :italic="draft.italic" />
+              
             </div>
             <div class="em-row">
               <label class="em-lbl">Warna Text <ColorField v-model="draft.color" default-value="#000000" /></label>
               <label class="em-lbl em-right">Ukuran <input v-model.number="draft.size" type="number" min="8" max="120" class="em-num" /> px</label>
             </div>
-            <div class="em-row"><TextEffectField :el="draft" /></div>
+            <div class="em-row em-fontrow"><FontField v-model="draft.font" :preview-text="draft.text" :size="Number(draft.size) || 24" :color="draft.color" :bold="draft.bold" :italic="draft.italic" /></div>
+                <div class="em-row"><TextEffectField :el="draft" /></div>
           </template>
 
           <!-- FOTO -->
@@ -1332,6 +1334,8 @@ function togglePanel() {
 </template>
 
 <style scoped>
+.em-fontrow { flex-wrap: nowrap; }
+.em-fontrow :deep(.ff) { width: 100%; }
 .pe-root { display: flex; flex-direction: column; gap: 10px; margin: 4px 0 0; width: 100%; }
 .pe-item { scroll-margin-top: 12px; border-radius: 12px; transition: box-shadow .15s; }
 .pe-item.over { box-shadow: 0 -3px 0 #7ecec4; }

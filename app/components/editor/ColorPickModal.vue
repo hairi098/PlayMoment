@@ -49,17 +49,24 @@ function hsvToHex(h, s, v) {
 const h = ref(0), s = ref(0), v = ref(0), a = ref(1);
 const hexText = ref("#000000");
 let startValue = "#000000";
+let startRaw = ""; // nilai asli persis seperti dikirim induk (dipakai untuk membatalkan)
 let saved = false;
 
+function onOpen() {
+  startRaw = model.value;
+  startValue = normHex(model.value) || normHex(props.defaultValue) || "#000000";
+  saved = false;
+  load(startValue);
+}
+// JANGAN immediate: saat komponen baru dibuat (open = false) cabang "ditutup tanpa Simpan" dulu menulis ulang
+// model dengan "#000000" → warna elemen (mis. pink) langsung tertimpa hitam setiap modal edit dibuka.
 watch(open, (o) => {
-  if (o) {
-    startValue = normHex(model.value) || normHex(props.defaultValue) || "#000000";
-    saved = false;
-    load(startValue);
-  } else if (!saved) {
-    model.value = startValue; // ditutup tanpa "Simpan" → warna awal
-  }
-}, { immediate: true });
+  if (o) onOpen();
+  else if (!saved && model.value !== startRaw) model.value = startRaw; // ditutup tanpa "Simpan" → warna awal
+});
+// state awal tanpa menulis apa pun ke model
+if (open.value) onOpen();
+else load(normHex(model.value) || normHex(props.defaultValue) || "#000000");
 
 function load(hex) {
   const c = hexToHsv(hex);
