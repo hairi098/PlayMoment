@@ -579,6 +579,11 @@ export function unlinkTokens(pages, data = {}) {
 // Halaman bawaan tema: setiap teks berdiri sendiri dan langsung terisi contoh (lihat DEFAULT_TEXT) —
 // tidak ada teks yang terhubung ke teks lain. Hanya slot foto yang terikat ke field data (bind) dan
 // {{nama_tamu}} (nama tamu dari link).
+// ── Panel bawaan tema: satu-satunya sumber. Halaman bawaan DAN semua template "Tambah Halaman" mengikuti ini.
+// Tema dengan panel lengkung (Soft Romance) → shape "arch". Tema tanpa panel → ganti shape jadi "none"
+// (halaman bawaan & semua template otomatis tanpa panel).
+export const THEME_PANEL = { shape: "arch", color: "#fff1db", alpha: 0.3, border: "#b76b78", borderW: 1.5 };
+
 export function buildDefaultPages() {
   const dark = "#4a3a3a";
   const accent = "#b76b78";
@@ -595,7 +600,7 @@ export function buildDefaultPages() {
   const BASE_DESIGN = {
     bgColor: "#efe6d8",
     bgImage: themeAsset(THEME_FILES.bgPage),
-    panel: { shape: "arch", color: "#fff1db", alpha: 0.3, border: accent, borderW: 1.5 },
+    panel: { ...THEME_PANEL },
     decor: null
   };
   const page = (name, elements, design = {}) => {

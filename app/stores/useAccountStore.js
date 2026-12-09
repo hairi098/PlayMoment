@@ -272,6 +272,27 @@ export const useAccountStore = defineStore("account", {
       return data.editor_data;
     },
 
+    // Ambil flag watermark terbaru dari DB (bisa baru diubah admin) lalu merge ke store
+    async refreshWatermark(editorId) {
+      const { data, error } = await supabase
+        .from("invitations")
+        .select("editor_id, show_logo_watermark, show_musik_watermark")
+        .eq("editor_id", String(editorId))
+        .maybeSingle();
+      if (error || !data) return null;
+      const inv = this.invitations.find(
+        (i) => String(i.editorId) === String(editorId),
+      );
+      if (inv) {
+        inv.showLogoWatermark = data.show_logo_watermark ?? true;
+        inv.showMusikWatermark = data.show_musik_watermark ?? true;
+      }
+      return {
+        showLogoWatermark: data.show_logo_watermark ?? true,
+        showMusikWatermark: data.show_musik_watermark ?? true,
+      };
+    },
+
     // Ambil satu undangan by slug untuk preview publik — tanpa perlu login
     async loadPublicInvitationBySlug(slug) {
       try {

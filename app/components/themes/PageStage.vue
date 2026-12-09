@@ -9,6 +9,7 @@ import PageCountdown from "~/components/themes/PageCountdown.vue";
 import PageGiftCard from "~/components/themes/PageGiftCard.vue";
 import PageGallery from "~/components/themes/PageGallery.vue";
 import PageMap from "~/components/themes/PageMap.vue";
+import PageBgSlides from "~/components/themes/PageBgSlides.vue";
 
 const props = defineProps({
   page: { type: Object, required: true },
@@ -90,6 +91,14 @@ const stageStyle = computed(() => {
     backgroundColor: props.page.bg?.color || "#fff",
     backgroundImage: img ? `url("${img}")` : "none"
   };
+});
+
+// ── latar slideshow + overlay (gelap/terang) — diatur dari modal Background ──
+const bgSlides = computed(() => (props.thumb || !props.page.bg?.slideOn ? [] : (props.page.bg?.slides || []).filter((u) => safeUrl(u))));
+const bgOverlay = computed(() => {
+  const b = props.page.bg || {};
+  const a = Number(b.overlayAlpha) || 0;
+  return a > 0 ? { background: hexA(b.overlayColor === "#ffffff" ? "#ffffff" : "#000000", Math.min(0.85, a)) } : null;
 });
 
 // Isi muat di dalam kapsul (tinggi halaman dasar) → panel berbentuk kapsul/lengkung penuh.
@@ -263,6 +272,10 @@ const showBtn = (el) => props.editable || el.action === "next" || !!buttonHref(e
 
 <template>
   <div ref="rootEl" class="ps-stage" :class="{ auto, hint }" :style="stageStyle">
+    <!-- LATAR: slideshow foto otomatis + overlay gelap/terang (di belakang dekorasi) -->
+    <PageBgSlides v-if="bgSlides.length" :slides="bgSlides" :fx="page.bg?.slideFx" :seconds="page.bg?.slideSec" :active="active" />
+    <div v-if="bgOverlay" class="ps-bgov" :style="bgOverlay" aria-hidden="true" />
+
     <!-- LAYER 1 (paling belakang): semua dekorasi -->
     <template v-for="el in layers" :key="el.id">
       <div v-if="hasSrc(el)" class="ps-layer" :class="{ editable: designer }" :style="layerStyle(el)"
@@ -324,6 +337,7 @@ const showBtn = (el) => props.editable || el.action === "next" || !!buttonHref(e
 
 <style scoped>
 .ps-stage { position: absolute; top: 0; left: 0; width: 360px; transform-origin: top left; background-size: cover; background-position: center; overflow: hidden; display: flex; flex-direction: column; }
+.ps-bgov { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
 .ps-layer { z-index: 1; }
 .ps-panel { position: absolute; z-index: 2; pointer-events: none; }
 .ps-flow { position: relative; z-index: 3; width: 100%; flex: 1 1 auto; min-height: 0; box-sizing: border-box; overflow-y: auto; display: flex; scrollbar-width: none; overscroll-behavior: contain; }

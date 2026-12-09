@@ -166,11 +166,11 @@ function save() {
       const n = galleryCount(el.preset);
       const photos = Array.from({ length: n }, (_, i) => String(el.photos?.[i] || ""));
       photos[draft.gSlot] = goodUrl(draft.gSlotSrc);
-      if (draft.gApplyAll) updateElement(current.value, editingId.value, { photos, frame: draft.gSlotFrame, frames: [] });
+      if (draft.gApplyAll) updateElement(current.value, editingId.value, { photos, frame: draft.gSlotFrame, frames: [], ...animPatch });
       else {
         const frames = Array.from({ length: n }, (_, i) => el.frames?.[i] || "");
         frames[draft.gSlot] = draft.gSlotFrame === (el.frame || "round") ? "" : draft.gSlotFrame;
-        updateElement(current.value, editingId.value, { photos, frames });
+        updateElement(current.value, editingId.value, { photos, frames, ...animPatch });
       }
     }
     modalOpen.value = false;
@@ -273,7 +273,7 @@ const demoCls = computed(() => (draft.anim && /^[A-Za-z]{2,32}$/.test(draft.anim
 // isi pratinjau animasi = konten asli yang sedang diinput (teks / foto / tombol)
 const isImgType = computed(() => editingType.value === "image" || editingType.value === "layer");
 const isBtnType = computed(() => editingType.value === "button" || editingType.value === "rsvp");
-const isBoxType = computed(() => editingType.value === "countdown" || editingType.value === "giftcard" || editingType.value === "gallery" || editingType.value === "map");
+const isBoxType = computed(() => editingType.value === "countdown" || editingType.value === "giftcard" || editingType.value === "gallery" || editingType.value === "gallery-slot" || editingType.value === "map");
 const galleryPresetOptions = computed(() => GALLERY_PRESETS.filter((g) => !g.hidden));
 // Klik satu foto di galeri → modal khusus: ganti foto + pilih bentuk (bisa untuk foto ini saja atau semua foto)
 function openSlotEdit({ id, slot }) {
@@ -282,7 +282,7 @@ function openSlotEdit({ id, slot }) {
   editingId.value = id;
   editingType.value = "gallery-slot";
   editBound.value = ""; editLocked.value = false; editBindImg.value = ""; editBindUrl.value = ""; editIg.value = false;
-  Object.assign(draft, { gSlot: slot, gSlotSrc: el.photos?.[slot] || "", gSlotFrame: el.frames?.[slot] || el.frame || "round", gApplyAll: false });
+  Object.assign(draft, { gSlot: slot, gSlotSrc: el.photos?.[slot] || "", gSlotFrame: el.frames?.[slot] || el.frame || "round", gApplyAll: false, anim: el.anim || "", delay: el.delay || 0, dur: el.dur || 1 });
   modalOpen.value = true;
 }
 // Titik lokasi di modal peta: kosong / valid / tidak dikenali
@@ -299,7 +299,7 @@ function onMapFound({ name, address }) {
 const gSlots = computed(() => Array.from({ length: galleryCount(draft.gPreset) }, (_, i) => i));
 function pickSlot(i) { draft.gSlot = i; pickMedia("gslot"); }
 function clearSlot(i) { const a = [...(draft.gPhotos || [])]; a[i] = ""; draft.gPhotos = a; }
-const previewBoxLabel = computed(() => (editingType.value === "countdown" ? "00 Hari • 00 Jam • 00 Menit" : editingType.value === "gallery" ? "Galeri foto" : editingType.value === "map" ? "Peta lokasi" : draft.gcBank || "Kartu Gift"));
+const previewBoxLabel = computed(() => (editingType.value === "countdown" ? "00 Hari • 00 Jam • 00 Menit" : (editingType.value === "gallery" || editingType.value === "gallery-slot") ? "Galeri foto" : editingType.value === "map" ? "Peta lokasi" : draft.gcBank || "Kartu Gift"));
 const previewImgSrc = computed(() => (safeUrl(draft.src) ? String(draft.src).trim() : ""));
 const lumOf = (hex) => {
   const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || "").trim());
@@ -692,11 +692,11 @@ defineExpose({ openEdit, openSlotEdit });
             </template>
   
             <!-- ANIMASI (animate.css) untuk mode user & RSVP -->
-            <template v-if="(editingType === 'rsvp' || isBoxType || !designer) && editingType !== 'gallery-slot'">
+            <template v-if="editingType === 'rsvp' || isBoxType || !designer">
               <div class="em-sep" />
               <div class="em-anim">
                 <div class="em-anim-title"><UIcon name="i-lucide-sparkles" /> Animasi Masuk</div>
-                <p class="em-sub">Efek saat bagian ini muncul di undangan. Sudah terisi animasi bawaan tema, boleh dibiarkan.</p>
+                <p class="em-sub">{{ editingType === 'gallery-slot' ? 'Animasi foto galeri: foto muncul bergantian dengan efek ini (berlaku untuk semua foto di galeri).' : 'Efek saat bagian ini muncul di undangan. Sudah terisi animasi bawaan tema, boleh dibiarkan.' }}</p>
                 <label class="em-field">
                   <span class="em-field-lbl">Jenis animasi</span>
                   <select v-model="draft.anim" class="em-select"><option v-for="a in ENTRANCES" :key="a.value" :value="a.value">{{ a.label }}</option></select>

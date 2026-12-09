@@ -3,7 +3,7 @@
 // Mempelai, Acara, Maps, Rundown, Gallery, Gift, dst). Foto sementara memakai placeholder "No Image".
 // Tiap layout = build() yang membuat halaman BARU (id unik). Tambah layout = tambah satu baris L(...) di bawah.
 import {
-  PAGE_FONTS, DEFAULT_TEXT, staggerAnim, THEME_FILES, themeAsset, softDecorLayers, newPageId,
+  PAGE_FONTS, DEFAULT_TEXT, THEME_PANEL, staggerAnim, THEME_FILES, themeAsset, softDecorLayers, newPageId,
   newTextElement, newImageElement, newButtonElement, newInstagramElement, newRsvpElement, newCountdownElement, newGiftCardElement, newGalleryElement, newMapElement, blankPage
 } from "~/utils/page-defaults";
 
@@ -31,10 +31,12 @@ const PHOTO = (o = {}) => {
 const IG = (bind, o = {}) => newInstagramElement({ bindUrl: bind, bg: ACCENT, mt: 10, ...o }); // tersembunyi di undangan kalau IG belum diisi
 const BTN = (label, o = {}) => newButtonElement({ label, action: "link", bg: ACCENT, mt: 14, ...o });
 
+// Panel (lengkung) = bawaan tema (THEME_PANEL di page-defaults). Semua template mengikuti tema:
+// tema punya panel → semua template punya; tema tanpa panel (shape "none") → semua template tanpa panel.
+const NO_PANEL = { shape: "none", color: "#ffffff", alpha: 1, border: "", borderW: 2 };
 const BASE = {
   bgColor: "#efe6d8",
   bgImage: themeAsset(THEME_FILES.bgPage),
-  panel: { shape: "arch", color: "#fff1db", alpha: 0.3, border: ACCENT, borderW: 1.5 },
   decor: null // null = semua dekorasi tema, [] = tanpa dekorasi
 };
 const page = (name, icon, elements, design = {}) => {
@@ -42,11 +44,10 @@ const page = (name, icon, elements, design = {}) => {
   return {
     id: newPageId(), name, icon, visible: true,
     bg: { color: d.bgColor, image: d.bgImage },
-    panel: { ...d.panel },
+    panel: THEME_PANEL.shape === "none" ? { ...NO_PANEL } : { ...THEME_PANEL, ...(d.square ? { square: true } : {}) }, // ikut tema; halaman Gift: persegi
     elements: [...staggerAnim(elements), ...softDecorLayers(d.decor)]
   };
 };
-const NO_PANEL = { shape: "none", color: "#ffffff", alpha: 1, border: "", borderW: 2 };
 const COVER = { bgImage: themeAsset(THEME_FILES.bgCover) };
 
 export const LAYOUT_CATEGORIES = [
@@ -61,7 +62,8 @@ function L(category, label, name, icon, els, design) {
   const n = (counter[category] = (counter[category] || 0) + 1);
   LAYOUTS.push({
     key: `${category.toLowerCase().replace(/\s+/g, "")}-${n}`, category, label,
-    build: () => page(name, icon, els(), design || (category === "Gift" ? { panel: { ...BASE.panel, square: true } } : undefined)) // halaman Gift: panel persegi
+    solo: name === "Mempelai Wanita" || name === "Mempelai Pria", // layout 1 mempelai saja → tidak dipakai di modal Tema 1 (selalu pria + wanita)
+    build: () => page(name, icon, els(), design || (category === "Gift" ? { square: true } : undefined))
   });
 }
 
@@ -124,7 +126,7 @@ const OPEN_BTN = (o = {}) => newButtonElement({ label: D.openingBtnText, action:
 const COUNTDOWN = (o = {}) => newCountdownElement({ bg: ACCENT, mt: 16, ...o });
 // Kartu gift premium (chip, logo bank, nomor rekening, atas nama) — semua bisa diedit.
 const GC = (o = {}) => newGiftCardElement({ mt: 14, ...o });
-const OUTLINE = (w = 1.5, color = ACCENT) => ({ shape: "arch", color: "#ffffff", alpha: 0, border: color, borderW: w });
+const OUTLINE = () => ({ ...NO_PANEL }); // dulu panel garis tepi lengkung; sekarang tanpa panel (panel = bawaan tema)
 
 L("Opening", "Cover Foto Bulat", "Opening", "mail-open", () => [
   T("Wedding Invitation", { size: 12, mt: 24 }),
@@ -318,6 +320,30 @@ L("Mempelai", "Wanita Lengkung Besar", "Mempelai Wanita", "users", () => [
 ]);
 L("Mempelai", "Pria Lengkung Besar", "Mempelai Pria", "users", () => [
   PHOTO({ shape: "arch", w: 230, h: 300 }), N(D.groomFull, { size: 30, mt: 12 }), T(D.groomOrangTua, { size: 13, mt: 4 }), IG("instagramGroom")
+]);
+
+// ───────── Mempelai: pasangan (wanita + pria dalam satu layout) — dipakai Tema 1 menggantikan layout 1 mempelai ─────────
+SHAPES.forEach(([shape, nm]) => L("Mempelai", `Pasangan ${nm}`, "Mempelai", "users", () => [
+  PHOTO({ shape, w: 190, h: 250, frame: "ornate" }), N(D.brideFull, { size: 32, mt: 16 }), T(D.brideOrangTua, { size: 13.5, mt: 6 }),
+  T(D.weddingAmpersand, { font: SCRIPT, size: 28, color: ACCENT, mt: 14 }),
+  PHOTO({ shape, w: 190, h: 250, frame: "ornate", mt: 14 }), N(D.groomFull, { size: 32, mt: 16 }), T(D.groomOrangTua, { size: 13.5, mt: 6 })
+]));
+L("Mempelai", "Pasangan Polos", "Mempelai", "users", () => [
+  PHOTO({ w: 170, h: 170, shape: "oval" }), S(D.brideFull, { size: 40, mt: 14 }), T(D.brideOrangTua, { size: 13, mt: 6 }),
+  T(D.weddingAmpersand, { font: SCRIPT, size: 28, color: ACCENT, mt: 12 }),
+  PHOTO({ w: 170, h: 170, shape: "oval", mt: 12 }), S(D.groomFull, { size: 40, mt: 14 }), T(D.groomOrangTua, { size: 13, mt: 6 })
+], { panel: NO_PANEL });
+L("Mempelai", "Pasangan Judul", "Mempelai", "users", () => [
+  T("Mempelai Wanita", { size: 13, color: ACCENT, bold: true, mt: 10 }), PHOTO({ w: 200, h: 200, shape: "rect", frame: "ornate", mt: 10 }),
+  N(D.brideFull, { size: 30, mt: 14 }), T(D.brideOrangTua, { size: 13, mt: 6 }), IG("instagramBride"),
+  T(D.weddingAmpersand, { font: SCRIPT, size: 28, color: ACCENT, mt: 14 }),
+  T("Mempelai Pria", { size: 13, color: ACCENT, bold: true, mt: 10 }), PHOTO({ w: 200, h: 200, shape: "rect", frame: "ornate", mt: 10 }),
+  N(D.groomFull, { size: 30, mt: 14 }), T(D.groomOrangTua, { size: 13, mt: 6 }), IG("instagramGroom")
+]);
+L("Mempelai", "Pasangan Lengkung Besar", "Mempelai", "users", () => [
+  PHOTO({ shape: "arch", w: 230, h: 300 }), N(D.brideFull, { size: 30, mt: 12 }), T(D.brideOrangTua, { size: 13, mt: 4 }), IG("instagramBride"),
+  T(D.weddingAmpersand, { font: SCRIPT, size: 28, color: ACCENT, mt: 14 }),
+  PHOTO({ shape: "arch", w: 230, h: 300, mt: 14 }), N(D.groomFull, { size: 30, mt: 12 }), T(D.groomOrangTua, { size: 13, mt: 4 }), IG("instagramGroom")
 ]);
 
 // ───────── Love Story (6) ─────────

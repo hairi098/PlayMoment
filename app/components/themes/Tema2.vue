@@ -2,6 +2,7 @@
 import { ref, computed, onMounted, onUnmounted, watch, nextTick } from "vue";
 import { useUndanganStore } from "@/stores/useUndanganStore";
 import { useAccountStore } from "@/stores/useAccountStore";
+import { playEffect, playTyping, soundPick } from "~/utils/sound-presets";
 // createError adalah auto-import Nuxt 3, tidak perlu import manual
 
 const store = useUndanganStore();
@@ -20,135 +21,25 @@ function createAudioContext() {
 // Suara klik → pop pendek seperti gelembung meletup
 function playClickSound() {
   if (!store.soundEffectAktif) return;
-  const ctx = createAudioContext();
-  if (!ctx) return;
-
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  const filter = ctx.createBiquadFilter();
-
-  osc.connect(filter);
-  filter.connect(gain);
-  gain.connect(ctx.destination);
-
-  filter.type = "lowpass";
-  filter.frequency.setValueAtTime(1800, ctx.currentTime);
-  filter.frequency.exponentialRampToValueAtTime(400, ctx.currentTime + 0.08);
-
-  osc.type = "sine";
-  osc.frequency.setValueAtTime(520, ctx.currentTime);
-  osc.frequency.exponentialRampToValueAtTime(220, ctx.currentTime + 0.1);
-
-  gain.gain.setValueAtTime(0.0001, ctx.currentTime);
-  gain.gain.exponentialRampToValueAtTime(0.28, ctx.currentTime + 0.01); // attack cepat
-  gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.12); // decay
-
-  osc.start(ctx.currentTime);
-  osc.stop(ctx.currentTime + 0.13);
-  osc.onended = () => ctx.close();
+  playEffect(createAudioContext(), soundPick(store, "effect"), "click");
 }
 
 // Suara hover → pop kecil ringan
 function playHoverSound() {
   if (!store.soundEffectAktif) return;
-  const ctx = createAudioContext();
-  if (!ctx) return;
-
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  const filter = ctx.createBiquadFilter();
-
-  osc.connect(filter);
-  filter.connect(gain);
-  gain.connect(ctx.destination);
-
-  filter.type = "lowpass";
-  filter.frequency.setValueAtTime(2000, ctx.currentTime);
-  filter.frequency.exponentialRampToValueAtTime(600, ctx.currentTime + 0.05);
-
-  osc.type = "sine";
-  osc.frequency.setValueAtTime(680, ctx.currentTime);
-  osc.frequency.exponentialRampToValueAtTime(360, ctx.currentTime + 0.07);
-
-  gain.gain.setValueAtTime(0.0001, ctx.currentTime);
-  gain.gain.exponentialRampToValueAtTime(0.1, ctx.currentTime + 0.008);
-  gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.07);
-
-  osc.start(ctx.currentTime);
-  osc.stop(ctx.currentTime + 0.08);
-  osc.onended = () => ctx.close();
+  playEffect(createAudioContext(), soundPick(store, "effect"), "hover");
 }
 
 // Suara buka undangan → 3 pop naik berurutan (ala game level up)
 function playOpenSound() {
   if (!store.soundEffectAktif) return;
-  const ctx = createAudioContext();
-  if (!ctx) return;
-
-  const pops = [320, 480, 640]; // frekuensi tiap pop, makin tinggi
-  pops.forEach((startFreq, i) => {
-    const delay = i * 0.1;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    const filter = ctx.createBiquadFilter();
-
-    osc.connect(filter);
-    filter.connect(gain);
-    gain.connect(ctx.destination);
-
-    filter.type = "lowpass";
-    filter.frequency.setValueAtTime(2000, ctx.currentTime + delay);
-    filter.frequency.exponentialRampToValueAtTime(
-      500,
-      ctx.currentTime + delay + 0.1,
-    );
-
-    osc.type = "sine";
-    osc.frequency.setValueAtTime(startFreq, ctx.currentTime + delay);
-    osc.frequency.exponentialRampToValueAtTime(
-      startFreq * 0.45,
-      ctx.currentTime + delay + 0.12,
-    );
-
-    gain.gain.setValueAtTime(0.0001, ctx.currentTime + delay);
-    gain.gain.exponentialRampToValueAtTime(
-      0.22,
-      ctx.currentTime + delay + 0.01,
-    );
-    gain.gain.exponentialRampToValueAtTime(
-      0.0001,
-      ctx.currentTime + delay + 0.14,
-    );
-
-    osc.start(ctx.currentTime + delay);
-    osc.stop(ctx.currentTime + delay + 0.15);
-    if (i === pops.length - 1) osc.onended = () => ctx.close();
-  });
+  playEffect(createAudioContext(), soundPick(store, "effect"), "open");
 }
 
 // Suara ketik → tick ringan saat input karakter
 function playTypingSound() {
   if (!store.soundTypingAktif) return;
-  const ctx = createAudioContext();
-  if (!ctx) return;
-
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-
-  osc.connect(gain);
-  gain.connect(ctx.destination);
-
-  osc.type = "square";
-  osc.frequency.setValueAtTime(900, ctx.currentTime);
-  osc.frequency.exponentialRampToValueAtTime(600, ctx.currentTime + 0.03);
-
-  gain.gain.setValueAtTime(0.0001, ctx.currentTime);
-  gain.gain.exponentialRampToValueAtTime(0.06, ctx.currentTime + 0.005);
-  gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.04);
-
-  osc.start(ctx.currentTime);
-  osc.stop(ctx.currentTime + 0.045);
-  osc.onended = () => ctx.close();
+  playTyping(createAudioContext(), soundPick(store, "typing"));
 }
 
 const isOpen = ref(false);
@@ -914,11 +805,11 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
 <template>
   <section
     :style="{
-      '--c-tombol': store.customColors.tombol || '#7c3aed',
-      '--c-popup': store.customColors.popup || '#1a2e45',
-      '--c-efek': store.customColors.efek || '#f472b6',
+      '--c-tombol': store.customColors.tombol || 'transparent',
+      '--c-popup': store.customColors.popup || 'transparent',
+      '--c-efek': store.customColors.efek || 'transparent',
       '--c-text': '#1a2e45',
-      '--c-border': store.customColors.border || '#1a2e45',
+      '--c-border': store.customColors.border || 'transparent',
     }"
     class="invitation-root"
   >
@@ -929,8 +820,8 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
           v-if="store.musikAktif"
           class="side-btn side-btn--active"
           :style="{
-            '--btn-color': store.customColors.tombol || '#7c3aed',
-            '--btn-border': store.customColors.border || '#1a2e45',
+            '--btn-color': store.customColors.tombol || 'transparent',
+            '--btn-border': store.customColors.border || 'transparent',
           }"
           @mouseenter="playHoverSound()"
           @click="
@@ -950,8 +841,8 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
           v-if="store.sectionStates.contact?.active !== false"
           class="side-btn side-btn--active"
           :style="{
-            '--btn-color': store.customColors.tombol || '#7c3aed',
-            '--btn-border': store.customColors.border || '#1a2e45',
+            '--btn-color': store.customColors.tombol || 'transparent',
+            '--btn-border': store.customColors.border || 'transparent',
           }"
           @mouseenter="playHoverSound()"
           @click="
@@ -971,8 +862,8 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
       <button
         class="hamburger-btn"
         :style="{
-          background: store.customColors.tombol || '#7c3aed',
-          borderColor: store.customColors.border || '#1a2e45',
+          background: store.customColors.tombol || 'transparent',
+          borderColor: store.customColors.border || 'transparent',
         }"
         @click="
           showMenuPanel = !showMenuPanel;
@@ -992,9 +883,9 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
       <Transition name="ucapan-fade">
         <div v-if="showWelcomeBubble && showUcapan" class="ucapan-wrap">
           <div class="ucapan-row">
-            <div class="ucapan-avatar" :style="{ background: store.customColors.tombol || '#7c3aed' }">🎉</div>
+            <div class="ucapan-avatar" :style="{ background: store.customColors.tombol || 'transparent' }">🎉</div>
             <div class="ucapan-bubble ucapan-bubble--welcome">
-              <div class="ucapan-nama" :style="{ color: store.customColors.efek || '#f472b6' }">Selamat Datang!</div>
+              <div class="ucapan-nama" :style="{ color: store.customColors.efek || 'transparent' }">Selamat Datang!</div>
               <div class="ucapan-text">Terima kasih sudah membuka undangan kami. Semoga bisa hadir ya! 💕</div>
             </div>
           </div>
@@ -1006,7 +897,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
         <p class="ucapan-empty-text">Silahkan konfirmasi kehadiran dan berikan ucapan terbaik untuk kami.</p>
         <button
           class="ucapan-empty-btn"
-          :style="{ background: store.customColors.tombol || '#7c3aed', borderColor: store.customColors.border || '#1a2e45' }"
+          :style="{ background: store.customColors.tombol || 'transparent', borderColor: store.customColors.border || 'transparent' }"
           @click="
             document.getElementById('sec-rsvp')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
             playClickSound();
@@ -1019,11 +910,11 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
       <div v-else-if="!showWelcomeBubble && showUcapan && visibleUcapan" class="ucapan-wrap">
         <Transition name="ucapan-fade" mode="out-in">
           <div :key="ucapanPage" class="ucapan-row">
-            <div class="ucapan-avatar" :style="{ background: store.customColors.tombol || '#7c3aed' }">
+            <div class="ucapan-avatar" :style="{ background: store.customColors.tombol || 'transparent' }">
               {{ (visibleUcapan.name || "?").trim().charAt(0).toUpperCase() }}
             </div>
             <div class="ucapan-bubble">
-              <div class="ucapan-nama" :style="{ color: store.customColors.efek || '#f472b6' }">{{ visibleUcapan.name }}</div>
+              <div class="ucapan-nama" :style="{ color: store.customColors.efek || 'transparent' }">{{ visibleUcapan.name }}</div>
               <div class="ucapan-text">{{ visibleUcapan.comment }}</div>
             </div>
           </div>
@@ -1034,7 +925,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
       <div class="ucapan-btns">
         <button
           class="ucapan-icon-btn"
-          :style="{ background: store.customColors.tombol || '#7c3aed', borderColor: store.customColors.border || '#1a2e45' }"
+          :style="{ background: store.customColors.tombol || 'transparent', borderColor: store.customColors.border || 'transparent' }"
           @click="
             document.getElementById('sec-rsvp')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
             playClickSound();
@@ -1048,7 +939,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
         </button>
         <button
           class="ucapan-icon-btn"
-          :style="{ background: store.customColors.tombol || '#7c3aed', borderColor: store.customColors.border || '#1a2e45' }"
+          :style="{ background: store.customColors.tombol || 'transparent', borderColor: store.customColors.border || 'transparent' }"
           @click="
             showUcapan = !showUcapan;
             playClickSound();
@@ -1063,7 +954,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
         </button>
         <button
           class="ucapan-pill-btn"
-          :style="{ background: store.customColors.tombol || '#7c3aed', borderColor: store.customColors.border || '#1a2e45' }"
+          :style="{ background: store.customColors.tombol || 'transparent', borderColor: store.customColors.border || 'transparent' }"
           @click="
             showUcapan = !showUcapan;
             playClickSound();
@@ -1077,13 +968,13 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
       <!-- ══ WELCOME MODAL (auto muncul saat undangan dibuka) ══ -->
       <Transition name="welcome-pop">
         <div v-if="showWelcomeModal" class="welcome-backdrop">
-          <div class="welcome-box" :style="{ '--c-tombol': store.customColors.tombol || '#7c3aed', '--c-efek': store.customColors.efek || '#f472b6' }">
+          <div class="welcome-box" :style="{ '--c-tombol': store.customColors.tombol || 'transparent', '--c-efek': store.customColors.efek || 'transparent' }">
             <div class="welcome-deco-top">
               <span class="welcome-deco-line"></span>
               <span class="welcome-deco-star">✦</span>
               <span class="welcome-deco-line"></span>
             </div>
-            <div class="welcome-icon" :style="{ background: `linear-gradient(135deg, ${store.customColors.tombol || '#7c3aed'}, ${store.customColors.efek || '#f472b6'})` }">
+            <div class="welcome-icon" :style="{ background: `linear-gradient(135deg, ${store.customColors.tombol || 'transparent'}, ${store.customColors.efek || 'transparent'})` }">
               <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M20 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z" />
                 <polyline points="22,6 12,13 2,6" />
@@ -1091,12 +982,12 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
             </div>
             <div class="welcome-label">Undangan Pernikahan</div>
             <div class="welcome-greeting">Selamat Datang</div>
-            <div class="welcome-name" :style="{ color: store.customColors.tombol || '#7c3aed' }">{{ openingData.namaTamu }}</div>
+            <div class="welcome-name" :style="{ color: store.customColors.tombol || 'transparent' }">{{ openingData.namaTamu }}</div>
             <div class="welcome-divider"><span></span><span class="welcome-diamond">◆</span><span></span></div>
             <p class="welcome-pesan">Kami dengan penuh kebahagiaan mengundang Anda untuk turut merayakan hari istimewa kami. 🙏</p>
             <button
               class="welcome-btn"
-              :style="{ background: `linear-gradient(135deg, ${store.customColors.tombol || '#7c3aed'}, ${store.customColors.efek || '#f472b6'})` }"
+              :style="{ background: `linear-gradient(135deg, ${store.customColors.tombol || 'transparent'}, ${store.customColors.efek || 'transparent'})` }"
               @click="
                 showWelcomeModal = false;
                 playClickSound();
@@ -1111,12 +1002,12 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
       <!-- ══ MENU PANEL (quick nav ke section) ══ -->
       <Transition name="menu-slide">
         <div v-if="showMenuPanel" class="menu-backdrop" @click="showMenuPanel = false">
-          <div class="menu-panel" @click.stop :style="{ '--c-tombol': store.customColors.tombol || '#7c3aed', '--c-efek': store.customColors.efek || '#f472b6', '--c-popup': store.customColors.popup || '#1a2e45' }">
-            <div class="menu-panel-header" :style="{ background: store.customColors.popup || '#1a2e45' }">
+          <div class="menu-panel" @click.stop :style="{ '--c-tombol': store.customColors.tombol || 'transparent', '--c-efek': store.customColors.efek || 'transparent', '--c-popup': store.customColors.popup || 'transparent' }">
+            <div class="menu-panel-header" :style="{ background: store.customColors.popup || 'transparent' }">
               <span class="menu-panel-title">Selamat Datang 👋</span>
               <button class="menu-panel-close" @click="showMenuPanel = false; playClickSound();">✕</button>
             </div>
-            <div class="menu-panel-sub" :style="{ background: store.customColors.popup || '#1a2e45' }">
+            <div class="menu-panel-sub" :style="{ background: store.customColors.popup || 'transparent' }">
               <span>Pilih menu untuk melompat ke bagian undangan</span>
             </div>
             <div class="menu-panel-body">
@@ -1126,7 +1017,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                   class="menu-card"
                   @click="clickAsset(asset.key); showMenuPanel = false;"
                 >
-                  <div class="menu-card-img-wrap" :style="{ background: `linear-gradient(135deg, color-mix(in srgb, ${store.customColors.tombol || '#7c3aed'} 15%, white), color-mix(in srgb, ${store.customColors.efek || '#f472b6'} 10%, white))` }">
+                  <div class="menu-card-img-wrap" :style="{ background: `linear-gradient(135deg, color-mix(in srgb, ${store.customColors.tombol || 'transparent'} 15%, white), color-mix(in srgb, ${store.customColors.efek || 'transparent'} 10%, white))` }">
                     <img :src="asset.Image_url" :alt="asset.key" class="menu-card-img" />
                   </div>
                   <div class="menu-card-info">
@@ -1159,7 +1050,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                     </div>
                   </div>
                   <svg class="menu-card-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none"
-                    :stroke="store.customColors.tombol || '#7c3aed'"
+                    :stroke="store.customColors.tombol || 'transparent'"
                     stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                     <path d="m9 18 6-6-6-6" />
                   </svg>
@@ -1187,7 +1078,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                 <span></span><span class="mp-new-welcome-diamond">◆</span><span></span>
               </div>
               <div class="mp-new-welcome-label" v-if="isVisible('welcome', 'welcomeLabel')">{{ welcomeData.label }}</div>
-              <div class="mp-new-welcome-judul" :style="{ color: store.customColors.tombol || '#7c3aed' }" v-if="isVisible('welcome', 'welcomeJudul')">
+              <div class="mp-new-welcome-judul" :style="{ color: store.customColors.tombol || 'transparent' }" v-if="isVisible('welcome', 'welcomeJudul')">
                 {{ welcomeData.judul }}
               </div>
               <div class="mp-new-welcome-tamu" v-if="openingData.namaTamu">{{ openingData.namaTamu }}</div>
@@ -1222,7 +1113,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
           class="inv-section"
         >
           <div class="inv-card">
-            <div class="modal-custom-header" :style="{ background: store.customColors.popup || '#1a2e45' }">
+            <div class="modal-custom-header" :style="{ background: store.customColors.popup || 'transparent' }">
               <span class="modal-custom-header-title">{{ (store.sectionContents as any).mempelai?.judulModal || "Profil Mempelai" }}</span>
             </div>
             <div class="modal-body-inner mp-new-body">
@@ -1278,7 +1169,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
           class="inv-section"
         >
           <div class="inv-card">
-            <div class="modal-custom-header" :style="{ background: store.customColors.popup || '#1a2e45' }">
+            <div class="modal-custom-header" :style="{ background: store.customColors.popup || 'transparent' }">
               <span class="modal-custom-header-title">Acara</span>
             </div>
             <div class="modal-body-inner">
@@ -1337,7 +1228,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                     class="modal-custom-btn mt-3 block w-full text-center"
                     @click="playClickSound()"
                     @mouseenter="playHoverSound()"
-                    :style="{ background: store.customColors.tombol || '#7c3aed' }"
+                    :style="{ background: store.customColors.tombol || 'transparent' }"
                   >
                     {{ event.mapsText }}
                   </a>
@@ -1354,7 +1245,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
           class="inv-section"
         >
           <div class="inv-card">
-            <div class="modal-custom-header" :style="{ background: store.customColors.popup || '#1a2e45' }">
+            <div class="modal-custom-header" :style="{ background: store.customColors.popup || 'transparent' }">
               <span class="modal-custom-header-title">{{ mapLocation.judul }}</span>
             </div>
             <div class="modal-body-inner">
@@ -1375,7 +1266,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                   class="modal-custom-btn block w-full text-center"
                   @click="playClickSound()"
                   @mouseenter="playHoverSound()"
-                  :style="{ background: store.customColors.tombol || '#7c3aed' }"
+                  :style="{ background: store.customColors.tombol || 'transparent' }"
                 >
                   {{ mapLocation.btnText }}
                 </a>
@@ -1391,7 +1282,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
           class="inv-section"
         >
           <div class="inv-card">
-            <div class="modal-custom-header" :style="{ background: store.customColors.popup || '#1a2e45' }">
+            <div class="modal-custom-header" :style="{ background: store.customColors.popup || 'transparent' }">
               <span class="modal-custom-header-title">{{ rundownData.judul }}</span>
             </div>
             <div class="modal-body-inner">
@@ -1424,7 +1315,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
           class="inv-section"
         >
           <div class="inv-card">
-            <div class="modal-custom-header" :style="{ background: store.customColors.popup || '#1a2e45' }">
+            <div class="modal-custom-header" :style="{ background: store.customColors.popup || 'transparent' }">
               <span class="modal-custom-header-title">{{ (store.sectionContents as any).galeri?.judul || "Gallery" }}</span>
             </div>
             <div class="modal-body-inner">
@@ -1478,7 +1369,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
           class="inv-section"
         >
           <div class="inv-card">
-            <div class="modal-custom-header" :style="{ background: store.customColors.popup || '#1a2e45' }">
+            <div class="modal-custom-header" :style="{ background: store.customColors.popup || 'transparent' }">
               <span class="modal-custom-header-title">{{ (store.sectionContents as any).dresscode?.judul || "Dress Code" }}</span>
             </div>
             <div class="modal-body-inner">
@@ -1504,7 +1395,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
           class="inv-section"
         >
           <div class="inv-card">
-            <div class="modal-custom-header" :style="{ background: store.customColors.popup || '#1a2e45' }">
+            <div class="modal-custom-header" :style="{ background: store.customColors.popup || 'transparent' }">
               <span class="modal-custom-header-title">{{ (store.sectionContents as any).lovestory?.judul || "Love Story" }}</span>
             </div>
             <div class="modal-body-inner">
@@ -1557,7 +1448,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
 
               <div v-else-if="loveStoryLayout === 'teks-quote'" class="modal-story-timeline">
                 <div v-for="(story, i) in LoveStorys" :key="i" class="modal-story-item modal-story-item--quote">
-                  <div class="modal-story-quote-mark" :style="{ color: store.customColors.tombol || '#7c3aed' }">"</div>
+                  <div class="modal-story-quote-mark" :style="{ color: store.customColors.tombol || 'transparent' }">"</div>
                   <div class="modal-story-title modal-story-title--quote">{{ story.title }}</div>
                   <div class="modal-story-desc modal-story-desc--quote">{{ story.description }}</div>
                   <div class="modal-story-quote-footer">— {{ story.date }}</div>
@@ -1566,10 +1457,10 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
 
               <div v-else-if="loveStoryLayout === 'teks-timeline'" class="modal-story-vtimeline">
                 <div v-for="(story, i) in LoveStorys" :key="i" class="modal-story-vt-item">
-                  <div class="modal-story-vt-dot" :style="{ background: store.customColors.tombol || '#7c3aed' }"></div>
-                  <div v-if="i < LoveStorys.length - 1" class="modal-story-vt-line" :style="{ background: store.customColors.tombol || '#7c3aed' }"></div>
+                  <div class="modal-story-vt-dot" :style="{ background: store.customColors.tombol || 'transparent' }"></div>
+                  <div v-if="i < LoveStorys.length - 1" class="modal-story-vt-line" :style="{ background: store.customColors.tombol || 'transparent' }"></div>
                   <div class="modal-story-vt-content">
-                    <div class="modal-story-vt-date" :style="{ color: store.customColors.tombol || '#7c3aed' }">{{ story.date }}</div>
+                    <div class="modal-story-vt-date" :style="{ color: store.customColors.tombol || 'transparent' }">{{ story.date }}</div>
                     <div class="modal-story-title">{{ story.title }}</div>
                     <div class="modal-story-desc">{{ story.description }}</div>
                   </div>
@@ -1597,7 +1488,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
           class="inv-section"
         >
           <div class="inv-card">
-            <div class="modal-custom-header" :style="{ background: store.customColors.popup || '#1a2e45' }">
+            <div class="modal-custom-header" :style="{ background: store.customColors.popup || 'transparent' }">
               <span class="modal-custom-header-title">{{ (store.sectionContents as any).gift?.judul || "Amplop Digital" }}</span>
             </div>
             <div class="modal-body-inner">
@@ -1623,7 +1514,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                     <button
                       v-if="isVisible('gift', 'nomorRekening')"
                       class="gift-btn-salin"
-                      :style="{ background: store.customColors.tombol || '#7c3aed' }"
+                      :style="{ background: store.customColors.tombol || 'transparent' }"
                       @click="copyToClipboard(gift.account_number, i)"
                       @mouseenter="playHoverSound()"
                     >
@@ -1637,7 +1528,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                     class="gift-btn-konfirmasi"
                     @click="playClickSound()"
                     @mouseenter="playHoverSound()"
-                    :style="{ background: store.customColors.tombol || '#7c3aed' }"
+                    :style="{ background: store.customColors.tombol || 'transparent' }"
                   >
                     {{ gift.konfirmasiText }}
                   </a>
@@ -1654,7 +1545,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
           class="inv-section"
         >
           <div class="inv-card">
-            <div class="modal-custom-header" :style="{ background: store.customColors.popup || '#1a2e45' }">
+            <div class="modal-custom-header" :style="{ background: store.customColors.popup || 'transparent' }">
               <span class="modal-custom-header-title">{{ rsvpConfig.judul }}</span>
             </div>
             <div class="modal-body-inner">
@@ -1698,7 +1589,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                   <UTextarea v-model="newGuest.comment" class="w-full mb-4" :required="rsvpConfig.requiredUcapan" :readonly="rsvpConfig.readOnlyUcapan" :placeholder="rsvpConfig.placeholderUcapan" @input="playTypingSound()" @mouseenter="playHoverSound()" />
                 </UFormField>
 
-                <button type="submit" class="modal-custom-btn w-full" :style="{ background: store.customColors.tombol || '#7c3aed' }" @mouseenter="playHoverSound()">
+                <button type="submit" class="modal-custom-btn w-full" :style="{ background: store.customColors.tombol || 'transparent' }" @mouseenter="playHoverSound()">
                   {{ rsvpConfig.btnText }}
                 </button>
               </form>
@@ -1735,7 +1626,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
           class="inv-section"
         >
           <div class="inv-card">
-            <div class="modal-custom-header" :style="{ background: store.customColors.popup || '#1a2e45' }">
+            <div class="modal-custom-header" :style="{ background: store.customColors.popup || 'transparent' }">
               <span class="modal-custom-header-title">{{ (store.sectionContents as any).contact?.judul || "Informasi Kontak" }}</span>
             </div>
             <div class="modal-body-inner">
@@ -1760,7 +1651,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                   target="_blank" rel="noopener noreferrer"
                   class="modal-contact-btn"
                   @click="playClickSound()"
-                  :style="{ background: store.customColors.tombol || '#7c3aed', borderColor: store.customColors.border || '#1a2e45' }"
+                  :style="{ background: store.customColors.tombol || 'transparent', borderColor: store.customColors.border || 'transparent' }"
                 >
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
                     <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z" />
@@ -1877,7 +1768,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
             v-if="isVisible('opening', 'openingBtnText')"
             @click="openInvitation"
             class="btn-3d btn-play"
-            :style="{ background: store.customColors.tombol || '#7c3aed', borderColor: store.customColors.border || '#1a2e45' }"
+            :style="{ background: store.customColors.tombol || 'transparent', borderColor: store.customColors.border || 'transparent' }"
           >
             {{ openingData.btnText }}
           </button>

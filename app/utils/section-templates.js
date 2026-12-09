@@ -7,6 +7,7 @@ import { DEFAULT_TEXT } from "~/utils/page-defaults";
 // Section modal Tema 1 → kategori template di editor Tambah Halaman
 export const SECTION_CATEGORIES = {
   mempelai: ["Mempelai", "Profil"],
+  galeri: ["Gallery"],
   acara: ["Acara"],
   lovestory: ["Love Story"],
   rsvp: ["RSVP"],
@@ -23,7 +24,8 @@ export const isTplKey = (k) => typeof k === "string" && k.startsWith(TPL_PREFIX)
 // Daftar template per section (key = "tpl-<key layout>")
 export function templatesFor(section) {
   const cats = SECTION_CATEGORIES[section] || [];
-  return LAYOUTS.filter((l) => cats.includes(l.category)).map((l) => ({
+  // layout 1 mempelai (wanita saja / pria saja) tidak ditawarkan: modal Mempelai selalu menampilkan pasangan
+  return LAYOUTS.filter((l) => cats.includes(l.category) && !l.solo).map((l) => ({
     key: TPL_PREFIX + l.key, label: l.label, category: l.category, build: l.build
   }));
 }
@@ -32,6 +34,7 @@ export function templatesFor(section) {
 // jadi semua elemen bisa diklik & diedit dengan editor yang sama (font, ukuran, warna, bold, italic, posisi, animasi, dst).
 const DEFAULT_TPL_LABEL = {
   mempelai: "Dua Mempelai",
+  galeri: "Mosaik",
   acara: "Akad & Resepsi",
   lovestory: "Kisah Cinta",
   rsvp: "Konfirmasi Kehadiran",
@@ -95,13 +98,27 @@ export function plainPage(tpl, section, data = {}, content = null) {
       if (data?.[b]) { e.bind = b; }
     }
   });
-  seedFromContent(p, section, content);
+  seedFromContent(p, section, content, data);
   return p;
 }
 
 // Isi lama (store.sectionContents[section]) ikut terbawa ke template, supaya undangan yang sudah diisi tidak kembali ke contoh.
 // Rundown: teks pertama = judul, sisanya berpasangan (jam, kegiatan) → diganti item rundown yang sudah ada.
-function seedFromContent(p, section, content) {
+// Foto bawaan galeri (dipakai kalau slot belum diisi, sama seperti tampilan galeri sebelumnya)
+const DEFAULT_GALERI = [
+  "/assets/invitations/gallery1.png", "/assets/invitations/gallery2.jpeg", "/assets/invitations/gallery3.jpeg", "/assets/invitations/gallery4.jpeg",
+  "/assets/invitations/gallery5.jpeg", "/assets/invitations/gallery6.jpeg", "/assets/invitations/gallery7.jpeg", "/assets/invitations/gallery8.jpeg"
+];
+
+function seedFromContent(p, section, content, data) {
+  // Galeri: foto yang sudah diunggah (store.undangan.galeri) ikut masuk ke elemen galeri; slot kosong → foto bawaan
+  if (section === "galeri") {
+    const own = Array.isArray(data?.galeri) ? data.galeri : [];
+    p.elements.filter((e) => e.type === "gallery").forEach((e) => {
+      e.photos = (e.photos || []).map((_, i) => (typeof own[i] === "string" && own[i].trim()) || DEFAULT_GALERI[i] || "");
+    });
+    return;
+  }
   if (!content || section !== "rundown" || !Array.isArray(content.items) || !content.items.length) return;
   const texts = p.elements.filter((e) => e.type === "text");
   const rows = texts.slice(1);

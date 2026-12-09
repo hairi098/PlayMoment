@@ -48,6 +48,7 @@ const {
   pages, ensurePages, addPage, duplicatePage, removePage, renamePage, setPageBg,
   setPagePanel, setPageVisible, reorderPage, mode, setMode,
   setPageIcon, setPageCustomBg, usePageMainBg, usePageCustomBg, removePageCustomBg,
+  bgAll, setBgAll, setPageBgFx, addBgSlide, removeBgSlide,
   addElement, addImage, addButton, addInstagram, addRsvp, addCountdown, addGiftCard, addGallery, addMap, addLayer, updateElement, removeElement, moveElement
 } = usePageEditor();
 
@@ -211,8 +212,15 @@ function pickBgCustom() {
   bgOpen.value = false;
   nextTick(() => setTimeout(() => { pickerOpen.value = true; }, 220));
 }
+function pickBgSlide() {
+  pickerTarget.value = "bgslide";
+  returnToBg.value = true;
+  bgOpen.value = false;
+  nextTick(() => setTimeout(() => { pickerOpen.value = true; }, 220));
+}
 function onPicked(url) {
   if (pickerTarget.value === "bgcustom") setPageCustomBg(current.value, url);
+  else if (pickerTarget.value === "bgslide") addBgSlide(current.value, url);
   else if (pickerTarget.value === "bg") setPageBg(current.value, { image: url });
   else if (pickerTarget.value === "src") draft.src = url;
   else if (pickerTarget.value === "frame") draft.frameUrl = url;
@@ -641,7 +649,13 @@ function togglePanel() {
     <PageIconPicker v-model:open="iconOpen" :page="page" @select="setPageIcon(current, $event)" />
     <PageBgModal
       v-model:open="bgOpen"
+      :apply-all="bgAll"
+      fx
       :page="page"
+      @update:apply-all="setBgAll($event, current)"
+      @set-fx="setPageBgFx(current, $event)"
+      @pick-slide="pickBgSlide"
+      @remove-slide="removeBgSlide(current, $event)"
       @pick-custom="pickBgCustom"
       @use-main="usePageMainBg(current)"
       @use-custom="usePageCustomBg(current)"

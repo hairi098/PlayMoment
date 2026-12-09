@@ -3,7 +3,7 @@
 // Mempelai, Acara, Maps, Rundown, Gallery, Gift, dst). Foto sementara memakai placeholder "No Image".
 // Tiap layout = build() yang membuat halaman BARU (id unik). Tambah layout = tambah satu baris L(...) di bawah.
 import {
-  PAGE_FONTS, DEFAULT_TEXT, staggerAnim, THEME_FILES, themeAsset, softDecorLayers, newPageId,
+  PAGE_FONTS, DEFAULT_TEXT, THEME_PANEL, staggerAnim, THEME_FILES, themeAsset, softDecorLayers, newPageId,
   newTextElement, newImageElement, newButtonElement, newInstagramElement, newRsvpElement, newCountdownElement, newGiftCardElement, newGalleryElement, newMapElement, blankPage
 } from "~/utils/page-defaults";
 
@@ -31,10 +31,12 @@ const PHOTO = (o = {}) => {
 const IG = (bind, o = {}) => newInstagramElement({ bindUrl: bind, bg: ACCENT, mt: 10, ...o }); // tersembunyi di undangan kalau IG belum diisi
 const BTN = (label, o = {}) => newButtonElement({ label, action: "link", bg: ACCENT, mt: 14, ...o });
 
+// Panel (lengkung) = bawaan tema (THEME_PANEL di page-defaults). Semua template mengikuti tema:
+// tema punya panel → semua template punya; tema tanpa panel (shape "none") → semua template tanpa panel.
+const NO_PANEL = { shape: "none", color: "#ffffff", alpha: 1, border: "", borderW: 2 };
 const BASE = {
   bgColor: "#efe6d8",
   bgImage: themeAsset(THEME_FILES.bgPage),
-  panel: { shape: "arch", color: "#fff1db", alpha: 0.3, border: ACCENT, borderW: 1.5 },
   decor: null // null = semua dekorasi tema, [] = tanpa dekorasi
 };
 const page = (name, icon, elements, design = {}) => {
@@ -42,11 +44,10 @@ const page = (name, icon, elements, design = {}) => {
   return {
     id: newPageId(), name, icon, visible: true,
     bg: { color: d.bgColor, image: d.bgImage },
-    panel: { ...d.panel },
+    panel: THEME_PANEL.shape === "none" ? { ...NO_PANEL } : { ...THEME_PANEL, ...(d.square ? { square: true } : {}) }, // ikut tema; halaman Gift: persegi
     elements: [...staggerAnim(elements), ...softDecorLayers(d.decor)]
   };
 };
-const NO_PANEL = { shape: "none", color: "#ffffff", alpha: 1, border: "", borderW: 2 };
 const COVER = { bgImage: themeAsset(THEME_FILES.bgCover) };
 
 export const LAYOUT_CATEGORIES = [
@@ -61,7 +62,7 @@ function L(category, label, name, icon, els, design) {
   const n = (counter[category] = (counter[category] || 0) + 1);
   LAYOUTS.push({
     key: `${category.toLowerCase().replace(/\s+/g, "")}-${n}`, category, label,
-    build: () => page(name, icon, els(), design || (category === "Gift" ? { panel: { ...BASE.panel, square: true } } : undefined)) // halaman Gift: panel persegi
+    build: () => page(name, icon, els(), design || (category === "Gift" ? { square: true } : undefined))
   });
 }
 
@@ -124,7 +125,7 @@ const OPEN_BTN = (o = {}) => newButtonElement({ label: D.openingBtnText, action:
 const COUNTDOWN = (o = {}) => newCountdownElement({ bg: ACCENT, mt: 16, ...o });
 // Kartu gift premium (chip, logo bank, nomor rekening, atas nama) — semua bisa diedit.
 const GC = (o = {}) => newGiftCardElement({ mt: 14, ...o });
-const OUTLINE = (w = 1.5, color = ACCENT) => ({ shape: "arch", color: "#ffffff", alpha: 0, border: color, borderW: w });
+const OUTLINE = () => ({ ...NO_PANEL }); // dulu panel garis tepi lengkung; sekarang tanpa panel (panel = bawaan tema)
 
 L("Opening", "Cover Foto Bulat", "Opening", "mail-open", () => [
   T("Wedding Invitation", { size: 12, mt: 24 }),

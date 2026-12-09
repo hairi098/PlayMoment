@@ -90,27 +90,77 @@ export function usePageEditor() {
   }
   // Background halaman: "Bg Utama" = latar bawaan halaman (disimpan sekali di bg.main), "Bg Custom" = foto pilihan user (bg.custom).
   // bg.image tetap jadi yang dirender, jadi tampilan tamu/preview tidak perlu diubah.
+  // Tambahan (editor tipe page): overlay gelap/terang (bg.overlayColor + bg.overlayAlpha) dan slideshow foto otomatis
+  // (bg.slideOn, bg.slides[], bg.slideFx, bg.slideSec). Centang "Terapkan ke semua halaman" (pages.bgAll) → perubahan disalin ke semua halaman.
+  const bgAll = computed(() => !!store.sectionContents.pages?.bgAll);
+  function _syncAll(index) {
+    const root = store.sectionContents.pages;
+    if (!root?.bgAll) return;
+    const items = root.items || [];
+    const sb = items[index]?.bg;
+    if (!sb) return;
+    const useCustom = !!sb.custom && sb.image === sb.custom;
+    items.forEach((p, i) => {
+      if (i === index) return;
+      const b = p.bg || {};
+      const main = b.main !== undefined ? b.main : b.image || "";
+      p.bg = {
+        ...b, main, custom: sb.custom || "", image: useCustom ? sb.custom : main,
+        overlayColor: sb.overlayColor, overlayAlpha: sb.overlayAlpha,
+        slideOn: !!sb.slideOn, slides: [...(sb.slides || [])], slideFx: sb.slideFx, slideSec: sb.slideSec
+      };
+    });
+  }
+  function setBgAll(on, index = 0) {
+    _items();
+    store.sectionContents.pages.bgAll = !!on;
+    if (on) _syncAll(index);
+  }
+  // overlay / slideshow: patch berisi salah satu dari overlayColor, overlayAlpha, slideOn, slides, slideFx, slideSec
+  function setPageBgFx(index, patch) {
+    const p = _items()[index];
+    if (!p) return;
+    p.bg = { ...p.bg, ...patch };
+    _syncAll(index);
+  }
+  function addBgSlide(index, url) {
+    const p = _items()[index];
+    if (!p || !url) return;
+    const cur = p.bg?.slides || [];
+    p.bg = { ...p.bg, slides: [...cur, url].slice(0, 8), slideOn: true };
+    _syncAll(index);
+  }
+  function removeBgSlide(index, at) {
+    const p = _items()[index];
+    if (!p) return;
+    const next = (p.bg?.slides || []).filter((_, i) => i !== at);
+    p.bg = { ...p.bg, slides: next, slideOn: next.length ? p.bg?.slideOn : false };
+    _syncAll(index);
+  }
   function setPageCustomBg(index, url) {
     const p = _items()[index];
     if (!p) return;
     const bg = p.bg || {};
     p.bg = { ...bg, main: bg.main !== undefined ? bg.main : bg.image || "", custom: url, image: url };
+    _syncAll(index);
   }
   function usePageMainBg(index) {
     const p = _items()[index];
     if (!p) return;
     const bg = p.bg || {};
     p.bg = { ...bg, main: bg.main !== undefined ? bg.main : bg.image || "", image: bg.main !== undefined ? bg.main : bg.image || "" };
+    _syncAll(index);
   }
   function usePageCustomBg(index) {
     const p = _items()[index];
-    if (p?.bg?.custom) p.bg = { ...p.bg, image: p.bg.custom };
+    if (p?.bg?.custom) { p.bg = { ...p.bg, image: p.bg.custom }; _syncAll(index); }
   }
   function removePageCustomBg(index) {
     const p = _items()[index];
     if (!p) return;
     const bg = p.bg || {};
     p.bg = { ...bg, custom: "", image: bg.image === bg.custom ? (bg.main ?? "") : bg.image };
+    _syncAll(index);
   }
   // Tipe undangan: "scroll" (digulir ke bawah) | "swipe" (geser antar halaman + navigasi ikon di bawah)
   const mode = computed(() => (store.sectionContents.pages?.mode === "swipe" ? "swipe" : "scroll"));
@@ -228,6 +278,7 @@ export function usePageEditor() {
   return {
     pages, ensurePages, mode, setMode,
     setPageIcon, setPageCustomBg, usePageMainBg, usePageCustomBg, removePageCustomBg,
+    bgAll, setBgAll, setPageBgFx, addBgSlide, removeBgSlide,
     addPage, duplicatePage, removePage, movePage, renamePage, setPageBg,
     setPagePanel, setPageVisible, reorderPage,
     addElement, addImage, addButton, addInstagram, addRsvp, addCountdown, addGiftCard, addGallery, addMap, addLayer, updateElement, removeElement, moveElement

@@ -149,148 +149,6 @@
           </button>
         </div>
 
-        <!-- Sound Effect (hanya tema tap to open) -->
-        <div v-if="!isPageType" class="ep-status-card" style="gap: 10px; align-items: center">
-          <svg
-            width="18"
-            height="18"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="#ff7940"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            style="flex-shrink: 0"
-          >
-            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
-            <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
-            <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
-          </svg>
-          <div
-            style="
-              display: flex;
-              flex-direction: column;
-              gap: 2px;
-              flex: 1;
-              min-width: 0;
-            "
-          >
-            <div style="display: flex; align-items: center; gap: 6px">
-              <span class="ep-status-label" style="margin: 0"
-                >Sound Effect</span
-              >
-              <span class="ep-badge-aktif" v-if="store.soundEffectAktif"
-                >Aktif</span
-              >
-              <span class="ep-badge-nonaktif" v-else>Nonaktif</span>
-            </div>
-            <span style="font-size: 11px; color: #9ca3af; font-weight: 400"
-              >Suara klik, hover &amp; buka undangan</span
-            >
-          </div>
-          <button
-            class="ep-toggle"
-            :class="{ 'ep-toggle-on': store.soundEffectAktif }"
-            style="flex-shrink: 0; margin-left: auto"
-            @click="store.soundEffectAktif = !store.soundEffectAktif"
-          >
-            <span class="ep-toggle-knob"></span>
-          </button>
-        </div>
-
-        <!-- Sound Typing (hanya tema tap to open) -->
-        <div v-if="!isPageType" class="ep-status-card" style="gap: 10px; align-items: center">
-          <svg
-            width="18"
-            height="18"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="#7c3aed"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            style="flex-shrink: 0"
-          >
-            <rect x="2" y="6" width="20" height="12" rx="2" />
-            <path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8" />
-          </svg>
-          <div
-            style="
-              display: flex;
-              flex-direction: column;
-              gap: 2px;
-              flex: 1;
-              min-width: 0;
-            "
-          >
-            <div style="display: flex; align-items: center; gap: 6px">
-              <span class="ep-status-label" style="margin: 0"
-                >Sound Typing</span
-              >
-              <span class="ep-badge-aktif" v-if="store.soundTypingAktif"
-                >Aktif</span
-              >
-              <span class="ep-badge-nonaktif" v-else>Nonaktif</span>
-            </div>
-            <span style="font-size: 11px; color: #9ca3af; font-weight: 400"
-              >Suara tick saat mengetik input</span
-            >
-          </div>
-          <button
-            class="ep-toggle"
-            :class="{ 'ep-toggle-on': store.soundTypingAktif }"
-            style="flex-shrink: 0; margin-left: auto"
-            @click="store.soundTypingAktif = !store.soundTypingAktif"
-          >
-            <span class="ep-toggle-knob"></span>
-          </button>
-        </div>
-      </div>
-
-      <!-- ── CUSTOM COLORS ── -->
-      <div v-if="!isPageType" class="ep-colors-card">
-        <h3 class="ep-colors-title">Custom Colors Undangan</h3>
-        <div class="ep-colors-grid">
-          <label v-for="c in customColors" :key="c.key" class="ep-color-item">
-            <input
-              type="color"
-              class="ep-color-input"
-              v-model="store.customColors[c.key]"
-            />
-            <span
-              class="ep-color-dot"
-              :style="{ background: store.customColors[c.key] }"
-            ></span>
-            <span class="ep-color-lbl">{{ c.label }}</span>
-          </label>
-        </div>
-        <a href="#" class="ep-colors-tutorial" @click.prevent="startTour('warna')">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M10 8.5l5 3.5-5 3.5z" /></svg>
-          Lihat tutorial
-        </a>
-        <button type="button" class="ep-save-btn" @click="simpanWarna">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5" /></svg>
-          Simpan Perubahan
-        </button>
-        <Transition name="color-saved">
-          <div v-if="warnaSaved" class="ep-color-saved-notice">
-            <svg
-              width="16"
-              height="16"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              stroke-width="2.5"
-            >
-              <path
-                d="M20 6L9 17l-5-5"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
-            </svg>
-            Warna berhasil disimpan!
-          </div>
-        </Transition>
       </div>
 
       <!-- ── EDITOR VISUAL (Tema 1): tampil seperti preview, klik objek → form edit ── -->
@@ -1060,9 +918,9 @@
             <p>Tidak ada field yang bisa diedit untuk section ini.</p>
           </div>
         
-          <div class="ep-acc-footer">
-            <button class="ep-acc-btn-close" @click="sectionEditOpen = false">Tutup</button>
-            <button v-if="!(isVisualType && (TPL_SECTIONS.includes(activeSec.key) || activeSec.key === 'opening'))" class="ep-acc-btn-save" @click="saveSectionEdit">Simpan</button>
+          <!-- Tanpa tombol Tutup di bawah (tutup lewat tombol di header section). Simpan hanya untuk section berbentuk form; section visual tersimpan otomatis -->
+          <div v-if="!(isVisualType && (TPL_SECTIONS.includes(activeSec.key) || activeSec.key === 'opening'))" class="ep-acc-footer">
+            <button class="ep-acc-btn-save" @click="saveSectionEdit">Simpan</button>
           </div>
 </div>
           </div>
@@ -1070,6 +928,12 @@
       </div>
       <!-- ── EDITOR TIPE HALAMAN (Tema 2): menggantikan daftar section ── -->
       <PageEditor v-else-if="isPageType && !pageLoading" @musik="musikOpen = true" />
+
+      <!-- ══ PENGATURAN UNDANGAN — di bawah editor, supaya jelas mana area edit & mana pengaturan ══ -->
+      <div class="ep-set-head">
+        <h2 class="ep-set-title">Pengaturan Undangan</h2>
+        <p class="ep-set-sub">{{ isPageType ? "Watermark undangan." : "Musik, suara, warna, dan watermark." }}</p>
+      </div>
 
       <!-- ── MUSIC FOOTER STRIP ── -->
       <div v-if="!isPageType" class="ep-music-strip">
@@ -1119,68 +983,267 @@
         </div>
       </div>
 
-      <!-- ── WATERMARK — grup sendiri, di luar modal Music ── -->
-      <div class="ep-wm-section">
-        <div class="ep-wm-header-left">
-          <svg width="16" height="16" fill="none" viewBox="0 0 24 24">
-            <path d="M12 2v20M2 12h20" stroke="#7ecec4" stroke-width="2" stroke-linecap="round" opacity="0.5"/>
-            <circle cx="12" cy="12" r="9" stroke="#7ecec4" stroke-width="2"/>
+        <!-- Sound Effect & Sound Typing -->
+      <div v-if="!isPageType" class="ep-status-row">
+        <!-- Sound Effect (hanya tema tap to open) -->
+        <div v-if="!isPageType" class="ep-status-card" style="gap: 10px; align-items: center">
+          <svg
+            width="18"
+            height="18"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="#ff7940"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            style="flex-shrink: 0"
+          >
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
           </svg>
-          <span class="ep-wm-title">Watermark</span>
+          <div
+            style="
+              display: flex;
+              flex-direction: column;
+              gap: 2px;
+              flex: 1;
+              min-width: 0;
+            "
+          >
+            <div style="display: flex; align-items: center; gap: 6px">
+              <span class="ep-status-label" style="margin: 0"
+                >Sound Effect</span
+              >
+              <span class="ep-badge-aktif" v-if="store.soundEffectAktif"
+                >Aktif</span
+              >
+              <span class="ep-badge-nonaktif" v-else>Nonaktif</span>
+            </div>
+            <span style="font-size: 11px; color: #9ca3af; font-weight: 400"
+              >Suara klik, hover &amp; buka undangan</span
+            >
+            <button type="button" class="ep-snd-pick" @click="soundModal = 'effect'">
+              Suara: {{ soundLabel('effect') }} <span aria-hidden="true">›</span>
+            </button>
+          </div>
+          <button
+            class="ep-toggle"
+            :class="{ 'ep-toggle-on': store.soundEffectAktif }"
+            style="flex-shrink: 0; margin-left: auto"
+            @click="store.soundEffectAktif = !store.soundEffectAktif"
+          >
+            <span class="ep-toggle-knob"></span>
+          </button>
         </div>
 
-        <template v-if="accountStore.currentUser?.role === 'admin'">
-          <div class="ep-status-card">
-            <span class="ep-status-label">Watermark Logo</span>
-            <span class="ep-badge-aktif" v-if="store.showLogoWatermark">Aktif</span>
-            <span class="ep-badge-nonaktif" v-else>Nonaktif</span>
+        <!-- Sound Typing (hanya tema tap to open) -->
+        <div v-if="!isPageType" class="ep-status-card" style="gap: 10px; align-items: center">
+          <svg
+            width="18"
+            height="18"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="#7c3aed"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            style="flex-shrink: 0"
+          >
+            <rect x="2" y="6" width="20" height="12" rx="2" />
+            <path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8" />
+          </svg>
+          <div
+            style="
+              display: flex;
+              flex-direction: column;
+              gap: 2px;
+              flex: 1;
+              min-width: 0;
+            "
+          >
+            <div style="display: flex; align-items: center; gap: 6px">
+              <span class="ep-status-label" style="margin: 0"
+                >Sound Typing</span
+              >
+              <span class="ep-badge-aktif" v-if="store.soundTypingAktif"
+                >Aktif</span
+              >
+              <span class="ep-badge-nonaktif" v-else>Nonaktif</span>
+            </div>
+            <span style="font-size: 11px; color: #9ca3af; font-weight: 400"
+              >Suara tick saat mengetik input</span
+            >
+            <button type="button" class="ep-snd-pick" @click="soundModal = 'typing'">
+              Suara: {{ soundLabel('typing') }} <span aria-hidden="true">›</span>
+            </button>
+          </div>
+          <button
+            class="ep-toggle"
+            :class="{ 'ep-toggle-on': store.soundTypingAktif }"
+            style="flex-shrink: 0; margin-left: auto"
+            @click="store.soundTypingAktif = !store.soundTypingAktif"
+          >
+            <span class="ep-toggle-knob"></span>
+          </button>
+        </div>
+      </div>
+
+      <!-- ── BACKGROUND COVER (editor 1) — dibuka dari baris "Background Cover" di section Opening ── -->
+      <PageBgModal
+        v-if="!isPageType"
+        v-model:open="bgcOpen"
+        fx
+        hide-apply-all
+        :page="bgcPage"
+        @set-fx="bgcFx"
+        @pick-slide="bgcPickSlide"
+        @remove-slide="bgcRemoveSlide"
+        @pick-custom="bgcPick"
+        @use-main="bgcUseMain"
+        @use-custom="bgcUseCustom"
+        @remove-custom="bgcRemove"
+      />
+      <MediaPicker v-if="!isPageType" v-model:open="bgcPickerOpen" @select="bgcPicked" />
+
+      <!-- ── CUSTOM COLORS ── -->
+      <div v-if="!isPageType" class="ep-colors-card">
+        <h3 class="ep-colors-title">Custom Colors Undangan</h3>
+        <div class="ep-colors-grid">
+          <label v-for="c in customColors" :key="c.key" class="ep-color-item" :class="{ 'ep-color-off': !isColorOn(c.key) }">
+            <input
+              type="color"
+              class="ep-color-input"
+              :disabled="!isColorOn(c.key)"
+              :value="store.customColors[c.key] || '#000000'"
+              @input="store.customColors[c.key] = $event.target.value"
+            />
+            <span
+              class="ep-color-dot"
+              :style="isColorOn(c.key) ? { background: store.customColors[c.key] } : null"
+            ></span>
+            <span class="ep-color-lbl">
+              {{ c.label }}
+              <small v-if="!isColorOn(c.key)" class="ep-color-sub">Nonaktif · tanpa warna</small>
+            </span>
             <button
+              type="button"
+              class="ep-toggle ep-toggle-sm ep-color-tog"
+              :class="{ 'ep-toggle-on': isColorOn(c.key) }"
+              :title="isColorOn(c.key) ? 'Nonaktifkan warna ini' : 'Aktifkan warna ini'"
+              :aria-pressed="isColorOn(c.key)"
+              @click.prevent.stop="toggleColor(c.key)"
+            >
+              <span class="ep-toggle-knob"></span>
+            </button>
+          </label>
+        </div>
+        <a href="#" class="ep-colors-tutorial" @click.prevent="startTour('warna')">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M10 8.5l5 3.5-5 3.5z" /></svg>
+          Lihat tutorial
+        </a>
+        <button type="button" class="ep-save-btn" @click="simpanWarna">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5" /></svg>
+          Simpan Perubahan
+        </button>
+        <Transition name="color-saved">
+          <div v-if="warnaSaved" class="ep-color-saved-notice">
+            <svg
+              width="16"
+              height="16"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="2.5"
+            >
+              <path
+                d="M20 6L9 17l-5-5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+            Warna berhasil disimpan!
+          </div>
+        </Transition>
+      </div>
+
+      <!-- ── WATERMARK — satu kartu, dipakai di Editor 1 & Editor 2 ── -->
+      <section class="ep-wm-section" aria-labelledby="ep-wm-title">
+        <div class="ep-wm-head">
+          <span class="ep-wm-ico" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6l8-3z" /><path d="M9 12l2 2 4-4" /></svg>
+          </span>
+          <div class="ep-wm-head-text">
+            <h3 id="ep-wm-title" class="ep-wm-title">Watermark</h3>
+            <p class="ep-wm-sub">Tanda PlayMoment yang tampil di undangan Anda.</p>
+          </div>
+        </div>
+
+        <ul class="ep-wm-list">
+          <li class="ep-wm-row">
+            <div class="ep-wm-row-main">
+              <span class="ep-wm-name">Logo PlayMoment</span>
+              <span class="ep-wm-desc">Logo kecil di undangan</span>
+            </div>
+            <span class="ep-wm-pill" :class="store.showLogoWatermark ? 'ep-wm-pill--on' : 'ep-wm-pill--off'">
+              {{ store.showLogoWatermark ? "Tampil" : "Tidak tampil" }}
+            </span>
+            <button
+              v-if="accountStore.currentUser?.role === 'admin'"
+              type="button"
               class="ep-toggle"
               :class="{ 'ep-toggle-on': store.showLogoWatermark }"
-              style="margin-left: auto"
+              :aria-pressed="!!store.showLogoWatermark"
+              aria-label="Tampilkan watermark logo"
               @click="store.showLogoWatermark = !store.showLogoWatermark"
             >
               <span class="ep-toggle-knob"></span>
             </button>
-          </div>
+            <a
+              v-else-if="store.showLogoWatermark"
+              :href="waHapusLogoUrl"
+              target="_blank"
+              rel="noopener"
+              class="ep-wm-hapus-btn"
+            >Hapus</a>
+          </li>
 
-          <div class="ep-status-card">
-            <span class="ep-status-label">Watermark Musik</span>
-            <span style="margin-left:10px;" class="ep-badge-aktif" v-if="store.showMusikWatermark">Aktif</span>
-            <span style="margin-left:10px;" class="ep-badge-nonaktif" v-else>Nonaktif</span>
+          <li class="ep-wm-row">
+            <div class="ep-wm-row-main">
+              <span class="ep-wm-name">Nama musik</span>
+              <span class="ep-wm-desc">Judul lagu yang sedang diputar</span>
+            </div>
+            <span class="ep-wm-pill" :class="store.showMusikWatermark ? 'ep-wm-pill--on' : 'ep-wm-pill--off'">
+              {{ store.showMusikWatermark ? "Tampil" : "Tidak tampil" }}
+            </span>
             <button
+              v-if="accountStore.currentUser?.role === 'admin'"
+              type="button"
               class="ep-toggle"
               :class="{ 'ep-toggle-on': store.showMusikWatermark }"
-              style="margin-left: auto"
+              :aria-pressed="!!store.showMusikWatermark"
+              aria-label="Tampilkan watermark nama musik"
               @click="store.showMusikWatermark = !store.showMusikWatermark"
             >
               <span class="ep-toggle-knob"></span>
             </button>
-          </div>
-        </template>
-
-        <template v-else>
-          <div v-if="store.showLogoWatermark || store.showMusikWatermark" class="ep-wm-info ep-wm-btn-row">
             <a
-              v-if="store.showLogoWatermark"
-              :href="waHapusLogoUrl"
-              target="_blank"
-              class="ep-wm-hapus-btn"
-            >
-              Hapus Logo
-            </a>
-            <a
-              v-if="store.showMusikWatermark"
+              v-else-if="store.showMusikWatermark"
               :href="waHapusMusikUrl"
               target="_blank"
+              rel="noopener"
               class="ep-wm-hapus-btn"
-            >
-              Hapus Musik
-            </a>
-          </div>
-        </template>
-      </div>
+            >Hapus</a>
+          </li>
+        </ul>
 
+        <p
+          v-if="accountStore.currentUser?.role !== 'admin' && (store.showLogoWatermark || store.showMusikWatermark)"
+          class="ep-wm-note"
+        >
+          Tombol Hapus membuka WhatsApp admin untuk memproses permintaan Anda.
+        </p>
+      </section>
 
       <!-- ── HUBUNGI ADMIN ── -->
       <div class="ep-admin-bar">
@@ -1653,6 +1716,32 @@
         <div class="modal-footer-btns">
           <UButton class="btn-footer-cancel" @click="musikOpen = false">Batal</UButton>
           <UButton class="btn-footer-primary" @click="musikOpen = false">Simpan Perubahan</UButton>
+        </div>
+      </template>
+    </UModal>
+
+    <!-- ── MODAL: Pilih suara (Sound Effect / Sound Typing). Pilihan langsung tersimpan, tidak perlu tombol simpan ── -->
+    <UModal v-model:open="soundModalOpen" :title="soundModal === 'typing' ? 'Pilih Sound Typing' : 'Pilih Sound Effect'" :ui="modalUi">
+      <template #body>
+        <div class="snd-list" role="radiogroup" :aria-label="soundModal === 'typing' ? 'Pilihan sound typing' : 'Pilihan sound effect'">
+          <div
+            v-for="o in soundOptions"
+            :key="o.value"
+            class="snd-item"
+            :class="{ on: soundPick(store, soundModal) === o.value }"
+          >
+            <button type="button" class="snd-main" role="radio" :aria-checked="soundPick(store, soundModal) === o.value" @click="chooseSound(o.value)">
+              <span class="snd-radio" aria-hidden="true"></span>
+              <span class="snd-txt">
+                <span class="snd-name">{{ o.label }}</span>
+                <span class="snd-desc">{{ o.desc }}</span>
+              </span>
+            </button>
+            <button type="button" class="snd-play" :aria-label="`Dengar ${o.label}`" @click="previewSound(o.value)">▶</button>
+          </div>
+          <p v-if="(soundModal === 'typing' ? !store.soundTypingAktif : !store.soundEffectAktif)" class="snd-off">
+            Suara ini sedang nonaktif. Pilihan tetap tersimpan, aktifkan saklarnya agar terdengar di undangan.
+          </p>
         </div>
       </template>
     </UModal>
@@ -2260,8 +2349,10 @@ import SectionTemplate from "~/components/themes/SectionTemplate.vue";
 import SectionQuotes from "~/components/themes/SectionQuotes.vue";
 import LayoutPicker from "~/components/themes/LayoutPicker.vue";
 import MediaPicker from "~/components/editor/MediaPicker.vue";
+import PageBgModal from "~/components/editor/PageBgModal.vue";
 import SectionGallery from "~/components/themes/SectionGallery.vue";
 import { templatesFor, plainPage, isTplKey, effectiveLayout } from "~/utils/section-templates";
+import { EFFECT_SOUNDS, TYPING_SOUNDS, soundPick, setSoundPick, sharedAudioContext, playEffect, playTyping } from "~/utils/sound-presets";
 import { TOUR_TOPICS, TOUR_SEEN_KEY, topicsFor } from "~/config/editor-tours";
 
 const kirimOpen = ref(false);
@@ -2390,7 +2481,11 @@ onMounted(async () => {
     const temaSlug = tema.startsWith("tema-")
       ? tema
       : tema.toLowerCase().replace(/\s+/g, "-");
-    store.applyTemaColors(temaSlug);
+    // Warna tema hanya dipasang kalau undangan belum pernah diubah warnanya. Kalau tidak, warna tersimpan
+    // (termasuk yang dinonaktifkan = kosong) akan tertimpa warna bawaan tiap editor dibuka.
+    const cc = store.customColors;
+    const belumDiubah = cc.tombol === "#7ecec4" && cc.popup === "#1a2e45" && cc.efek === "#f472b6" && cc.border === "#1a2e45" && !cc._saved;
+    if (belumDiubah) store.applyTemaColors(temaSlug);
   }
 
   // Init section states jika belum ada
@@ -2496,7 +2591,7 @@ const isPageType = computed(() => isPageTheme(store.temaSlug));
 const isVisualType = computed(() => getEditorType(store.temaSlug) === "visual");
 const veListMode = ref(false); // true = pakai daftar section lama
 // Section yang isinya dirender dari template (sama dengan isi modal Tema 1)
-const TPL_SECTIONS = ["mempelai", "acara", "lovestory", "rsvp", "gift", "dresscode", "maps", "rundown", "contact"];
+const TPL_SECTIONS = ["mempelai", "galeri", "acara", "lovestory", "rsvp", "gift", "dresscode", "maps", "rundown", "contact"];
 // Judul modal per section (sama dengan header modal Tema 1: field & teks bawaan)
 const MODAL_TITLE = {
   mempelai: ["judulModal", "Profil Mempelai"], acara: ["judulModal", "Acara"], lovestory: ["judul", "Love Story"],
@@ -2658,6 +2753,27 @@ function onVisualEditImage(field) {
 }
 const pengaturanOpen = ref(false);
 const musikOpen = ref(false);
+
+// ── Pilihan suara (Sound Effect / Sound Typing) lewat modal ──
+const soundModal = ref(""); // "" | "effect" | "typing"
+const soundModalOpen = computed({
+  get: () => !!soundModal.value,
+  set: (v) => { if (!v) soundModal.value = ""; }
+});
+const soundOptions = computed(() => (soundModal.value === "typing" ? TYPING_SOUNDS : EFFECT_SOUNDS));
+function soundLabel(which) {
+  const list = which === "typing" ? TYPING_SOUNDS : EFFECT_SOUNDS;
+  return list.find((o) => o.value === soundPick(store, which))?.label || "";
+}
+function previewSound(value) {
+  const ctx = sharedAudioContext();
+  if (soundModal.value === "typing") playTyping(ctx, value);
+  else playEffect(ctx, value, "click");
+}
+function chooseSound(value) {
+  setSoundPick(store, soundModal.value, value);
+  previewSound(value);
+}
 const sectionEditOpen = ref(false);
 const fieldEditOpen = ref(false);
 const imageModalOpen = ref(false);
@@ -2920,7 +3036,7 @@ const sectionFields = {
   opening: [
     {
       field: "fotoCouple",
-      label: "📷 Foto Couple (Cover)",
+      label: "🖼️ Background Cover",
       type: "image",
       _t: "und",
     },
@@ -4384,6 +4500,72 @@ const customColors = [
 ];
 
 const warnaSaved = ref(false);
+// ── Background cover editor 1 (disimpan di store.sectionContents.bgCustom → ikut autosave & preview)
+// Isi: custom, active, overlayColor, overlayAlpha, slideOn, slides[], slideFx, slideSec
+const bgcOpen = ref(false);
+const bgcPickerOpen = ref(false);
+const bgcTarget = ref("custom"); // custom | slide
+function bgcData() {
+  if (!store.sectionContents.bgCustom) store.sectionContents.bgCustom = { custom: "", active: false };
+  return store.sectionContents.bgCustom;
+}
+const bgcPage = computed(() => {
+  const b = store.sectionContents.bgCustom || {};
+  const main = store.undangan.fotoCouple || "";
+  const custom = b.custom || "";
+  return {
+    name: "Cover",
+    bg: {
+      main, custom, image: b.active && custom ? custom : main,
+      overlayColor: b.overlayColor, overlayAlpha: b.overlayAlpha,
+      slideOn: b.slideOn, slides: b.slides || [], slideFx: b.slideFx, slideSec: b.slideSec
+    }
+  };
+});
+function bgcFx(patch) { Object.assign(bgcData(), patch); }
+function bgcUseMain() { bgcData().active = false; }
+function bgcUseCustom() { const b = bgcData(); if (b.custom) b.active = true; }
+function bgcRemove() { const b = bgcData(); b.custom = ""; b.active = false; }
+function bgcOpenPicker(target) {
+  bgcTarget.value = target;
+  bgcOpen.value = false;
+  nextTick(() => setTimeout(() => { bgcPickerOpen.value = true; }, 220));
+}
+function bgcPick() { bgcOpenPicker("custom"); }
+function bgcPickSlide() { bgcOpenPicker("slide"); }
+function bgcRemoveSlide(i) {
+  const b = bgcData();
+  const next = (b.slides || []).filter((_, k) => k !== i);
+  b.slides = next;
+  if (!next.length) b.slideOn = false;
+}
+function bgcPicked(url) {
+  const b = bgcData();
+  if (bgcTarget.value === "slide") {
+    b.slides = [...(b.slides || []), url].slice(0, 8);
+    b.slideOn = true;
+  } else {
+    b.custom = url;
+    b.active = true;
+  }
+}
+watch(bgcPickerOpen, (v) => {
+  if (!v) setTimeout(() => { bgcOpen.value = true; }, 220);
+});
+
+
+// Tiap warna custom bisa dinonaktifkan: nilai dikosongkan → tampilan tanpa warna (transparan, mis. border hilang).
+// Warna terakhir diingat di customColors._saved supaya saat diaktifkan lagi tidak hilang.
+const isColorOn = (key) => !!store.customColors[key];
+function toggleColor(key) {
+  const c = store.customColors;
+  if (isColorOn(key)) {
+    c._saved = { ...(c._saved || {}), [key]: c[key] };
+    c[key] = "";
+  } else {
+    c[key] = c._saved?.[key] || TEMA_DEFAULT_COLORS[store.temaSlug]?.[key] || TEMA_DEFAULT_COLORS["tema-1"][key];
+  }
+}
 
 function simpanWarna() {
   // Broadcast perubahan warna langsung ke tab preview
@@ -4472,6 +4654,11 @@ function isFieldOpen(key) {
   return !!expandedFields[key];
 }
 function toggleFieldExpand(key) {
+  // Baris "Background Cover" (section Opening) langsung membuka pengatur background
+  if (key === "fotoCouple" && activeSec.value?.key === "opening") {
+    bgcOpen.value = true;
+    return;
+  }
   expandedFields[key] = !expandedFields[key];
 }
 // Ringkasan nilai yang tampil langsung di baris field (sebelum diklik)
@@ -5145,6 +5332,11 @@ async function simpanPengaturan() {
   box-shadow: inset 0 0 0 2px #fff;
   pointer-events: none;
 }
+.ep-color-tog { position: relative; z-index: 2; margin-left: auto; flex-shrink: 0; }
+.ep-color-off .ep-color-dot { background: repeating-linear-gradient(45deg, #e2e8f0 0 4px, #f8fafc 4px 8px); }
+.ep-color-off .ep-color-lbl { color: #94a3b8; }
+.ep-color-off { cursor: default; }
+.ep-color-sub { display: block; font-size: 10.5px; font-weight: 500; color: #94a3b8; }
 .ep-color-lbl {
   font-size: 12.5px;
   font-weight: 600;
@@ -5497,55 +5689,27 @@ async function simpanPengaturan() {
   padding: 16px;
   box-shadow: 0 1px 8px rgba(26, 46, 69, 0.05);
 }
-.ep-wm-section {
-  margin: 12px 16px 0;
-}
-.ep-wm-header-left {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 10px;
-}
-.ep-wm-title {
-  font-size: 14px;
-  font-weight: 800;
-  color: #1a2e45;
-}
-.ep-wm-info {
-  display: flex;
-    align-items: center;
-    justify-content: space-between;
-    background: #fff;
-    border: 1.5px solid #7ecec4;
-    border-radius: 14px;
-    padding: 14px 16px;
-    margin-bottom: 10px;
-    box-shadow: 0 4px 0 #5bbdb3, 0 6px 16px rgba(126, 206, 196, 0.2);
-}
-.ep-wm-btn-row {
-  display: flex;
-  gap: 10px;
-}
-.ep-wm-hapus-btn {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: #1a2e45;
-  color: #fff;
-  border: none;
-  border-radius: 12px;
-  padding: 13px 10px;
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-  text-align: center;
-  text-decoration: none;
-  transition: background 0.15s;
-}
-.ep-wm-hapus-btn:hover {
-  background: #243d5c;
-}
+.ep-set-head { margin: 22px 16px 0; padding-top: 18px; border-top: 1px solid #e2e8f0; }
+.ep-set-title { font-size: 16px; font-weight: 800; color: #1a2e45; margin: 0; }
+.ep-set-sub { font-size: 12px; color: #6b7c7a; margin: 3px 0 2px; }
+
+/* ── WATERMARK ── */
+.ep-wm-section { margin: 12px 16px 0; background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 16px; box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05); }
+.ep-wm-head { display: flex; align-items: flex-start; gap: 12px; }
+.ep-wm-ico { width: 36px; height: 36px; border-radius: 10px; background: #eef7f6; color: #2f8f85; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.ep-wm-title { font-size: 14px; font-weight: 800; color: #1a2e45; margin: 0; }
+.ep-wm-sub { font-size: 12px; color: #6b7c7a; margin: 2px 0 0; line-height: 1.4; }
+.ep-wm-list { list-style: none; margin: 12px 0 0; padding: 0; }
+.ep-wm-row { display: flex; align-items: center; gap: 10px; padding: 12px 0; border-top: 1px solid #f1f5f4; }
+.ep-wm-row-main { flex: 1; min-width: 0; }
+.ep-wm-name { display: block; font-size: 13.5px; font-weight: 700; color: #1a2e45; }
+.ep-wm-desc { display: block; font-size: 11.5px; color: #9ca3af; margin-top: 2px; }
+.ep-wm-pill { display: inline-flex; align-items: center; border-radius: 999px; padding: 3px 10px; font-size: 11px; font-weight: 700; white-space: nowrap; flex-shrink: 0; }
+.ep-wm-pill--on { background: #fef3c7; color: #92400e; }
+.ep-wm-pill--off { background: #dcfce7; color: #15803d; }
+.ep-wm-hapus-btn { display: inline-flex; align-items: center; justify-content: center; height: 32px; padding: 0 14px; border: 1px solid #1a2e45; border-radius: 8px; background: #fff; color: #1a2e45; font-size: 12px; font-weight: 700; text-decoration: none; flex-shrink: 0; transition: background .15s, color .15s; }
+.ep-wm-hapus-btn:hover { background: #1a2e45; color: #fff; }
+.ep-wm-note { margin: 4px 0 0; padding-top: 10px; border-top: 1px solid #f1f5f4; font-size: 11.5px; color: #6b7c7a; line-height: 1.45; }
 .ep-music-strip-header {
   display: flex;
   align-items: center;
@@ -5589,6 +5753,20 @@ async function simpanPengaturan() {
 }
 
 /* ── BUTTONS ── */
+.ep-snd-pick { align-self: flex-start; margin-top: 4px; padding: 3px 10px; border: 1px solid #d1d5db; border-radius: 999px; background: #fff; color: #1a2e45; font-size: 11.5px; font-weight: 700; cursor: pointer; }
+.ep-snd-pick:hover { border-color: #7c3aed; color: #7c3aed; }
+.snd-list { display: flex; flex-direction: column; gap: 8px; }
+.snd-item { display: flex; align-items: stretch; gap: 8px; border: 1.5px solid #e2e8f0; border-radius: 12px; background: #fff; overflow: hidden; }
+.snd-item.on { border-color: #7c3aed; background: #f5f3ff; }
+.snd-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: none; background: transparent; text-align: left; cursor: pointer; }
+.snd-radio { flex: 0 0 18px; width: 18px; height: 18px; border-radius: 50%; border: 2px solid #cbd5e1; box-sizing: border-box; }
+.snd-item.on .snd-radio { border-color: #7c3aed; background: radial-gradient(circle, #7c3aed 0 45%, transparent 50%); }
+.snd-txt { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.snd-name { font-size: 13.5px; font-weight: 700; color: #1a2e45; }
+.snd-desc { font-size: 11.5px; color: #64748b; }
+.snd-play { flex: 0 0 48px; border: none; border-left: 1px solid #e2e8f0; background: #f8fafc; color: #1a2e45; font-size: 14px; cursor: pointer; }
+.snd-play:hover { background: #ede9fe; color: #7c3aed; }
+.snd-off { margin: 4px 0 0; font-size: 12px; color: #b45309; }
 .ep-btn-outline {
   flex: 1;
   background: #fff;
@@ -8218,7 +8396,10 @@ async function simpanPengaturan() {
 .ve-tab-on { background: #5bbfb5; color: #fff; box-shadow: 0 2px 8px rgba(91, 191, 181, 0.4); }
 .ve-hint { margin: 0; font-size: 12px; color: #6b7c7a; text-align: center; max-width: 480px; }
 /* kanvas penuh seperti editor tipe halaman (bukan bingkai ponsel): lebar mengikuti layar, maks 480px */
-.ve-phone { position: relative; width: 100%; max-width: 480px; aspect-ratio: 9 / 16; border-radius: 22px; overflow: hidden; background: #1a1a2e; }
+/* tombol kanan atas (lampu, musik, contact) di editor: turunkan agar tidak terlalu tinggi / menempel tepi atas kanvas */
+.ve-phone :deep(.right-btns) { top: 9%; }
+.ve-phone :deep(.light-notif-card) { top: calc(9% + clamp(20px, 2.75dvh, 40px) - 18px); }
+.ve-phone { position: relative; isolation: isolate; z-index: 0; width: 100%; max-width: 480px; aspect-ratio: 9 / 16; border-radius: 22px; overflow: hidden; background: #1a1a2e; }
 .ve-chips { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; width: min(100%, 480px); }
 .ve-chips-label { font-size: 12px; color: #6b7c7a; }
 .ve-chip-on { background: #7ecec4 !important; color: #fff !important; }

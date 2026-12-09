@@ -8,6 +8,26 @@ function safeObj(val) {
   return val && typeof val === "object" && !Array.isArray(val) ? val : null;
 }
 
+
+// Watermark disembunyikan bila SALAH SATU sumber (kolom DB atau snapshot editor_data) bernilai false.
+// Admin menyimpan ke keduanya; kalau salah satu gagal tersimpan, yang "false" tetap berlaku
+// sehingga customer tidak terus melihat "Tampil" padahal admin sudah mematikannya.
+// Customer tidak bisa menyimpan watermark (dipaksa ikut DB di saveEditorSnapshot), jadi tidak ada nilai basi.
+function applyWatermarkFlags(store, invitation, snapshot) {
+  const resolve = (col, snap) => {
+    if (col === false || snap === false) return false;
+    return true;
+  };
+  store.showLogoWatermark = resolve(
+    invitation.showLogoWatermark,
+    snapshot?.showLogoWatermark,
+  );
+  store.showMusikWatermark = resolve(
+    invitation.showMusikWatermark,
+    snapshot?.showMusikWatermark,
+  );
+}
+
 function applyInvitationToStore(store, invitation, { editorId, publicSlug }) {
   // ✅ Reset store dulu agar data undangan lain (dari localStorage) tidak bocor
   store.$reset();
@@ -45,12 +65,12 @@ function applyInvitationToStore(store, invitation, { editorId, publicSlug }) {
       store.soundEffectAktif = data.soundEffectAktif;
     if (typeof data.soundTypingAktif === "boolean")
       store.soundTypingAktif = data.soundTypingAktif;
-    if (typeof data.showLogoWatermark === "boolean")
-      store.showLogoWatermark = data.showLogoWatermark;
-    if (typeof data.showMusikWatermark === "boolean")
-      store.showMusikWatermark = data.showMusikWatermark;
+    // Watermark: kolom invitations.show_*_watermark = sumber kebenaran (diatur admin).
+    // editor_data hanya fallback — snapshot lama bisa basi & menimpa pengaturan admin.
+    applyWatermarkFlags(store, invitation, data);
     return true;
   }
+  applyWatermarkFlags(store, invitation, null);
 
   // Fallback: editorData belum ada, pakai data dasar invitation
   store.undangan.judul = invitation.judul || "";
@@ -93,6 +113,10 @@ export async function hydrateUndanganStoreFromEditor(editorId) {
     invitation = accountStore.getInvitationByEditorId(key);
     if (!invitation) return false;
   }
+
+  // Selalu ambil watermark terbaru dari DB (bisa baru diubah admin)
+  await accountStore.refreshWatermark(invitation.editorId);
+  invitation = accountStore.getInvitationByEditorId(String(invitation.editorId)) || invitation;
 
   return applyInvitationToStore(store, invitation, {
     editorId: invitation.editorId,
