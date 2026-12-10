@@ -11,6 +11,8 @@ import FontField from "~/components/editor/FontField.vue";
 import TextEffectField from "~/components/editor/TextEffectField.vue";
 import TextToolSheet from "~/components/editor/TextToolSheet.vue";
 import AnimPicker from "~/components/editor/AnimPicker.vue";
+import EditToolBar from "~/components/editor/EditToolBar.vue";
+import ColorSwatches from "~/components/editor/ColorSwatches.vue";
 import CurvedText from "~/components/themes/CurvedText.vue";
 import { fxStyle, isCurved, FX_KEYS } from "~/utils/text-fx";
 import GalleryFramePicker from "~/components/editor/GalleryFramePicker.vue";
@@ -22,6 +24,9 @@ import PageGallery from "~/components/themes/PageGallery.vue";
 import {
   PAGE_FONTS, IMAGE_SHAPES, ENTRANCES, LOOPS, BTN_ACTIONS, COUNTDOWN_ZONES, GIFT_STYLES, GALLERY_PRESETS, GALLERY_FRAMES, galleryCount, galleryN, GALLERY_MAX, galleryFreeRects, galleryFreeHeight, freeNextRect, gridToFree, fillGallerySlots, gallerySlotRoom, GALLERY_ALIGNS, galleryRatio, safeUrl, igUser, tokenKey, hasToken, parseLatLng
 } from "~/utils/page-defaults";
+
+// warna tombol yang umum dipakai di undangan
+const BTN_SWATCHES = ["#96483e", "#b76b78", "#c9a24d", "#d4a373", "#2f6f5e", "#1e3a5f", "#3d2b1f", "#000000", "#ffffff", "#f5e6d3"];
 
 const props = defineProps({
   page: { type: Object, required: true },
@@ -93,6 +98,8 @@ const editBindUrl = ref("");
 const editIg = ref(false); // tombol Instagram: kolom link diganti jadi username
 const editingId = ref(null);
 const editingType = ref("text"); // text | image | button | layer | rsvp | countdown | giftcard | gallery | gallery-slot | map
+const isBtnText = ref(false); // teks bawaan tema yang berada di dalam tombol → ada pilihan warna tombol
+const mapPart = ref(""); // "" = edit lokasi peta; "cap" = teks nama/alamat di bawah peta; "btn" = tombol petunjuk arah (keduanya pakai editor teks)
 const draft = reactive({
   text: "", font: PAGE_FONTS[3].value, size: 16, color: "#000000", bold: false, italic: false, align: "center", mt: 0,
   fx: "", fxI: 50, fxOff: 50, fxDir: 45, fxBlur: 50, fxTh: 50, fxR: 50, fxSp: 50, fxCol: "", curve: 0,
@@ -118,9 +125,37 @@ function resetGalleryDraft() {
   freeSel.value = 0;
 }
 
-function openEdit(id) {
+// Teks di bawah peta & tombol petunjuk arah: dibuka di editor teks (bukan modal lokasi) — sama seperti editor Tambah Halaman
+function openMapPart(el, id) {
+  const cap = mapPart.value === "cap";
+  editingId.value = id; editingType.value = "text";
+  editBound.value = ""; editLocked.value = false; editBindImg.value = ""; editBindUrl.value = ""; editIg.value = false;
+  Object.assign(draft, { mt: el.mt || 0, anim: el.anim || "", delay: el.delay || 0, dur: el.dur || 1, ...fxLoad(null) });
+  if (cap) Object.assign(draft, { text: [el.name, el.address].filter(Boolean).join("\n"), font: el.capFont || el.font, size: el.capSize || 15, color: el.capColor || el.color || "#4a3a3a", bold: !!el.capBold, italic: !!el.capItalic, align: el.capAlign || "center" });
+  else Object.assign(draft, { text: el.linkLabel || "Petunjuk Arah", font: el.linkFont || el.font, size: el.linkSize || 13.5, color: el.linkColor || "#ffffff", bg: el.bg || "#b76b78", bold: !!el.linkBold, italic: !!el.linkItalic, align: "center" });
+  liveSnap = null; liveSig = ""; committed = false;
+  if (compact.value) {
+    liveSnap = { id, patch: {}, whole: JSON.parse(JSON.stringify(el)), bound: "", boundVal: undefined };
+    liveSig = JSON.stringify(livePatch()) + "|";
+    tool.value = "teks";
+  }
+  modalOpen.value = true;
+}
+function restoreSnap(s) {
+  if (!s.whole) { updateElement(current.value, s.id, s.patch); return; }
+  const cur = page.value?.elements.find((e) => e.id === s.id);
+  if (!cur) return;
+  const patch = { ...s.whole };
+  for (const k of Object.keys(cur)) if (!(k in patch)) patch[k] = undefined;
+  updateElement(current.value, s.id, patch);
+}
+
+function openEdit(id, part = "") {
   const el = page.value?.elements.find((e) => e.id === id);
   if (!el) return;
+  mapPart.value = el.type === "map" && (part === "cap" || part === "btn") ? part : "";
+  isBtnText.value = el.type === "text" && !!el.isBtn;
+  if (mapPart.value) { openMapPart(el, id); return; }
   editingId.value = id;
   editingType.value = el.type || "text";
   editBound.value = ""; editLocked.value = false; editBindImg.value = ""; editBindUrl.value = ""; editIg.value = false;
@@ -160,14 +195,14 @@ function openEdit(id) {
     editLocked.value = !props.designer && !editBound.value && hasToken(el.text);
     Object.assign(draft, {
       text: editBound.value ? String(store.undangan[editBound.value] ?? "") : el.text,
-      font: el.font, size: el.size, color: el.color, bold: !!el.bold, italic: !!el.italic, align: el.align || "center", ...fxLoad(el)
+      font: el.font, size: el.size, color: el.color, bold: !!el.bold, italic: !!el.italic, align: el.align || "center", ...fxLoad(el), ...(isBtnText.value ? { bg: el.bg || "#96483e" } : {})
     });
   }
   liveSnap = null; liveSig = ""; committed = false;
   if (compact.value && editingType.value === "text") {
     liveSnap = { id, patch: Object.fromEntries(LIVE_KEYS.map((k) => [k, el[k]])), bound: editBound.value, boundVal: editBound.value ? store.undangan[editBound.value] : undefined };
     liveSig = JSON.stringify(livePatch()) + "|" + (editBound.value ? draft.text : "");
-    tool.value = "font";
+    tool.value = "teks"; // tap teks → langsung ganti tulisannya
   }
   modalOpen.value = true;
 }
@@ -180,20 +215,35 @@ const fxLoad = (el) => Object.fromEntries(FX_KEYS.map((k) => [k, el?.[k] ?? FX_D
 const fxPatch = () => (draft.fx ? Object.fromEntries(FX_KEYS.map((k) => [k, draft[k]])) : { fx: "", curve: Number(draft.curve) || 0 });
 
 const clamp = (v, a, b, d) => Math.min(b, Math.max(a, Number(v) || d));
-function save() {
-  committed = true; // sudah disimpan → jangan dikembalikan saat modal menutup
+// live = true: terapkan isi panel ke halaman TANPA menutup panel (tampil langsung, belum dianggap "disimpan")
+function applyEdit(live) {
+  if (!live) committed = true; // sudah disimpan → jangan dikembalikan saat modal menutup
   const t = editingType.value;
   const D = store.undangan;
   const goodUrl = (u) => (safeUrl(u) ? String(u).trim() : "");
 
   const animPatch = { anim: draft.anim, delay: clamp(draft.delay, 0, 10, 0), dur: clamp(draft.dur, 0.2, 5, 1) };
 
+  // ── Teks di bawah peta / tombol petunjuk arah (editor teks) ──
+  if (mapPart.value) {
+    let patch;
+    if (mapPart.value === "cap") {
+      const lines = String(draft.text || "").replace(/\r/g, "").split("\n");
+      patch = { name: (lines[0] || "").trim().slice(0, 80), address: lines.slice(1).join("\n").trim().slice(0, 200), capFont: draft.font, capSize: clamp(draft.size, 8, 60, 15), capColor: draft.color, capBold: !!draft.bold, capItalic: !!draft.italic, capAlign: draft.align, ...animPatch };
+    } else {
+      patch = { linkLabel: String(draft.text || "").replace(/\s*\n\s*/g, " ").trim().slice(0, 30) || "Petunjuk Arah", linkFont: draft.font, linkSize: clamp(draft.size, 10, 30, 13.5), linkColor: draft.color, linkBold: !!draft.bold, linkItalic: !!draft.italic, bg: draft.bg, ...animPatch };
+    }
+    updateElement(current.value, editingId.value, patch);
+    if (!live) modalOpen.value = false;
+    return;
+  }
+
   // ── RSVP (user & desainer): teks tombol, pesan sukses, daftar ucapan ──
   if (t === "rsvp") {
     const patch = { label: draft.label || "Kirim RSVP", doneText: draft.doneText, showWishes: !!draft.showWishes, display: draft.rsvpDisplay === "button" ? "button" : "form", openLabel: draft.rsvpOpenLabel || "Konfirmasi Kehadiran", ...animPatch };
     if (props.designer) Object.assign(patch, { font: draft.font, color: draft.color, bg: draft.bg, mt: clamp(draft.mt, 0, 300, 0) });
     updateElement(current.value, editingId.value, patch);
-    modalOpen.value = false;
+    if (!live) modalOpen.value = false;
     return;
   }
 
@@ -202,7 +252,7 @@ function save() {
     const patch = { target: draft.cdTarget, tz: draft.cdTz, font: draft.font, size: clamp(draft.size, 10, 48, 20), color: draft.color, bg: draft.bg, ...animPatch };
     if (props.designer) patch.mt = clamp(draft.mt, 0, 300, 0);
     updateElement(current.value, editingId.value, patch);
-    modalOpen.value = false;
+    if (!live) modalOpen.value = false;
     return;
   }
   if (t === "gallery-slot") {
@@ -225,7 +275,7 @@ function save() {
         updateElement(current.value, editingId.value, { photos, focus, zoom, frames, ...animPatch });
       }
     }
-    modalOpen.value = false;
+    if (!live) modalOpen.value = false;
     return;
   }
   if (t === "gallery") {
@@ -236,7 +286,7 @@ function save() {
     const patch = { preset: draft.gPreset, frame: draft.gFrame, frames, photos, align: draft.gAlign || "c", focus: (draft.gFocus || []).slice(0, n), zoom: (draft.gZooms || []).slice(0, n), pos: gFree.value ? galleryFreeRects({ photos, frames, frame: draft.gFrame, pos: draft.gPos }).map((r) => ({ x: Math.round(r.x * 10) / 10, y: Math.round(r.y * 10) / 10, w: Math.round(r.w * 10) / 10, h: Math.round(r.h * 10) / 10, ...(typeof r.rot === "number" ? { rot: r.rot } : {}) })) : [], ...animPatch };
     if (props.designer) patch.mt = clamp(draft.mt, 0, 300, 0);
     updateElement(current.value, editingId.value, patch);
-    modalOpen.value = false;
+    if (!live) modalOpen.value = false;
     return;
   }
   if (t === "map") {
@@ -249,18 +299,18 @@ function save() {
       name: String(draft.mapName || "").trim(), address: String(draft.mapAddress || "").trim(), ...point,
       zoom: clamp(draft.mapZoom, 5, 19, 16), h: clamp(draft.mapH, 120, 420, 230),
       caption: !!draft.mapCaption, link: !!draft.mapLink, linkLabel: String(draft.mapLinkLabel || "").trim() || "Petunjuk Arah",
-      color: draft.color, bg: draft.bg, ...animPatch
+      ...animPatch
     };
     if (props.designer) patch.mt = clamp(draft.mt, 0, 300, 0);
     updateElement(current.value, editingId.value, patch);
-    modalOpen.value = false;
+    if (!live) modalOpen.value = false;
     return;
   }
   if (t === "giftcard") {
     const patch = { bank: draft.gcBank, number: draft.gcNumber, holder: draft.gcHolder, logo: goodUrl(draft.gcLogo), style: draft.gcStyle, showCopy: !!draft.gcCopy, ...animPatch };
     if (props.designer) patch.mt = clamp(draft.mt, 0, 300, 0);
     updateElement(current.value, editingId.value, patch);
-    modalOpen.value = false;
+    if (!live) modalOpen.value = false;
     return;
   }
 
@@ -275,13 +325,13 @@ function save() {
       if (editBindImg.value) { D[editBindImg.value] = goodUrl(draft.src); updateElement(current.value, editingId.value, { look: draft.look, ...animPatch }); }
       else updateElement(current.value, editingId.value, { src: goodUrl(draft.src), look: draft.look, ...animPatch });
     } else if (t === "button") {
-      const patch = { ...animPatch };
+      const patch = { bg: draft.bg, color: draft.color, ...animPatch };
       if (editBound.value) D[editBound.value] = draft.label; else patch.label = draft.label || "Tombol";
       const tujuan = editIg.value ? igUser(draft.url) : draft.url;
       if (draft.action !== "next") { if (editBindUrl.value) D[editBindUrl.value] = tujuan; else patch.url = tujuan; }
       updateElement(current.value, editingId.value, patch);
     }
-    modalOpen.value = false;
+    if (!live) modalOpen.value = false;
     return;
   }
 
@@ -301,12 +351,21 @@ function save() {
       rot: clamp(draft.rot, -180, 180, 0) * 1, flip: draft.flip, loop: draft.loop, ...animPatch
     };
   } else {
-    patch = { text: draft.text, font: draft.font, size: clamp(draft.size, 8, 120, 16), color: draft.color, bold: draft.bold, italic: draft.italic, align: draft.align, ...fxPatch(), ...common };
+    patch = { ...(isBtnText.value ? { bg: draft.bg } : {}), text: draft.text, font: draft.font, size: clamp(draft.size, 8, 120, 16), color: draft.color, bold: draft.bold, italic: draft.italic, align: draft.align, ...fxPatch(), ...common };
   }
   updateElement(current.value, editingId.value, patch);
-  modalOpen.value = false;
+  if (!live) modalOpen.value = false;
 }
+function save() { applyEdit(false); }
+
 function del() {
+  // teks peta / tombol peta: cukup disembunyikan (petanya tetap ada); bisa ditampilkan lagi lewat pengaturan peta
+  if (mapPart.value) {
+    committed = true;
+    updateElement(current.value, editingId.value, mapPart.value === "cap" ? { caption: false } : { link: false });
+    modalOpen.value = false;
+    return;
+  }
   // Mode user: hapus permanen (tidak bisa dikembalikan) → minta konfirmasi dulu. Desainer langsung hapus seperti biasa.
   if (!props.designer) {
     const nm = ({ text: "teks", image: "foto", button: "tombol", rsvp: "form RSVP", countdown: "countdown", giftcard: "kartu gift", gallery: "galeri", map: "peta" })[editingType.value] || "elemen";
@@ -339,6 +398,7 @@ function openSlotEdit({ id, slot: slot0 }) {
     el = page.value?.elements.find((e) => e.id === id);
     if (!el) return;
   }
+  mapPart.value = "";
   editingId.value = id;
   editingType.value = "gallery-slot";
   editBound.value = ""; editLocked.value = false; editBindImg.value = ""; editBindUrl.value = ""; editIg.value = false;
@@ -581,97 +641,180 @@ let _mq = null;
 const _syncMq = () => { compact.value = !!_mq?.matches; };
 onMounted(() => { _mq = window.matchMedia("(max-width: 1023px)"); _syncMq(); _mq.addEventListener("change", _syncMq); });
 onBeforeUnmount(() => _mq?.removeEventListener("change", _syncMq));
+const withBg = computed(() => mapPart.value === "btn" || isBtnText.value);
 const compactText = computed(() => compact.value && editingType.value === "text");
-const LIVE_KEYS = ["text", "font", "size", "color", "bold", "italic", "align", ...FX_KEYS];
+// ── LIVE: setiap perubahan di panel langsung tampil di halaman (tanpa klik Simpan).
+// "Simpan" = simpan; panel ditutup tanpa Simpan (Batal / X) → elemen dikembalikan seperti semula. ──
+let editSnap = null; // { id, pageIdx, el, D } = keadaan elemen (& data terhubung) sebelum diedit
+let editSig = ""; // isi panel saat dibuka
+watch(modalOpen, (o) => {
+  if (returnToModal.value) return; // hanya ditutup sebentar untuk memilih foto
+  if (o) {
+    if (!editSnap || editSnap.id !== editingId.value) editSig = JSON.stringify(draft);
+  } else if (editSnap) {
+    if (!committed) restoreEdit();
+    editSnap = null; editSig = "";
+  }
+});
+function restoreEdit() {
+  const s = editSnap;
+  const cur = s && page.value?.elements.find((e) => e.id === s.id);
+  if (!cur) return;
+  const patch = { ...s.el };
+  for (const k of Object.keys(cur)) if (!(k in patch)) patch[k] = undefined;
+  updateElement(s.pageIdx, s.id, patch);
+  for (const [k, v] of Object.entries(s.D)) store.undangan[k] = v;
+}
+watch(() => (modalOpen.value && !compactText.value ? JSON.stringify(draft) : ""), (sig) => {
+  if (!sig || sig === editSig) return;
+  const id = editingId.value;
+  const el = page.value?.elements.find((e) => e.id === id);
+  if (!el) return;
+  if (!editSnap || editSnap.id !== id) {
+    const D = {};
+    for (const k of [editBound.value, editBindImg.value, editBindUrl.value]) if (k) D[k] = store.undangan[k];
+    editSnap = { id, pageIdx: current.value, el: JSON.parse(JSON.stringify(el)), D };
+  }
+  committed = false;
+  applyEdit(true);
+});
+const LIVE_KEYS = ["bg", "text", "font", "size", "color", "bold", "italic", "align", ...FX_KEYS];
 let liveSnap = null; // { id, patch } = gaya elemen sebelum diedit (untuk dibatalkan)
 let liveSig = "";
 let committed = false;
 const liveText = () => (editLocked.value || editBound.value ? {} : { text: draft.text });
-const livePatch = () => ({ ...liveText(), font: draft.font, size: clamp(draft.size, 8, 120, 16), color: draft.color, bold: draft.bold, italic: draft.italic, align: draft.align, ...fxPatch(), ...(props.designer ? { mt: clamp(draft.mt, 0, 300, 0) } : {}) });
+const livePatch = () => ({ ...(isBtnText.value ? { bg: draft.bg } : {}), ...liveText(), font: draft.font, size: clamp(draft.size, 8, 120, 16), color: draft.color, bold: draft.bold, italic: draft.italic, align: draft.align, ...fxPatch(), ...(props.designer ? { mt: clamp(draft.mt, 0, 300, 0) } : {}) });
 watch(() => (modalOpen.value && liveSnap ? JSON.stringify(livePatch()) + "|" + (editBound.value ? draft.text : "") : ""), (sig) => {
   if (!sig || !liveSnap || sig === liveSig) return;
   liveSig = sig;
-  updateElement(current.value, liveSnap.id, livePatch()); // live: kanvas ikut berubah saat alat digeser
+  if (mapPart.value) applyEdit(true); else updateElement(current.value, liveSnap.id, livePatch()); // live: tampilan ikut berubah saat alat digeser
   if (editBound.value && !editLocked.value) store.undangan[editBound.value] = draft.text; // teks terikat data → ikut live
 });
 watch(modalOpen, (o) => {
-  if (o || !liveSnap) return;
-  if (!committed) { updateElement(current.value, liveSnap.id, liveSnap.patch); if (liveSnap.bound) store.undangan[liveSnap.bound] = liveSnap.boundVal; } // ditutup tanpa Simpan → kembalikan
+  if (o || returnToModal.value || !liveSnap) return;
+  if (!committed) { restoreSnap(liveSnap); if (liveSnap.bound) store.undangan[liveSnap.bound] = liveSnap.boundVal; } // ditutup tanpa Simpan → kembalikan
   liveSnap = null; liveSig = "";
 });
-const modalUi = computed(() => (compactText.value ? {
+
+// HP/tablet: panel edit jadi "sheet" bawah yang non-modal → halaman tetap bisa di-scroll saat edit elemen
+// (tanpa overlay & tanpa kunci scroll). Panel ditutup lewat tombol X / Batal / Simpan, bukan ketuk di luar.
+const sheetMode = computed(() => compact.value);
+// ── Toolbar bawah untuk SEMUA elemen (HP/tablet): isi panel dibagi per alat, ala Canva (sama dengan editor Tambah Halaman).
+// Teks punya toolbar sendiri (TextToolSheet). Di desktop semua bagian tetap tampil seperti biasa.
+const EDIT_TOOLS = {
+  isi: { label: "Isi", icon: "i-lucide-pencil-line" },
+  opsi: { label: "Opsi", icon: "i-lucide-list-checks" },
+  gaya: { label: "Gaya", icon: "i-lucide-palette" },
+  anim: { label: "Animasi", icon: "i-lucide-sparkles" },
+  waktu: { label: "Waktu", icon: "i-lucide-calendar-clock" },
+  foto: { label: "Foto", icon: "i-lucide-image" },
+  frame: { label: "Frame", icon: "i-lucide-frame" },
+  ukuran: { label: "Ukuran", icon: "i-lucide-scaling" },
+  bentuk: { label: "Bentuk", icon: "i-lucide-shapes" },
+  lain: { label: "Lainnya", icon: "i-lucide-sliders-horizontal" },
+  lokasi: { label: "Lokasi", icon: "i-lucide-map-pin" },
+  tampilan: { label: "Tampilan", icon: "i-lucide-layout-panel-top" },
+  rekening: { label: "Rekening", icon: "i-lucide-landmark" },
+  layout: { label: "Susunan", icon: "i-lucide-layout-grid" }
+};
+const sheetTools = computed(() => {
+  if (!sheetMode.value || compactText.value) return [];
+  const d = props.designer;
+  const keys = {
+    rsvp: ["isi", "opsi", ...(d ? ["gaya"] : []), "anim"],
+    countdown: ["waktu", "gaya", "anim"],
+    "gallery-slot": ["foto", "bentuk", "lain", "anim"],
+    gallery: ["layout", "foto", "bentuk", "lain", "anim"],
+    map: ["lokasi", "tampilan", "anim"],
+    giftcard: ["rekening", "gaya", "anim"],
+    image: d ? ["foto", "frame", "ukuran", "anim"] : ["foto", "frame", "anim"],
+    button: ["isi", "gaya", "anim"],
+    layer: ["isi", "anim"]
+  }[editingType.value] || [];
+  return keys.filter((k) => !(k === "lain" && editingType.value === "gallery" && gFree.value)).map((k) => ({ k, ...EDIT_TOOLS[k] }));
+});
+const etool = ref("");
+const tabOn = (k) => !sheetTools.value.length || etool.value === k;
+// elemen baru → mulai dari alat pertama; dibuka lagi setelah pilih foto → alat terakhir tetap
+watch(() => [editingId.value, editingType.value], () => { etool.value = sheetTools.value[0]?.k || ""; });
+watch(sheetTools, (t) => { if (t.length && !t.some((x) => x.k === etool.value)) etool.value = t[0].k; });
+const isGalleryEdit = computed(() => editingType.value === "gallery" || editingType.value === "gallery-slot");
+const modalUi = computed(() => (sheetMode.value ? {
   ...modalUiBase,
   overlay: "z-[100010] !bg-transparent",
-  content: "z-[100011] !fixed !top-auto !bottom-0 !left-0 !right-0 !translate-x-0 !translate-y-0 w-full max-w-[640px] !mx-auto !my-0 max-h-[62dvh] !rounded-b-none rounded-t-2xl !bg-white !text-slate-900 ring-1 ring-slate-200 shadow-[0_-8px_30px_rgba(15,23,42,.18)]",
-  header: "!px-4 !py-2.5 !min-h-0",
+  content: "z-[100011] !fixed !top-auto !bottom-[var(--kb,0px)] !left-0 !right-0 !translate-x-0 !translate-y-0 w-full max-w-[640px] !mx-auto !my-0 " + (isGalleryEdit.value ? "max-h-[72dvh]" : "max-h-[68dvh]") + " !rounded-b-none rounded-t-2xl !bg-white !text-slate-900 ring-1 ring-slate-200 shadow-[0_-8px_30px_rgba(15,23,42,.18)]",
+  header: "!px-4 !py-0 !min-h-12",
+  close: "!top-0.5 !end-1 !size-11 justify-center",
   body: "!p-3 !pb-1 overflow-y-auto overscroll-contain",
   footer: "!px-3 !py-2.5"
 } : modalUiBase));
 
+// tinggi keyboard HP → sheet naik di atas keyboard
+const syncKb = () => {
+  const v = window.visualViewport;
+  if (!v) return;
+  document.documentElement.style.setProperty("--kb", `${Math.max(0, Math.round(window.innerHeight - v.height - v.offsetTop))}px`);
+};
+onMounted(() => { window.visualViewport?.addEventListener("resize", syncKb); window.visualViewport?.addEventListener("scroll", syncKb); });
+onBeforeUnmount(() => {
+  window.visualViewport?.removeEventListener("resize", syncKb);
+  window.visualViewport?.removeEventListener("scroll", syncKb);
+  document.documentElement.style.removeProperty("--kb");
+});
 
+// Elemen yang sedang diedit digulir ke bagian atas layar supaya tidak tertutup sheet bawah (HP/tablet)
+const nodeOf = (id) => (typeof document === "undefined" || !id ? null : document.querySelector(`[data-eid="${id}"]`));
+function focusEl(id) {
+  if (!sheetMode.value) return;
+  nextTick(() => setTimeout(() => nodeOf(id)?.scrollIntoView({ block: "start", behavior: "smooth", inline: "nearest" }), 120));
+}
+watch(modalOpen, (o) => { if (o && sheetMode.value && !returnToModal.value) focusEl(editingId.value); });
+
+// Animasi: setiap kali pilihan animasi diubah, mainkan ulang LANGSUNG di elemen pada halaman
+const animNode = (id) => { const n = nodeOf(id); return n ? [n, ...n.querySelectorAll(".animate__animated")] : []; };
+function replayLive() {
+  const id = editingId.value;
+  nextTick(() => { for (const a of animNode(id)) { a.style.animationName = "none"; void a.offsetWidth; a.style.animationName = ""; } });
+}
+watch(() => [draft.anim, draft.delay, draft.dur].join("|"), () => { if (modalOpen.value) replayLive(); });
 
 defineExpose({ openEdit, openSlotEdit });
 </script>
 
 <template>
   <div class="pem-root">
-      <!-- MODAL EDIT ELEMEN -->
-      <UModal v-model:open="modalOpen" :title="modalTitle" :ui="modalUi" :modal="!compactText" :overlay="!compactText" :dismissible="!compactText">
-        <template #body>
-          <div class="em-body">
-            <!-- RSVP (user & desainer) -->
-            <template v-if="editingType === 'rsvp'">
-              <input v-model="draft.label" class="em-input" placeholder="Teks tombol kirim" maxlength="30" />
-              <label class="em-field">
-                <span class="em-field-lbl">Tampilan RSVP</span>
-                <select v-model="draft.rsvpDisplay" class="em-select">
-                  <option value="form">Form langsung tampil</option>
-                  <option value="button">Tombol dulu, form muncul saat diklik</option>
-                </select>
-              </label>
-              <input v-if="draft.rsvpDisplay === 'button'" v-model="draft.rsvpOpenLabel" class="em-input" placeholder="Teks tombol pembuka, mis. Konfirmasi Kehadiran" maxlength="40" />
-              <input v-model="draft.doneText" class="em-input" placeholder="Pesan setelah terkirim" maxlength="120" />
-              <label class="em-lbl"><input v-model="draft.showWishes" type="checkbox" /> Tampilkan daftar ucapan tamu</label>
-              <label class="em-lbl">
-                <input type="checkbox" :checked="store.rsvpAktif !== false" @change="store.setRsvpAktif($event.target.checked)" />
-                RSVP aktif (nonaktif = halaman RSVP disembunyikan dari tamu)
-              </label>
-              <p class="em-hint">Kolom isian (nama, kehadiran, jumlah, ucapan) mengikuti pengaturan RSVP undangan. Jawaban tamu masuk ke daftar tamu.</p>
-              <template v-if="designer">
-                <div class="em-row">
-                  <label class="em-lbl">Warna tombol <ColorField v-model="draft.bg" default-value="#b76b78" /></label>
-                  <label class="em-lbl em-right">Warna teks <ColorField v-model="draft.color" default-value="#000000" /></label>
-                </div>
-                <div class="em-row">
-                  <label class="em-lbl">Jarak atas <input v-model.number="draft.mt" type="number" min="0" max="300" class="em-num" /> px</label>
-                  <span class="em-right em-move">
-                    <button type="button" class="em-tog" title="Naikkan" @click="moveEl(-1)"><UIcon name="i-lucide-arrow-up" /></button>
-                    <button type="button" class="em-tog" title="Turunkan" @click="moveEl(1)"><UIcon name="i-lucide-arrow-down" /></button>
-                  </span>
-                </div>
-              </template>
-            </template>
-  
-            <!-- COUNTDOWN (user & desainer) -->
-            <template v-else-if="editingType === 'countdown'">
-              <label class="em-field">
-                <span class="em-field-lbl">Tanggal &amp; jam acara</span>
-                <input v-model="draft.cdTarget" type="datetime-local" class="em-input" />
-              </label>
-              <label class="em-field">
-                <span class="em-field-lbl">Zona waktu</span>
-                <select v-model="draft.cdTz" class="em-select"><option v-for="z in COUNTDOWN_ZONES" :key="z.value" :value="z.value">{{ z.label }}</option></select>
-              </label>
-              <p class="em-hint">Hitung mundur berjalan sampai waktu ini, sama di semua HP tamu. Setelah lewat, semua angka menjadi 00.</p>
+    <UModal v-model:open="modalOpen" :title="modalTitle" :ui="modalUi" :modal="!sheetMode" :overlay="!sheetMode" :dismissible="!sheetMode">
+      <template #body>
+        <div class="em-body">
+          <!-- RSVP (user & desainer) -->
+          <template v-if="editingType === 'rsvp'">
+            <div v-show="tabOn('isi')" class="em-grp">
+            <input v-model="draft.label" class="em-input" placeholder="Teks tombol kirim" maxlength="30" />
+            <label class="em-field">
+              <span class="em-field-lbl">Tampilan RSVP</span>
+              <select v-model="draft.rsvpDisplay" class="em-select">
+                <option value="form">Form langsung tampil</option>
+                <option value="button">Tombol dulu, form muncul saat diklik</option>
+              </select>
+            </label>
+            <input v-if="draft.rsvpDisplay === 'button'" v-model="draft.rsvpOpenLabel" class="em-input" placeholder="Teks tombol pembuka, mis. Konfirmasi Kehadiran" maxlength="40" />
+            <input v-model="draft.doneText" class="em-input" placeholder="Pesan setelah terkirim" maxlength="120" />
+            </div>
+            <div v-show="tabOn('opsi')" class="em-grp">
+            <label class="em-lbl"><input v-model="draft.showWishes" type="checkbox" /> Tampilkan daftar ucapan tamu</label>
+            <label class="em-lbl">
+              <input type="checkbox" :checked="store.rsvpAktif !== false" @change="store.setRsvpAktif($event.target.checked)" />
+              RSVP aktif (nonaktif = halaman RSVP disembunyikan dari tamu)
+            </label>
+            <p class="em-hint">Kolom isian (nama, kehadiran, jumlah, ucapan) mengikuti pengaturan RSVP undangan. Jawaban tamu masuk ke daftar tamu.</p>
+            </div>
+            <div v-if="designer" v-show="tabOn('gaya')" class="em-grp">
+            <template v-if="designer">
               <div class="em-row">
-                <label class="em-lbl">Warna kotak <ColorField v-model="draft.bg" default-value="#b76b78" /></label>
+                <label class="em-lbl">Warna tombol <ColorField v-model="draft.bg" default-value="#b76b78" /></label>
                 <label class="em-lbl em-right">Warna teks <ColorField v-model="draft.color" default-value="#000000" /></label>
               </div>
               <div class="em-row">
-                <FontField v-model="draft.font" preview-text="12 : 30" :size="Number(draft.size) || 20" :color="draft.color" />
-                <label class="em-lbl em-right">Ukuran angka <input v-model.number="draft.size" type="number" min="10" max="48" class="em-num" /></label>
-              </div>
-              <div v-if="designer" class="em-row">
                 <label class="em-lbl">Jarak atas <input v-model.number="draft.mt" type="number" min="0" max="300" class="em-num" /> px</label>
                 <span class="em-right em-move">
                   <button type="button" class="em-tog" title="Naikkan" @click="moveEl(-1)"><UIcon name="i-lucide-arrow-up" /></button>
@@ -679,10 +822,45 @@ defineExpose({ openEdit, openSlotEdit });
                 </span>
               </div>
             </template>
-  
-            <!-- GALERI: EDIT SATU FOTO (ketuk foto di kanvas). Tampilan sederhana: foto + bentuk. Sisanya di "Pengaturan lanjutan" (bawah). -->
-            <template v-else-if="editingType === 'gallery-slot'">
-              <div class="em-gs-top">
+            </div>
+          </template>
+
+          <!-- COUNTDOWN (user & desainer) -->
+          <template v-else-if="editingType === 'countdown'">
+            <div v-show="tabOn('waktu')" class="em-grp">
+            <label class="em-field">
+              <span class="em-field-lbl">Tanggal &amp; jam acara</span>
+              <input v-model="draft.cdTarget" type="datetime-local" class="em-input" />
+            </label>
+            <label class="em-field">
+              <span class="em-field-lbl">Zona waktu</span>
+              <select v-model="draft.cdTz" class="em-select"><option v-for="z in COUNTDOWN_ZONES" :key="z.value" :value="z.value">{{ z.label }}</option></select>
+            </label>
+            <p class="em-hint">Hitung mundur berjalan sampai waktu ini, sama di semua HP tamu. Setelah lewat, semua angka menjadi 00.</p>
+            </div>
+            <div v-show="tabOn('gaya')" class="em-grp">
+            <div class="em-row">
+              <label class="em-lbl">Warna kotak <ColorField v-model="draft.bg" default-value="#b76b78" /></label>
+              <label class="em-lbl em-right">Warna teks <ColorField v-model="draft.color" default-value="#000000" /></label>
+            </div>
+            <div class="em-row">
+              <FontField v-model="draft.font" preview-text="12 : 30" :size="Number(draft.size) || 20" :color="draft.color" />
+              <label class="em-lbl em-right">Ukuran angka <input v-model.number="draft.size" type="number" min="10" max="48" class="em-num" /></label>
+            </div>
+            <div v-if="designer" class="em-row">
+              <label class="em-lbl">Jarak atas <input v-model.number="draft.mt" type="number" min="0" max="300" class="em-num" /> px</label>
+              <span class="em-right em-move">
+                <button type="button" class="em-tog" title="Naikkan" @click="moveEl(-1)"><UIcon name="i-lucide-arrow-up" /></button>
+                <button type="button" class="em-tog" title="Turunkan" @click="moveEl(1)"><UIcon name="i-lucide-arrow-down" /></button>
+              </span>
+            </div>
+            </div>
+          </template>
+
+          <!-- GALERI: EDIT SATU FOTO (ketuk foto di kanvas). Tampilan sederhana: foto + bentuk. Sisanya di "Pengaturan lanjutan" (bawah). -->
+          <template v-else-if="editingType === 'gallery-slot'">
+            <div v-show="tabOn('foto')" class="em-grp">
+  <div class="em-gs-top">
                 <div v-if="draft.gSlotSrc" ref="cropBoxEl" class="em-crop" :style="cropBoxStyle" @pointerdown.prevent="cropDown" @pointermove="cropMove" @pointerup="cropUp" @pointercancel="cropUp" @wheel.prevent="cropWheel">
                   <img :src="safeUrl(draft.gSlotSrc)" :style="cropImgStyle" alt="" draggable="false" @load="onCropLoad" />
                   <span class="em-crop-hint"><UIcon name="i-lucide-move" /> Geser foto untuk mengatur posisi</span>
@@ -699,18 +877,23 @@ defineExpose({ openEdit, openSlotEdit });
                   <button v-if="draft.gSlotSrc" type="button" class="em-gs-del em-gs-btn" @click="draft.gSlotSrc = ''"><UIcon name="i-lucide-trash-2" /> Hapus foto</button>
                 </div>
               </div>
-              <div class="em-field-lbl">Bentuk foto</div>
+            
+          </div>
+          <div v-show="tabOn('bentuk')" class="em-grp">
+  <div class="em-field-lbl">Bentuk foto</div>
               <GalleryShapeChips v-model="draft.gSlotFrame" :photo="safeUrl(draft.gSlotSrc)" />
               <label class="em-lbl em-check"><input v-model="draft.gApplyAll" type="checkbox" /> Samakan bentuk ini untuk semua foto di galeri</label>
-            </template>
-
-            <!-- GALERI: susunan, foto, bentuk. Mode "Bebas" & tambah frame ada di "Pengaturan lanjutan" (bawah). -->
-            <template v-else-if="editingType === 'gallery'">
+          
+          </div>
+        </template>
+          <!-- GALERI: susunan, foto, bentuk -->
+          <template v-else-if="editingType === 'gallery'">
+<div v-show="tabOn('layout')" class="em-grp">
               <div class="em-field-lbl em-lbl-row">
                 <span>Susunan foto</span>
                 <button v-if="galleryChanged" type="button" class="em-reset" @click="resetGalleryDraft"><UIcon name="i-lucide-rotate-ccw" /> Reset susunan</button>
               </div>
-              <GalleryLayoutCards :model-value="gFree ? '' : draft.gPreset" @update:model-value="onPresetPick" />
+              <GalleryLayoutCards :inline="sheetMode" :model-value="gFree ? '' : draft.gPreset" @update:model-value="onPresetPick" />
               <template v-if="gFree">
                 <p class="em-hint">Seret frame untuk memindahkan. Tarik titik di sudut frame yang dipilih untuk memperbesar atau memperkecil. Pilih salah satu susunan di atas untuk kembali ke susunan siap pakai.</p>
                 <GalleryFreeCanvas :rects="freeRects" :photos="draft.gPhotos" :frames="freeEffFrames" :frame="draft.gFrame" v-model:selected="freeSel" @update:rects="draft.gPos = $event" />
@@ -726,9 +909,20 @@ defineExpose({ openEdit, openSlotEdit });
                   <button type="button" class="em-more" @click="applyShapeAll(selFrame)"><UIcon name="i-lucide-copy-check" /><span>Pakai bentuk ini untuk semua frame</span></button>
                 </div>
               </template>
-              <div class="em-field-lbl">Foto galeri</div>
+            
+  <div v-if="designer" class="em-row">
+                <label class="em-lbl">Jarak atas <input v-model.number="draft.mt" type="number" min="0" max="300" class="em-num" /> px</label>
+                <span class="em-right em-move">
+                  <button type="button" class="em-tog" title="Naikkan" @click="moveEl(-1)"><UIcon name="i-lucide-arrow-up" /></button>
+                  <button type="button" class="em-tog" title="Turunkan" @click="moveEl(1)"><UIcon name="i-lucide-arrow-down" /></button>
+                </span>
+              </div>
+          
+          </div>
+          <div v-show="tabOn('foto')" class="em-grp">
+  <div class="em-field-lbl">Foto galeri</div>
               <p class="em-hint">Ketuk kotak untuk memilih foto. Pakai panah untuk mengubah urutan.</p>
-            <div class="em-slots">
+            <div class="em-slots" :class="{ row: sheetMode }">
                 <div v-for="i in gSlots" :key="i" class="em-slot">
                   <button type="button" class="em-slot-btn" :aria-label="`Foto ${i + 1}`" @click="pickSlot(i)">
                     <img v-if="draft.gPhotos[i]" :src="safeUrl(draft.gPhotos[i])" alt="" />
@@ -741,129 +935,86 @@ defineExpose({ openEdit, openSlotEdit });
                   </span>
                 </div>
               </div>
-              <template v-if="!gFree">
+            
+          </div>
+          <div v-show="tabOn('bentuk')" class="em-grp">
+  <template v-if="!gFree">
                 <div class="em-field-lbl">Bentuk foto</div>
                 <GalleryShapeChips v-model="draft.gFrame" :photo="safeUrl(draft.gPhotos.find(Boolean) || '')" />
                 <p class="em-hint">Berlaku untuk semua foto. Untuk satu foto saja, ketuk fotonya langsung di undangan.</p>
               </template>
-              <div v-if="designer" class="em-row">
-                <label class="em-lbl">Jarak atas <input v-model.number="draft.mt" type="number" min="0" max="300" class="em-num" /> px</label>
-                <span class="em-right em-move">
-                  <button type="button" class="em-tog" title="Naikkan" @click="moveEl(-1)"><UIcon name="i-lucide-arrow-up" /></button>
-                  <button type="button" class="em-tog" title="Turunkan" @click="moveEl(1)"><UIcon name="i-lucide-arrow-down" /></button>
-                </span>
-              </div>
-            </template>
+  <p v-if="gFree" class="em-hint">Bentuk tiap frame diatur di tab Susunan: pilih frame, lalu pilih bentuknya.</p>
+          </div>
+        </template>
 
-            <!-- PETA LOKASI (user & desainer): alamat dan/atau titik lokasi -->
-            <template v-else-if="editingType === 'map'">
-              <MapPicker v-model:coords="draft.mapCoords" @found="onMapFound" />
-              <input v-model="draft.mapName" class="em-input" placeholder="Nama tempat, mis. Gedung Serbaguna Mawar" maxlength="80" />
-              <textarea v-model="draft.mapAddress" class="em-text" rows="3" maxlength="200" placeholder="Alamat lengkap (dipakai untuk mencari lokasi di peta)" />
-              <label class="em-field">
-                <span class="em-field-lbl">Titik koordinat (terisi otomatis dari peta di atas)</span>
-                <input v-model="draft.mapCoords" class="em-input" placeholder="-3.4412, 114.8302" maxlength="300" inputmode="text" />
-              </label>
-              <p v-if="mapCoordsState === 'ok'" class="em-hint">Titik dikenali, pin peta akan tepat di titik ini.</p>
-              <p v-else-if="mapCoordsState === 'bad'" class="em-hint" style="color:#b42318">Format titik belum dikenali. Pakai koordinat seperti -3.4412, 114.8302 (di Google Maps: tekan lama di peta lalu salin angkanya), atau tempel link Google Maps panjang yang berisi @lat,lng. Link pendek (maps.app.goo.gl) tidak bisa dibaca.</p>
-              <p v-else class="em-hint">Kosongkan titik kalau cukup pakai alamat. Isi titik kalau alamat kurang akurat; pin akan mengikuti titik ini.</p>
-              <div class="em-row">
-                <label class="em-lbl">Zoom <input v-model.number="draft.mapZoom" type="range" min="10" max="19" step="1" class="em-range" /> {{ draft.mapZoom }}</label>
-                <label class="em-lbl em-right">Tinggi peta <input v-model.number="draft.mapH" type="number" min="120" max="420" class="em-num" /> px</label>
-              </div>
-              <label class="em-lbl"><input v-model="draft.mapCaption" type="checkbox" /> Tampilkan nama tempat &amp; alamat di bawah peta</label>
-              <label class="em-lbl"><input v-model="draft.mapLink" type="checkbox" /> Tampilkan tombol arah ke Google Maps</label>
-              <input v-if="draft.mapLink" v-model="draft.mapLinkLabel" class="em-input" placeholder="Teks tombol" maxlength="30" />
-              <div class="em-row">
-                <label class="em-lbl">Warna teks <ColorField v-model="draft.color" default-value="#000000" /></label>
-                <label class="em-lbl em-right">Warna tombol <ColorField v-model="draft.bg" default-value="#b76b78" /></label>
-              </div>
-              <div v-if="designer" class="em-row">
-                <label class="em-lbl">Jarak atas <input v-model.number="draft.mt" type="number" min="0" max="300" class="em-num" /> px</label>
-                <span class="em-right em-move">
-                  <button type="button" class="em-tog" title="Naikkan" @click="moveEl(-1)"><UIcon name="i-lucide-arrow-up" /></button>
-                  <button type="button" class="em-tog" title="Turunkan" @click="moveEl(1)"><UIcon name="i-lucide-arrow-down" /></button>
-                </span>
-              </div>
-            </template>
-  
-            <!-- KARTU GIFT (user & desainer) -->
-            <template v-else-if="editingType === 'giftcard'">
-              <input v-model="draft.gcBank" class="em-input" placeholder="Nama bank / e-wallet, mis. BANK BCA" maxlength="40" />
-              <input v-model="draft.gcNumber" class="em-input" placeholder="Nomor rekening" maxlength="40" inputmode="numeric" />
-              <input v-model="draft.gcHolder" class="em-input" placeholder="Atas nama" maxlength="60" />
-              <div class="em-row">
-                <button type="button" class="em-media" @click="pickMedia('gclogo')"><UIcon name="i-lucide-images" /> {{ draft.gcLogo ? "Ganti Logo Bank" : "Logo Bank (Media)" }}</button>
-                <img v-if="draft.gcLogo" :src="safeUrl(draft.gcLogo)" class="em-thumb" alt="" />
-                <button v-if="draft.gcLogo" type="button" class="em-tog" title="Hapus logo" @click="draft.gcLogo = ''"><UIcon name="i-lucide-x" /></button>
-              </div>
-              <label class="em-field">
-                <span class="em-field-lbl">Warna kartu</span>
-                <select v-model="draft.gcStyle" class="em-select"><option v-for="g in GIFT_STYLES" :key="g.value" :value="g.value">{{ g.label }}</option></select>
-              </label>
-              <label class="em-lbl"><input v-model="draft.gcCopy" type="checkbox" /> Tampilkan tombol "Salin" nomor rekening untuk tamu</label>
-              <div v-if="designer" class="em-row">
-                <label class="em-lbl">Jarak atas <input v-model.number="draft.mt" type="number" min="0" max="300" class="em-num" /> px</label>
-                <span class="em-right em-move">
-                  <button type="button" class="em-tog" title="Naikkan" @click="moveEl(-1)"><UIcon name="i-lucide-arrow-up" /></button>
-                  <button type="button" class="em-tog" title="Turunkan" @click="moveEl(1)"><UIcon name="i-lucide-arrow-down" /></button>
-                </span>
-              </div>
-            </template>
-  
-            <!-- MODE USER: hanya mengganti data -->
-            <template v-else-if="!designer">
-              <template v-if="editingType === 'text'">
-                <TextToolSheet v-if="compactText" v-model:tool="tool" :draft="draft" :designer="designer" :locked="editLocked" :bound="!!editBound" @move="moveEl" />
-                <template v-else>
-                <p v-if="editLocked" class="em-hint">Isi teks ini gabungan beberapa data (mis. nama &amp; tanggal), ubah isinya lewat form Data undangan. Tampilan (font, ukuran, warna, rata) tetap bisa diatur di bawah.</p>
-                <textarea v-else v-model="draft.text" class="em-text" rows="5" placeholder="Ketik teks…" />
-                <p v-if="editBound" class="em-hint">Perubahan ini ikut memperbarui data undangan.</p>
-                <div class="em-row">
-                  <button type="button" class="em-tog" :class="{ on: draft.italic }" style="font-style: italic" aria-label="Miring" @click="draft.italic = !draft.italic">I</button>
-                  <button type="button" class="em-tog" :class="{ on: draft.bold }" style="font-weight: 700" aria-label="Tebal" @click="draft.bold = !draft.bold">B</button>
-                  <button v-for="a in aligns" :key="a.v" type="button" class="em-tog" :class="{ on: draft.align === a.v }" @click="draft.align = a.v"><UIcon :name="a.icon" /></button>
-                  
-                </div>
-                <div class="em-row">
-                  <label class="em-lbl">Warna Text <ColorField v-model="draft.color" default-value="#000000" /></label>
-                  <label class="em-lbl em-right">Ukuran <input v-model.number="draft.size" type="number" min="8" max="120" class="em-num" /> px</label>
-                </div>
-                <div class="em-row em-fontrow"><FontField v-model="draft.font" :preview-text="draft.text" :size="Number(draft.size) || 24" :color="draft.color" :bold="draft.bold" :italic="draft.italic" /></div>
-                <div class="em-row"><TextEffectField :el="draft" /></div>
-                </template>
-              </template>
-              <template v-else-if="editingType === 'image'">
-                <div class="em-bigpv" :class="{ empty: !draft.src }" :style="bigPvBox">
-                  <PageGallery v-if="draft.look" :el="lookPreviewEl" editable fill />
-                  <img v-else-if="draft.src" :src="safeUrl(draft.src)" class="em-bigpv-img" :style="bigPvImgStyle" alt="" />
-                  <span v-else class="em-pv-empty">Belum ada foto</span>
-                </div>
-                <div class="em-row em-center">
-                  <button type="button" class="em-media" @click="pickMedia('src')"><UIcon name="i-lucide-images" /> {{ draft.src ? "Ganti Foto" : "Pilih dari Media" }}</button>
-                  <button v-if="draft.src" type="button" class="em-tog" title="Hapus foto" @click="draft.src = ''"><UIcon name="i-lucide-x" /></button>
-                </div>
-                <div class="em-field-lbl">Bentuk / frame foto</div>
-                <GalleryFramePicker v-model="draft.look" :photo="safeUrl(draft.src)" allow-none :none-frame="baseFrame" />
-              </template>
-              <template v-else-if="editingType === 'button'">
-                <input v-model="draft.label" class="em-input" placeholder="Teks tombol" maxlength="40" />
-                <input v-if="editIg" v-model="draft.url" type="text" class="em-input" placeholder="Username Instagram, mis. @namakamu" maxlength="60" />
-                <input v-else-if="draft.action === 'link'" v-model="draft.url" type="url" class="em-input" placeholder="Link, mis. https://maps.app.goo.gl/…" />
-                <input v-if="draft.action === 'wa'" v-model="draft.url" type="tel" class="em-input" placeholder="Nomor WhatsApp, mis. 0812xxxx" />
-              </template>
-            </template>
-  
-            <!-- MODE DESAINER -->
-            <template v-else>
-            <!-- TEKS -->
+          <!-- PETA LOKASI (user & desainer): alamat dan/atau titik lokasi -->
+          <template v-else-if="editingType === 'map'">
+            <div v-show="tabOn('lokasi')" class="em-grp">
+            <MapPicker v-model:coords="draft.mapCoords" @found="onMapFound" />
+            <label class="em-field">
+              <span class="em-field-lbl">Titik koordinat (terisi otomatis dari peta di atas)</span>
+              <input v-model="draft.mapCoords" class="em-input" placeholder="-3.4412, 114.8302" maxlength="300" inputmode="text" />
+            </label>
+            <p v-if="mapCoordsState === 'ok'" class="em-hint">Titik dikenali, pin peta akan tepat di titik ini.</p>
+            <p v-else-if="mapCoordsState === 'bad'" class="em-hint" style="color:#b42318">Format titik belum dikenali. Pakai koordinat seperti -3.4412, 114.8302 (di Google Maps: tekan lama di peta lalu salin angkanya), atau tempel link Google Maps panjang yang berisi @lat,lng. Link pendek (maps.app.goo.gl) tidak bisa dibaca.</p>
+            <p v-else class="em-hint">Kosongkan titik kalau cukup pakai alamat. Isi titik kalau alamat kurang akurat; pin akan mengikuti titik ini.</p>
+            </div>
+            <div v-show="tabOn('tampilan')" class="em-grp">
+            <div class="em-row">
+              <label class="em-lbl">Zoom <input v-model.number="draft.mapZoom" type="range" min="10" max="19" step="1" class="em-range" /> {{ draft.mapZoom }}</label>
+              <label class="em-lbl em-right">Tinggi peta <input v-model.number="draft.mapH" type="number" min="120" max="420" class="em-num" /> px</label>
+            </div>
+            <label class="em-lbl"><input v-model="draft.mapCaption" type="checkbox" /> Tampilkan nama tempat &amp; alamat di bawah peta (teksnya diedit dengan mengetuknya)</label>
+            <label class="em-lbl"><input v-model="draft.mapLink" type="checkbox" /> Tampilkan tombol arah ke Google Maps (teksnya diedit dengan mengetuknya)</label>
+            <div v-if="designer" class="em-row">
+              <label class="em-lbl">Jarak atas <input v-model.number="draft.mt" type="number" min="0" max="300" class="em-num" /> px</label>
+              <span class="em-right em-move">
+                <button type="button" class="em-tog" title="Naikkan" @click="moveEl(-1)"><UIcon name="i-lucide-arrow-up" /></button>
+                <button type="button" class="em-tog" title="Turunkan" @click="moveEl(1)"><UIcon name="i-lucide-arrow-down" /></button>
+              </span>
+            </div>
+            </div>
+          </template>
+
+          <!-- KARTU GIFT (user & desainer) -->
+          <template v-else-if="editingType === 'giftcard'">
+            <div v-show="tabOn('rekening')" class="em-grp">
+            <input v-model="draft.gcBank" class="em-input" placeholder="Nama bank / e-wallet, mis. BANK BCA" maxlength="40" />
+            <input v-model="draft.gcNumber" class="em-input" placeholder="Nomor rekening" maxlength="40" inputmode="numeric" />
+            <input v-model="draft.gcHolder" class="em-input" placeholder="Atas nama" maxlength="60" />
+            </div>
+            <div v-show="tabOn('gaya')" class="em-grp">
+            <div class="em-row">
+              <button type="button" class="em-media" @click="pickMedia('gclogo')"><UIcon name="i-lucide-images" /> {{ draft.gcLogo ? "Ganti Logo Bank" : "Logo Bank (Media)" }}</button>
+              <img v-if="draft.gcLogo" :src="safeUrl(draft.gcLogo)" class="em-thumb" alt="" />
+              <button v-if="draft.gcLogo" type="button" class="em-tog" title="Hapus logo" @click="draft.gcLogo = ''"><UIcon name="i-lucide-x" /></button>
+            </div>
+            <label class="em-field">
+              <span class="em-field-lbl">Warna kartu</span>
+              <select v-model="draft.gcStyle" class="em-select"><option v-for="g in GIFT_STYLES" :key="g.value" :value="g.value">{{ g.label }}</option></select>
+            </label>
+            <label class="em-lbl"><input v-model="draft.gcCopy" type="checkbox" /> Tampilkan tombol "Salin" nomor rekening untuk tamu</label>
+            <div v-if="designer" class="em-row">
+              <label class="em-lbl">Jarak atas <input v-model.number="draft.mt" type="number" min="0" max="300" class="em-num" /> px</label>
+              <span class="em-right em-move">
+                <button type="button" class="em-tog" title="Naikkan" @click="moveEl(-1)"><UIcon name="i-lucide-arrow-up" /></button>
+                <button type="button" class="em-tog" title="Turunkan" @click="moveEl(1)"><UIcon name="i-lucide-arrow-down" /></button>
+              </span>
+            </div>
+            </div>
+          </template>
+
+          <!-- MODE USER: hanya mengganti data -->
+          <template v-else-if="!designer">
             <template v-if="editingType === 'text'">
-              <TextToolSheet v-if="compactText" v-model:tool="tool" :draft="draft" :designer="designer" :locked="editLocked" :bound="!!editBound" @move="moveEl" />
-              <template v-else>
-              <textarea v-model="draft.text" class="em-text" rows="5" placeholder="Ketik teks…" />
+                <TextToolSheet v-if="compactText" v-model:tool="tool" :draft="draft" :designer="designer" :locked="editLocked" :bound="!!editBound" :with-bg="withBg" @move="moveEl" />
+                <template v-else>
+              <p v-if="editLocked" class="em-hint">Isi teks ini gabungan beberapa data (mis. nama &amp; tanggal), ubah isinya lewat form Data undangan. Tampilan (font, ukuran, warna, rata) tetap bisa diatur di bawah.</p>
+              <textarea v-else v-model="draft.text" class="em-text" rows="5" placeholder="Ketik teks…" />
+              <p v-if="editBound" class="em-hint">Perubahan ini ikut memperbarui data undangan.</p>
               <div class="em-row">
-                <button type="button" class="em-tog" :class="{ on: draft.italic }" style="font-style: italic" @click="draft.italic = !draft.italic">I</button>
-                <button type="button" class="em-tog" :class="{ on: draft.bold }" style="font-weight: 700" @click="draft.bold = !draft.bold">B</button>
+                <button type="button" class="em-tog" :class="{ on: draft.italic }" style="font-style: italic" aria-label="Miring" @click="draft.italic = !draft.italic">I</button>
+                <button type="button" class="em-tog" :class="{ on: draft.bold }" style="font-weight: 700" aria-label="Tebal" @click="draft.bold = !draft.bold">B</button>
                 <button v-for="a in aligns" :key="a.v" type="button" class="em-tog" :class="{ on: draft.align === a.v }" @click="draft.align = a.v"><UIcon :name="a.icon" /></button>
                 
               </div>
@@ -873,93 +1024,202 @@ defineExpose({ openEdit, openSlotEdit });
               </div>
               <div class="em-row em-fontrow"><FontField v-model="draft.font" :preview-text="draft.text" :size="Number(draft.size) || 24" :color="draft.color" :bold="draft.bold" :italic="draft.italic" /></div>
                 <div class="em-row"><TextEffectField :el="draft" /></div>
-              </template>
+                </template>
             </template>
-  
-            <!-- FOTO -->
             <template v-else-if="editingType === 'image'">
+              <div v-show="tabOn('foto')" class="em-grp">
               <div class="em-bigpv" :class="{ empty: !draft.src }" :style="bigPvBox">
                 <PageGallery v-if="draft.look" :el="lookPreviewEl" editable fill />
                 <img v-else-if="draft.src" :src="safeUrl(draft.src)" class="em-bigpv-img" :style="bigPvImgStyle" alt="" />
                 <span v-else class="em-pv-empty">Belum ada foto</span>
               </div>
-              <div class="em-row em-center">
+              <!-- tombol ganti foto tepat di bawah frame -->
+              <div class="em-row em-center em-photo-act">
                 <button type="button" class="em-media" @click="pickMedia('src')"><UIcon name="i-lucide-images" /> {{ draft.src ? "Ganti Foto" : "Pilih dari Media" }}</button>
-                <button v-if="draft.src" type="button" class="em-tog" title="Hapus foto" @click="draft.src = ''"><UIcon name="i-lucide-x" /></button>
+                <button v-if="draft.src" type="button" class="em-tog" title="Hapus foto" aria-label="Hapus foto" @click="draft.src = ''"><UIcon name="i-lucide-trash-2" /></button>
               </div>
+              </div>
+              <div v-show="tabOn('frame')" class="em-grp">
               <div class="em-field-lbl">Bentuk / frame foto</div>
               <GalleryFramePicker v-model="draft.look" :photo="safeUrl(draft.src)" allow-none :none-frame="baseFrame" />
-              <div class="em-row">
-                <label class="em-lbl">Bentuk
-                  <select v-model="draft.shape" class="em-select"><option v-for="s in IMAGE_SHAPES" :key="s.value" :value="s.value">{{ s.label }}</option></select>
-                </label>
-                <label class="em-lbl em-right">Bingkai
-                  <select v-model="draft.frame" class="em-select"><option value="ornate">Emas</option><option value="none">Tanpa</option></select>
-                </label>
-              </div>
-              <div class="em-row">
-                <label class="em-lbl">Lebar <input v-model.number="draft.w" type="number" min="60" max="300" class="em-num" /></label>
-                <label class="em-lbl em-right">Tinggi <input v-model.number="draft.h" type="number" min="60" max="400" class="em-num" :disabled="draft.shape === 'circle'" /></label>
-              </div>
-              <div class="em-row">
-                <button type="button" class="em-media" @click="pickMedia('frame')"><UIcon name="i-lucide-frame" /> {{ draft.frameUrl ? "Ganti Bingkai Ornamen" : "Bingkai Ornamen (Media)" }}</button>
-                <button v-if="draft.frameUrl" type="button" class="em-tog" title="Hapus bingkai ornamen" @click="draft.frameUrl = ''"><UIcon name="i-lucide-x" /></button>
               </div>
             </template>
-  
-            <!-- TOMBOL -->
             <template v-else-if="editingType === 'button'">
+              <div v-show="tabOn('isi')" class="em-grp">
               <input v-model="draft.label" class="em-input" placeholder="Teks tombol" maxlength="40" />
-              <select v-if="!editIg" v-model="draft.action" class="em-select"><option v-for="a in BTN_ACTIONS" :key="a.value" :value="a.value">{{ a.label }}</option></select>
-              <input v-if="editIg" v-model="draft.url" type="text" class="em-input" placeholder="Username Instagram, mis. @namakamu" maxlength="60" />
-              <input v-else-if="draft.action === 'link'" v-model="draft.url" type="url" class="em-input" placeholder="https://maps.app.goo.gl/…" />
+              <input v-if="draft.action === 'link'" v-model="draft.url" type="url" class="em-input" placeholder="Link, mis. https://maps.app.goo.gl/…" />
               <input v-if="draft.action === 'wa'" v-model="draft.url" type="tel" class="em-input" placeholder="Nomor WhatsApp, mis. 0812xxxx" />
-              <div class="em-row">
-                <label class="em-lbl">Warna tombol <ColorField v-model="draft.bg" default-value="#b76b78" /></label>
-                <label class="em-lbl em-right">Warna teks <ColorField v-model="draft.color" default-value="#000000" /></label>
               </div>
-              <div class="em-row">
-                <FontField v-model="draft.font" :preview-text="draft.label" :size="Number(draft.size) || 18" :color="draft.color" />
-                <label class="em-lbl em-right">Ukuran <input v-model.number="draft.size" type="number" min="10" max="30" class="em-num" /></label>
+              <div v-show="tabOn('gaya')" class="em-grp">
+                <ColorSwatches v-model="draft.bg" label="Warna tombol" title="Pilih Warna Tombol" default-value="#96483e" :swatches="BTN_SWATCHES" />
+                <ColorSwatches v-model="draft.color" label="Warna teks tombol" title="Pilih Warna Teks Tombol" default-value="#ffffff" />
               </div>
             </template>
-  
-            <!-- DEKORASI -->
-            <template v-else>
-              <div class="em-row">
-                <button type="button" class="em-media" @click="pickMedia('src')"><UIcon name="i-lucide-images" /> {{ draft.src ? "Ganti Gambar" : "Pilih dari Media" }}</button>
-                <img v-if="draft.src" :src="safeUrl(draft.src)" class="em-thumb" alt="" />
-              </div>
-              <p class="em-hint">Dekorasi selalu berada di belakang teks, foto, dan tombol. Di desktop, dekorasi bisa digeser langsung di kanvas.</p>
-              <div class="em-row">
-                <label class="em-lbl">Dari
-                  <select v-model="draft.lh" class="em-select"><option value="left">Kiri</option><option value="center">Tengah</option><option value="right">Kanan</option></select>
-                </label>
-                <label class="em-lbl em-right">
-                  <select v-model="draft.lv" class="em-select"><option value="top">Atas</option><option value="bottom">Bawah</option></select>
-                </label>
-              </div>
-              <div class="em-row">
-                <label class="em-lbl">X % <input v-model.number="draft.x" type="number" step="1" class="em-num" /></label>
-                <label class="em-lbl em-right">Y % <input v-model.number="draft.y" type="number" step="1" class="em-num" /></label>
-              </div>
-              <div class="em-row">
-                <label class="em-lbl">Lebar % <input v-model.number="draft.lw" type="number" min="5" max="200" class="em-num" /></label>
-                <label class="em-lbl em-right">Putar ° <input v-model.number="draft.rot" type="number" min="-180" max="180" class="em-num" /></label>
-              </div>
-              <div class="em-row">
-                <button type="button" class="em-tog wide" :class="{ on: draft.flip }" @click="draft.flip = !draft.flip">Balik</button>
-              </div>
-              <label class="em-lbl">Gerak
-                <select v-model="draft.loop" class="em-select"><option v-for="l in LOOPS" :key="l.value" :value="l.value">{{ l.label }}</option></select>
+          </template>
+
+          <!-- MODE DESAINER -->
+          <template v-else>
+          <!-- TEKS -->
+          <template v-if="editingType === 'text'">
+              <TextToolSheet v-if="compactText" v-model:tool="tool" :draft="draft" :designer="designer" :locked="editLocked" :bound="!!editBound" :with-bg="withBg" @move="moveEl" />
+              <template v-else>
+            <textarea v-model="draft.text" class="em-text" rows="5" placeholder="Ketik teks…" />
+            <ColorSwatches v-if="withBg" v-model="draft.bg" label="Warna tombol" title="Pilih Warna Tombol" default-value="#96483e" :swatches="BTN_SWATCHES" />
+            <div class="em-row">
+              <button type="button" class="em-tog" :class="{ on: draft.italic }" style="font-style: italic" @click="draft.italic = !draft.italic">I</button>
+              <button type="button" class="em-tog" :class="{ on: draft.bold }" style="font-weight: 700" @click="draft.bold = !draft.bold">B</button>
+              <button v-for="a in aligns" :key="a.v" type="button" class="em-tog" :class="{ on: draft.align === a.v }" @click="draft.align = a.v"><UIcon :name="a.icon" /></button>
+              
+            </div>
+            <div class="em-row">
+              <label class="em-lbl">Warna Text <ColorField v-model="draft.color" default-value="#000000" /></label>
+              <label class="em-lbl em-right">Ukuran <input v-model.number="draft.size" type="number" min="8" max="120" class="em-num" /> px</label>
+            </div>
+            <div class="em-row em-fontrow"><FontField v-model="draft.font" :preview-text="draft.text" :size="Number(draft.size) || 24" :color="draft.color" :bold="draft.bold" :italic="draft.italic" /></div>
+                <div class="em-row"><TextEffectField :el="draft" /></div>
+              </template>
+          </template>
+
+          <!-- FOTO -->
+          <template v-else-if="editingType === 'image'">
+            <div v-show="tabOn('foto')" class="em-grp">
+            <div class="em-bigpv" :class="{ empty: !draft.src }" :style="bigPvBox">
+              <PageGallery v-if="draft.look" :el="lookPreviewEl" editable fill />
+              <img v-else-if="draft.src" :src="safeUrl(draft.src)" class="em-bigpv-img" :style="bigPvImgStyle" alt="" />
+              <span v-else class="em-pv-empty">Belum ada foto</span>
+            </div>
+            <div class="em-row em-center">
+              <button type="button" class="em-media" @click="pickMedia('src')"><UIcon name="i-lucide-images" /> {{ draft.src ? "Ganti Foto" : "Pilih dari Media" }}</button>
+              <button v-if="draft.src" type="button" class="em-tog" title="Hapus foto" @click="draft.src = ''"><UIcon name="i-lucide-x" /></button>
+            </div>
+            </div>
+            <div v-show="tabOn('frame')" class="em-grp">
+            <div class="em-field-lbl">Bentuk / frame foto</div>
+            <GalleryFramePicker v-model="draft.look" :photo="safeUrl(draft.src)" allow-none :none-frame="baseFrame" />
+            </div>
+            <div v-show="tabOn('ukuran')" class="em-grp">
+            <div class="em-row">
+              <label class="em-lbl">Bentuk
+                <select v-model="draft.shape" class="em-select"><option v-for="s in IMAGE_SHAPES" :key="s.value" :value="s.value">{{ s.label }}</option></select>
               </label>
-            </template>
-  
-            <!-- ANIMASI MASUK + URUTAN (semua elemen) -->
-            <div v-if="!compactText" class="em-sep" />
-            <div v-if="!compactText" class="em-anim">
+              <label class="em-lbl em-right">Bingkai
+                <select v-model="draft.frame" class="em-select"><option value="ornate">Emas</option><option value="none">Tanpa</option></select>
+              </label>
+            </div>
+            <div class="em-row">
+              <label class="em-lbl">Lebar <input v-model.number="draft.w" type="number" min="60" max="300" class="em-num" /></label>
+              <label class="em-lbl em-right">Tinggi <input v-model.number="draft.h" type="number" min="60" max="400" class="em-num" :disabled="draft.shape === 'circle'" /></label>
+            </div>
+            <div class="em-row">
+              <button type="button" class="em-media" @click="pickMedia('frame')"><UIcon name="i-lucide-frame" /> {{ draft.frameUrl ? "Ganti Bingkai Ornamen" : "Bingkai Ornamen (Media)" }}</button>
+              <button v-if="draft.frameUrl" type="button" class="em-tog" title="Hapus bingkai ornamen" @click="draft.frameUrl = ''"><UIcon name="i-lucide-x" /></button>
+            </div>
+            </div>
+          </template>
+
+          <!-- TOMBOL -->
+          <template v-else-if="editingType === 'button'">
+            <div v-show="tabOn('isi')" class="em-grp">
+            <input v-model="draft.label" class="em-input" placeholder="Teks tombol" maxlength="40" />
+            <select v-if="!editIg" v-model="draft.action" class="em-select"><option v-for="a in BTN_ACTIONS" :key="a.value" :value="a.value">{{ a.label }}</option></select>
+            <input v-if="editIg" v-model="draft.url" type="text" class="em-input" placeholder="Username Instagram, mis. @namakamu" maxlength="60" />
+            <input v-else-if="draft.action === 'link'" v-model="draft.url" type="url" class="em-input" placeholder="https://maps.app.goo.gl/…" />
+            <input v-if="draft.action === 'wa'" v-model="draft.url" type="tel" class="em-input" placeholder="Nomor WhatsApp, mis. 0812xxxx" />
+            </div>
+            <div v-show="tabOn('gaya')" class="em-grp">
+              <ColorSwatches v-model="draft.bg" label="Warna tombol" title="Pilih Warna Tombol" default-value="#96483e" :swatches="BTN_SWATCHES" />
+              <ColorSwatches v-model="draft.color" label="Warna teks tombol" title="Pilih Warna Teks Tombol" default-value="#ffffff" />
+            <div class="em-row">
+              <FontField v-model="draft.font" :preview-text="draft.label" :size="Number(draft.size) || 18" :color="draft.color" />
+              <label class="em-lbl em-right">Ukuran <input v-model.number="draft.size" type="number" min="10" max="30" class="em-num" /></label>
+            </div>
+            </div>
+          </template>
+
+          <!-- DEKORASI -->
+          <template v-else>
+            <div v-show="tabOn('isi')" class="em-grp">
+            <div class="em-row">
+              <button type="button" class="em-media" @click="pickMedia('src')"><UIcon name="i-lucide-images" /> {{ draft.src ? "Ganti Gambar" : "Pilih dari Media" }}</button>
+              <img v-if="draft.src" :src="safeUrl(draft.src)" class="em-thumb" alt="" />
+            </div>
+            <p class="em-hint">Dekorasi selalu berada di belakang teks, foto, dan tombol. Di desktop, dekorasi bisa digeser langsung di kanvas.</p>
+            <div class="em-row">
+              <label class="em-lbl">Dari
+                <select v-model="draft.lh" class="em-select"><option value="left">Kiri</option><option value="center">Tengah</option><option value="right">Kanan</option></select>
+              </label>
+              <label class="em-lbl em-right">
+                <select v-model="draft.lv" class="em-select"><option value="top">Atas</option><option value="bottom">Bawah</option></select>
+              </label>
+            </div>
+            <div class="em-row">
+              <label class="em-lbl">X % <input v-model.number="draft.x" type="number" step="1" class="em-num" /></label>
+              <label class="em-lbl em-right">Y % <input v-model.number="draft.y" type="number" step="1" class="em-num" /></label>
+            </div>
+            <div class="em-row">
+              <label class="em-lbl">Lebar % <input v-model.number="draft.lw" type="number" min="5" max="200" class="em-num" /></label>
+              <label class="em-lbl em-right">Putar ° <input v-model.number="draft.rot" type="number" min="-180" max="180" class="em-num" /></label>
+            </div>
+            <div class="em-row">
+              <button type="button" class="em-tog wide" :class="{ on: draft.flip }" @click="draft.flip = !draft.flip">Balik</button>
+            </div>
+            <label class="em-lbl">Gerak
+              <select v-model="draft.loop" class="em-select"><option v-for="l in LOOPS" :key="l.value" :value="l.value">{{ l.label }}</option></select>
+            </label>
+            </div>
+          </template>
+
+          <!-- ANIMASI MASUK + URUTAN (semua elemen) -->
+          <div v-if="!compactText" v-show="!sheetTools.length" class="em-sep" />
+          <div v-if="!compactText" v-show="tabOn('anim')" class="em-grp">
+          <div :class="['em-anim', { 'em-anim-sheet': sheetTools.length }]">
+            <div class="em-anim-title"><UIcon name="i-lucide-sparkles" /> Gerakan saat muncul</div>
+            <p class="em-sub">Efek saat bagian ini muncul di undangan.</p>
+            <AnimPicker v-model="draft.anim" :dur="Number(draft.dur) || 1" />
+            <div class="em-anim-grid">
+              <label class="em-field">
+                <span class="em-field-lbl">Mulai setelah</span>
+                <span class="em-unit"><input v-model.number="draft.delay" type="number" min="0" max="10" step="0.1" class="em-num" /><span>detik</span></span>
+                <small class="em-note">Jeda sebelum bergerak</small>
+              </label>
+              <label class="em-field">
+                <span class="em-field-lbl">Lama gerakan</span>
+                <span class="em-unit"><input v-model.number="draft.dur" type="number" min="0.2" max="5" step="0.1" class="em-num" /><span>detik</span></span>
+                <small class="em-note">Makin besar, makin pelan</small>
+              </label>
+            </div>
+            <div v-if="!compact" class="em-preview">
+              <div class="em-preview-stage" :class="{ dark: previewDark }">
+                <div :key="demoKey" class="em-pv" :class="demoCls" :style="{ '--animate-duration': (draft.dur || 1) + 's' }">
+                  <img v-if="isImgType && previewImgSrc" :src="previewImgSrc" class="em-pv-img" :style="previewImgStyle" alt="" />
+                  <span v-else-if="isImgType" class="em-pv-empty">Belum ada foto</span>
+                  <span v-else-if="galleryPreviewEl" class="em-pv-gal"><PageGallery :el="galleryPreviewEl" editable /></span>
+                  <span v-else-if="isBoxType" class="em-pv-btn" style="background:#475569;color:#fff;font-size:13px">{{ previewBoxLabel }}</span>
+                  <span v-else-if="isBtnType" class="em-pv-btn" :style="previewBtnStyle">{{ draft.label || "Tombol" }}</span>
+                  <CurvedText v-else-if="isCurved(draft)" :el="previewEl" :text="draft.text || 'Contoh teks'" />
+                  <span v-else class="em-pv-text" :style="previewTextStyle">{{ draft.text || "Contoh teks" }}</span>
+                </div>
+              </div>
+              <button type="button" class="em-play" @click="demoKey++"><UIcon name="i-lucide-play" /> Lihat gerakan</button>
+            </div>
+<button v-else type="button" class="em-play" @click="replayLive"><UIcon name="i-lucide-play" /> Putar di halaman</button>
+          </div>
+          <div v-if="editingType !== 'layer'" class="em-row">
+            <label class="em-lbl">Jarak atas <input v-model.number="draft.mt" type="number" min="0" max="300" class="em-num" /> px</label>
+            <span class="em-right em-move">
+              <button type="button" class="em-tog" title="Naikkan" @click="moveEl(-1)"><UIcon name="i-lucide-arrow-up" /></button>
+              <button type="button" class="em-tog" title="Turunkan" @click="moveEl(1)"><UIcon name="i-lucide-arrow-down" /></button>
+            </span>
+          </div>
+          </div>
+          </template>
+
+          <!-- ANIMASI (animate.css) untuk mode user & RSVP -->
+          <template v-if="!compactText && (editingType === 'rsvp' || isBoxType || !designer || editingType === 'gallery-slot')">
+            <div v-show="!sheetTools.length" class="em-sep" />
+            <div v-show="tabOn('anim')" :class="['em-anim', { 'em-anim-sheet': sheetTools.length }]">
               <div class="em-anim-title"><UIcon name="i-lucide-sparkles" /> Gerakan saat muncul</div>
-              <p class="em-sub">Efek saat bagian ini muncul di undangan.</p>
+              <p class="em-sub">Efek saat bagian ini muncul di undangan. Sudah terisi animasi bawaan tema, boleh dibiarkan.</p>
               <AnimPicker v-model="draft.anim" :dur="Number(draft.dur) || 1" />
               <div class="em-anim-grid">
                 <label class="em-field">
@@ -973,105 +1233,66 @@ defineExpose({ openEdit, openSlotEdit });
                   <small class="em-note">Makin besar, makin pelan</small>
                 </label>
               </div>
-              <div class="em-preview">
+              <div v-if="!compact" class="em-preview">
                 <div class="em-preview-stage" :class="{ dark: previewDark }">
                   <div :key="demoKey" class="em-pv" :class="demoCls" :style="{ '--animate-duration': (draft.dur || 1) + 's' }">
                     <img v-if="isImgType && previewImgSrc" :src="previewImgSrc" class="em-pv-img" :style="previewImgStyle" alt="" />
                     <span v-else-if="isImgType" class="em-pv-empty">Belum ada foto</span>
                     <span v-else-if="galleryPreviewEl" class="em-pv-gal"><PageGallery :el="galleryPreviewEl" editable /></span>
                     <span v-else-if="isBoxType" class="em-pv-btn" style="background:#475569;color:#fff;font-size:13px">{{ previewBoxLabel }}</span>
-                    <span v-else-if="isBtnType" class="em-pv-btn" :style="previewBtnStyle">{{ draft.label || "Tombol" }}</span>
+                  <span v-else-if="isBtnType" class="em-pv-btn" :style="previewBtnStyle">{{ draft.label || "Tombol" }}</span>
                     <CurvedText v-else-if="isCurved(draft)" :el="previewEl" :text="draft.text || 'Contoh teks'" />
                     <span v-else class="em-pv-text" :style="previewTextStyle">{{ draft.text || "Contoh teks" }}</span>
                   </div>
                 </div>
                 <button type="button" class="em-play" @click="demoKey++"><UIcon name="i-lucide-play" /> Lihat gerakan</button>
               </div>
+<button v-else type="button" class="em-play" @click="replayLive"><UIcon name="i-lucide-play" /> Putar di halaman</button>
             </div>
-            <div v-if="editingType !== 'layer' && !compactText" class="em-row">
-              <label class="em-lbl">Jarak atas <input v-model.number="draft.mt" type="number" min="0" max="300" class="em-num" /> px</label>
-              <span class="em-right em-move">
-                <button type="button" class="em-tog" title="Naikkan" @click="moveEl(-1)"><UIcon name="i-lucide-arrow-up" /></button>
-                <button type="button" class="em-tog" title="Turunkan" @click="moveEl(1)"><UIcon name="i-lucide-arrow-down" /></button>
-              </span>
-            </div>
-            </template>
-  
-            <!-- ANIMASI (animate.css) untuk mode user & RSVP -->
-            <template v-if="!compactText && (editingType === 'rsvp' || isBoxType || !designer)">
-              <div class="em-sep" />
-              <div class="em-anim">
-                <div class="em-anim-title"><UIcon name="i-lucide-sparkles" /> Gerakan saat muncul</div>
-                <p class="em-sub">{{ editingType === 'gallery-slot' ? 'Animasi foto galeri: foto muncul bergantian dengan efek ini (berlaku untuk semua foto di galeri).' : 'Efek saat bagian ini muncul di undangan. Sudah terisi animasi bawaan tema, boleh dibiarkan.' }}</p>
-                <AnimPicker v-model="draft.anim" :dur="Number(draft.dur) || 1" />
-                <div class="em-anim-grid">
-                  <label class="em-field">
-                    <span class="em-field-lbl">Mulai setelah</span>
-                    <span class="em-unit"><input v-model.number="draft.delay" type="number" min="0" max="10" step="0.1" class="em-num" /><span>detik</span></span>
-                    <small class="em-note">Jeda sebelum bergerak</small>
-                  </label>
-                  <label class="em-field">
-                    <span class="em-field-lbl">Lama gerakan</span>
-                    <span class="em-unit"><input v-model.number="draft.dur" type="number" min="0.2" max="5" step="0.1" class="em-num" /><span>detik</span></span>
-                    <small class="em-note">Makin besar, makin pelan</small>
-                  </label>
-                </div>
-                <div class="em-preview">
-                  <div class="em-preview-stage" :class="{ dark: previewDark }">
-                    <div :key="demoKey" class="em-pv" :class="demoCls" :style="{ '--animate-duration': (draft.dur || 1) + 's' }">
-                      <img v-if="isImgType && previewImgSrc" :src="previewImgSrc" class="em-pv-img" :style="previewImgStyle" alt="" />
-                      <span v-else-if="isImgType" class="em-pv-empty">Belum ada foto</span>
-                      <span v-else-if="galleryPreviewEl" class="em-pv-gal"><PageGallery :el="galleryPreviewEl" editable /></span>
-                      <span v-else-if="isBoxType" class="em-pv-btn" style="background:#475569;color:#fff;font-size:13px">{{ previewBoxLabel }}</span>
-                    <span v-else-if="isBtnType" class="em-pv-btn" :style="previewBtnStyle">{{ draft.label || "Tombol" }}</span>
-                      <CurvedText v-else-if="isCurved(draft)" :el="previewEl" :text="draft.text || 'Contoh teks'" />
-                      <span v-else class="em-pv-text" :style="previewTextStyle">{{ draft.text || "Contoh teks" }}</span>
-                    </div>
-                  </div>
-                  <button type="button" class="em-play" @click="demoKey++"><UIcon name="i-lucide-play" /> Lihat gerakan</button>
-                </div>
-              </div>
-            </template>
+          </template>
 
-            <!-- PENGATURAN LANJUTAN GALERI (tertutup secara default) -->
-            <template v-if="editingType === 'gallery-slot' || (editingType === 'gallery' && !gFree)">
-              <div class="em-sep" />
-              <button type="button" class="em-adv" :aria-expanded="advOpen" @click="advOpen = !advOpen">
-                <UIcon name="i-lucide-sliders-horizontal" /><span>Pengaturan lanjutan</span><UIcon name="i-lucide-chevron-down" class="em-adv-chev" :class="{ open: advOpen }" />
-              </button>
-              <div v-if="advOpen" class="em-adv-body">
-                <template v-if="editingType === 'gallery-slot'">
-                  <button type="button" class="em-more" @click="openGalleryFromSlot"><UIcon name="i-lucide-layout-grid" /><span>Atur susunan &amp; urutan foto galeri</span><UIcon name="i-lucide-chevron-right" /></button>
-                  <button type="button" class="em-more" :disabled="slotN >= 9" @click="addFrameFromSlot"><UIcon name="i-lucide-plus" /><span>Tambah frame ({{ slotN }}/9)</span></button>
-                  <button v-if="slotIsFree && slotN > 1" type="button" class="em-gs-del em-gs-btn" @click="removeFrameFromSlot"><UIcon name="i-lucide-trash-2" /> Hapus frame ini</button>
+          <!-- PENGATURAN LANJUTAN GALERI (tertutup secara default) -->
+          <template v-if="editingType === 'gallery-slot' || (editingType === 'gallery' && !gFree)">
+            <div v-show="!sheetTools.length" class="em-sep" />
+            <button v-show="!sheetTools.length" type="button" class="em-adv" :aria-expanded="advOpen" @click="advOpen = !advOpen">
+              <UIcon name="i-lucide-sliders-horizontal" /><span>Pengaturan lanjutan</span><UIcon name="i-lucide-chevron-down" class="em-adv-chev" :class="{ open: advOpen }" />
+            </button>
+            <div v-if="advOpen || sheetTools.length" v-show="tabOn('lain')" class="em-adv-body">
+              <template v-if="editingType === 'gallery-slot'">
+                <button type="button" class="em-more" @click="openGalleryFromSlot"><UIcon name="i-lucide-layout-grid" /><span>Atur susunan &amp; urutan foto galeri</span><UIcon name="i-lucide-chevron-right" /></button>
+                <button type="button" class="em-more" :disabled="slotN >= 9" @click="addFrameFromSlot"><UIcon name="i-lucide-plus" /><span>Tambah frame ({{ slotN }}/9)</span></button>
+                <button v-if="slotIsFree && slotN > 1" type="button" class="em-gs-del em-gs-btn" @click="removeFrameFromSlot"><UIcon name="i-lucide-trash-2" /> Hapus frame ini</button>
+              </template>
+              <template v-else>
+                <template v-if="!gFree">
+                  <button type="button" class="em-more" @click="onPresetPick('free')"><UIcon name="i-lucide-move" /><span>Atur letak frame sendiri (mode bebas)</span></button>
+                  <p class="em-hint">Untuk yang sudah mahir: geser dan ubah ukuran tiap frame sesuka hati. Lebih nyaman dipakai di layar besar.</p>
                 </template>
-                <template v-else>
-                  <template v-if="!gFree">
-                    <button type="button" class="em-more" @click="onPresetPick('free')"><UIcon name="i-lucide-move" /><span>Atur letak frame sendiri (mode bebas)</span></button>
-                    <p class="em-hint">Untuk yang sudah mahir: geser dan ubah ukuran tiap frame sesuka hati. Lebih nyaman dipakai di layar besar.</p>
-                  </template>
-                  <button type="button" class="em-more" :disabled="gCount() >= 9" @click="freeAddBtn"><UIcon name="i-lucide-plus" /><span>Tambah frame ({{ gCount() }}/9)</span></button>
-                  <p v-if="!gFree" class="em-hint">Menambah frame mengaktifkan mode bebas.</p>
-                  <template v-if="galleryHasRatio && !gFree">
-                    <div class="em-field-lbl">Posisi frame di dalam kotak</div>
-                    <div class="em-pos" role="radiogroup" aria-label="Posisi frame">
-                      <button v-for="a in GALLERY_ALIGNS" :key="a" type="button" class="em-pos-b" :class="{ on: (draft.gAlign || 'c') === a }" role="radio" :aria-checked="(draft.gAlign || 'c') === a" @click="draft.gAlign = a"><span /></button>
-                    </div>
-                    <p class="em-hint">Pilih letak frame: tengah, atas, bawah, kiri, atau kanan.</p>
-                  </template>
+                <button type="button" class="em-more" :disabled="gCount() >= 9" @click="freeAddBtn"><UIcon name="i-lucide-plus" /><span>Tambah frame ({{ gCount() }}/9)</span></button>
+                <p v-if="!gFree" class="em-hint">Menambah frame mengaktifkan mode bebas.</p>
+                <template v-if="galleryHasRatio && !gFree">
+                  <div class="em-field-lbl">Posisi frame di dalam kotak</div>
+                  <div class="em-pos" role="radiogroup" aria-label="Posisi frame">
+                    <button v-for="a in GALLERY_ALIGNS" :key="a" type="button" class="em-pos-b" :class="{ on: (draft.gAlign || 'c') === a }" role="radio" :aria-checked="(draft.gAlign || 'c') === a" @click="draft.gAlign = a"><span /></button>
+                  </div>
+                  <p class="em-hint">Pilih letak frame: tengah, atas, bawah, kiri, atau kanan.</p>
                 </template>
-              </div>
-            </template>
-          </div>
-        </template>
-        <template #footer>
-          <div class="em-foot">
-            <button v-if="editingType !== 'gallery-slot'" type="button" class="em-del" :class="{ danger: !designer }" @click="del">Hapus {{ ({ text: "teks", image: "foto", button: "tombol", layer: "dekorasi", rsvp: "RSVP", countdown: "hitung mundur", giftcard: "kartu gift", gallery: "galeri", map: "peta" })[editingType] || "elemen" }} ini</button>
-            <button v-if="!designer || editingType === 'gallery-slot' || compactText" type="button" class="em-del" @click="modalOpen = false">Batal</button>
-            <button type="button" class="em-save" @click="save">Simpan</button>
-          </div>
-        </template>
-      </UModal>
+              </template>
+            </div>
+          </template>
+        </div>
+      </template>
+      <template #footer>
+        <div class="em-footwrap">
+        <EditToolBar v-if="sheetTools.length" v-model="etool" :tools="sheetTools" :label="`Alat ${modalTitle || 'edit'}`" />
+        <div class="em-foot">
+          <button v-if="editingType !== 'gallery-slot'" type="button" class="em-del" :class="{ danger: !designer }" @click="del"><template v-if="mapPart">Sembunyikan {{ mapPart === "cap" ? "teks" : "tombol" }} ini</template><template v-else>Hapus {{ ({ text: "teks", image: "foto", button: "tombol", layer: "dekorasi", rsvp: "RSVP", countdown: "hitung mundur", giftcard: "kartu gift", gallery: "galeri", map: "peta" })[editingType] || "elemen" }} ini</template></button>
+          <button v-if="!designer || editingType === 'gallery-slot' || compactText" type="button" class="em-del" @click="modalOpen = false">Batal</button>
+          <button type="button" class="em-save" @click="save">Simpan</button>
+        </div>
+        </div>
+      </template>
+    </UModal>
     <MediaPicker v-model:open="pickerOpen" :multiple="pickerMulti" :max="pickerMax" @select="onPicked" @select-many="onPickedMany" />
   </div>
 </template>
@@ -1117,7 +1338,7 @@ defineExpose({ openEdit, openSlotEdit });
 .em-preview-stage { min-height: 120px; display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 12px; border-radius: 10px; background: #fff; border: 1px solid #e2e8f0; }
 .em-preview-stage.dark { background: #475569; border-color: #475569; }
 /* HP/tablet: gerakan langsung terlihat di halaman → kotak pratinjau di panel tidak perlu */
-@media (max-width: 1023px) { .em-preview { display: none; } }
+
 .em-pv { max-width: 100%; display: flex; justify-content: center; }
 .em-pv-img { display: block; }
 .em-crop { position: relative; margin: 0 auto; overflow: hidden; border-radius: 14px; background: #e2e8f0; border: 1px solid #e2e8f0; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
@@ -1186,4 +1407,29 @@ defineExpose({ openEdit, openSlotEdit });
 .em-fsel { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid #e2e8f0; border-radius: 12px; background: #f8fafc; }
 .em-slot-mv button { width: 34px; height: 34px; }
 .em-slot-x { width: 32px; height: 32px; }
+/* ── port dari editor Tambah Halaman: sheet bawah bertab, grup alat, panel animasi ringkas ── */
+.em-grp { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.em-grp > .em-select { flex: none; width: 100%; max-width: 100%; }
+.em-footwrap { display: flex; flex-direction: column; gap: 8px; width: 100%; min-width: 0; }
+.em-photo-act { margin-top: -4px; margin-bottom: 6px; }
+.em-anim-sheet { padding: 0; border: 0; background: transparent; gap: 10px; }
+.em-anim-sheet .em-anim-title, .em-anim-sheet .em-sub, .em-anim-sheet .em-note { display: none; }
+.em-anim-sheet .em-anim-grid { gap: 10px; }
+.em-anim-sheet .em-field-lbl { font-size: 12px; color: #64748b; }
+.em-anim-sheet .em-play { width: 100%; }
+.em-slots.row { display: flex; overflow-x: auto; gap: 10px; padding-bottom: 4px; scroll-snap-type: x proximity; }
+.em-slots.row .em-slot { flex: 0 0 84px; scroll-snap-align: start; }
+.em-acts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.em-acts button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 52px; padding: 6px 2px; border: 1px solid #cbd5e1; border-radius: 12px; background: #fff; color: #1a2e45; font-size: 11px; font-weight: 600; }
+.em-acts button:disabled { opacity: .4; }
+.em-acts button.danger { color: #b42318; border-color: #fecaca; }
+@media (max-width: 1023px) {
+  .em-bigpv { zoom: .6; flex: none; }
+  .em-body input:not([type="range"]):not([type="checkbox"]), .em-body select { min-height: 44px; font-size: 16px; }
+  .em-media, .em-more { min-height: 44px; }
+  .em-foot { gap: 8px; }
+  .em-foot > .em-del:first-child:not(:nth-last-child(2)) { margin-right: auto; padding: 0 10px; font-size: 13px; }
+  .em-del, .em-save { height: 44px; }
+  .em-save { min-width: 96px; }
+}
 </style>

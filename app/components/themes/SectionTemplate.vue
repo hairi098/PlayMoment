@@ -101,7 +101,7 @@ function undoReset() {
       <PageStage
         :page="page" :scale="scale" :height="1" :data="store.undangan" :guest="store.undangan.namaTamu || ''"
         :editable="editable" :grow="!editable" active
-        @edit="editor?.openEdit($event)" @edit-slot="editor?.openSlotEdit($event)" @measure="measured = $event"
+        @edit="(id, part) => editor?.openEdit(id, part)" @edit-slot="editor?.openSlotEdit($event)" @measure="measured = $event"
       />
     </div>
     <div v-if="editable" class="sec-tpl-reset">

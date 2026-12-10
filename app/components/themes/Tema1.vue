@@ -1255,9 +1255,12 @@ function applyStyle(el: any, spec: any) {
   el.__animCls = [];
   (el.__styled || []).forEach((p: string) => el.style.removeProperty(p));
   el.__styled = [];
+  const hostBtn = hideTarget(el) !== el ? hideTarget(el) : null; // tombol pembungkus teks → warna tombol bisa diubah
+  if (hostBtn?.style) hostBtn.style.removeProperty("background");
   const m = (store.sectionContents as any)?.elStyles;
   const st = typeof spec === "string" && m ? m[spec] : null;
   if (!st) return;
+  if (st.bg && hostBtn?.style) hostBtn.style.setProperty("background", st.bg, "important");
   const set = (p: string, v: string) => { el.style.setProperty(p, v); el.__styled.push(p); };
   if (st.font) { ensureFontValue(st.font, !!st.bold); set("font-family", st.font); } // muat Google Font yang tersimpan (preview & tamu)
   if (st.size) set("font-size", `${Number(st.size)}px`);
@@ -1310,6 +1313,7 @@ const vEdit = {
         textEd.value.open({
           spec,
           dom: el,
+          host: (() => { const h = hideTarget(el); return h !== el ? h : null; })(),
           value: text,
           commit: (v: string) => { if (v !== text) editWrite(spec, v); },
           remove: canRemove ? () => hideEl(spec, el.getAttribute("data-label") || text) : undefined,
