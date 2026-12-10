@@ -5,6 +5,7 @@
 import ColorField from "~/components/editor/ColorField.vue";
 import FontField from "~/components/editor/FontField.vue";
 import TextEffectField from "~/components/editor/TextEffectField.vue";
+import TextToolSheet from "~/components/editor/TextToolSheet.vue";
 import CurvedText from "~/components/themes/CurvedText.vue";
 import { fxStyle, isCurved, FX_KEYS } from "~/utils/text-fx";
 import { ref, reactive, computed, watch, onMounted, onBeforeUnmount, nextTick } from "vue";
@@ -318,6 +319,12 @@ function openEdit(id) {
       font: el.font, size: el.size, color: el.color, bold: !!el.bold, italic: !!el.italic, align: el.align || "center", ...fxLoad(el)
     });
   }
+  liveSnap = null; liveSig = ""; committed = false;
+  if (compact.value && editingType.value === "text") {
+    liveSnap = { id, patch: Object.fromEntries(LIVE_KEYS.map((k) => [k, el[k]])) };
+    liveSig = JSON.stringify(livePatch());
+    tool.value = "font";
+  }
   modalOpen.value = true;
 }
 const onAdd = (fn) => { const id = fn(current.value); if (id) openEdit(id); };
@@ -330,6 +337,7 @@ const fxPatch = () => (draft.fx ? Object.fromEntries(FX_KEYS.map((k) => [k, draf
 
 const clamp = (v, a, b, d) => Math.min(b, Math.max(a, Number(v) || d));
 function save() {
+  committed = true; // sudah disimpan → jangan dikembalikan saat modal menutup
   const t = editingType.value;
   const D = store.undangan;
   const goodUrl = (u) => (safeUrl(u) ? String(u).trim() : "");
@@ -460,6 +468,7 @@ function del() {
     const nm = ({ text: "teks", image: "foto", button: "tombol", rsvp: "form RSVP", countdown: "countdown", giftcard: "kartu gift", gallery: "galeri", map: "peta" })[editingType.value] || "elemen";
     if (!confirm(`Hapus ${nm} ini? Yang sudah dihapus tidak bisa dikembalikan.`)) return;
   }
+  committed = true;
   removeElement(current.value, editingId.value);
   modalOpen.value = false;
 }
@@ -715,10 +724,43 @@ const aligns = [
   { v: "right", icon: "i-lucide-align-right" }
 ];
 const modalTitle = computed(() => ({ text: "Edit Teks", image: "Ganti Foto", button: "Edit Tombol", layer: "Edit Dekorasi", rsvp: "Pengaturan RSVP", countdown: "Atur Countdown", giftcard: "Edit Kartu Gift", gallery: "Edit Galeri", map: "Atur Lokasi Peta", "gallery-slot": "Edit Foto Galeri" }[editingType.value]));
-const modalUi = {
+const modalUiBase = {
   content: "w-[calc(100vw-32px)] max-w-[450px] mx-auto my-auto max-h-[85vh] rounded-2xl !bg-white !text-slate-900 ring-1 ring-slate-200",
   title: "!text-[#1a2e45] dark:!text-[#1a2e45]"
 };
+
+// ── toolbar bawah ala Canva (HP & tablet < 1024px): alat edit teks di bawah layar, perubahan langsung tampil di kanvas ──
+const compact = ref(false);
+const tool = ref("font");
+let _mq = null;
+const _syncMq = () => { compact.value = !!_mq?.matches; };
+onMounted(() => { _mq = window.matchMedia("(max-width: 1023px)"); _syncMq(); _mq.addEventListener("change", _syncMq); });
+onBeforeUnmount(() => _mq?.removeEventListener("change", _syncMq));
+const compactText = computed(() => compact.value && editingType.value === "text");
+const LIVE_KEYS = ["font", "size", "color", "bold", "italic", "align", ...FX_KEYS];
+let liveSnap = null; // { id, patch } = gaya elemen sebelum diedit (untuk dibatalkan)
+let liveSig = "";
+let committed = false;
+const livePatch = () => ({ font: draft.font, size: clamp(draft.size, 8, 120, 16), color: draft.color, bold: draft.bold, italic: draft.italic, align: draft.align, ...fxPatch(), ...(props.designer ? { mt: clamp(draft.mt, 0, 300, 0) } : {}) });
+watch(() => (modalOpen.value && liveSnap ? JSON.stringify(livePatch()) : ""), (sig) => {
+  if (!sig || !liveSnap || sig === liveSig) return;
+  liveSig = sig;
+  updateElement(current.value, liveSnap.id, livePatch()); // live: kanvas ikut berubah saat alat digeser
+});
+watch(modalOpen, (o) => {
+  if (o || !liveSnap) return;
+  if (!committed) updateElement(current.value, liveSnap.id, liveSnap.patch); // ditutup tanpa Simpan → kembalikan
+  liveSnap = null; liveSig = "";
+});
+const modalUi = computed(() => (compactText.value ? {
+  ...modalUiBase,
+  overlay: "z-[100010] !bg-transparent",
+  content: "z-[100011] !fixed !top-auto !bottom-0 !left-0 !right-0 !translate-x-0 !translate-y-0 w-full max-w-[640px] !mx-auto !my-0 max-h-[62dvh] !rounded-b-none rounded-t-2xl !bg-white !text-slate-900 ring-1 ring-slate-200 shadow-[0_-8px_30px_rgba(15,23,42,.18)]",
+  header: "!px-4 !py-2.5 !min-h-0",
+  body: "!p-3 !pb-1 overflow-y-auto",
+  footer: "!px-3 !py-2.5"
+} : modalUiBase));
+
 
 // ── aksi halaman ──
 // Tambah halaman: tombol membuka modal pilih layout → halaman baru SELALU di paling bawah (akhir daftar),
@@ -878,7 +920,7 @@ function togglePanel() {
     <SectionHtmlViewer v-if="isAdmin" v-model:open="htmlViewOpen" :pages="pages" :current-id="htmlViewId" @apply="onApplyHtml" />
 
     <!-- MODAL EDIT ELEMEN -->
-    <UModal v-model:open="modalOpen" :title="modalTitle" :ui="modalUi">
+    <UModal v-model:open="modalOpen" :title="modalTitle" :ui="modalUi" :dismissible="!compactText">
       <template #body>
         <div class="em-body">
           <!-- RSVP (user & desainer) -->
@@ -1073,6 +1115,8 @@ function togglePanel() {
           <!-- MODE USER: hanya mengganti data -->
           <template v-else-if="!designer">
             <template v-if="editingType === 'text'">
+                <TextToolSheet v-if="compactText" v-model:tool="tool" :draft="draft" :designer="designer" :locked="editLocked" :bound="!!editBound" @move="moveEl" />
+                <template v-else>
               <p v-if="editLocked" class="em-hint">Isi teks ini gabungan beberapa data (mis. nama &amp; tanggal), ubah isinya lewat form Data undangan. Tampilan (font, ukuran, warna, rata) tetap bisa diatur di bawah.</p>
               <textarea v-else v-model="draft.text" class="em-text" rows="5" placeholder="Ketik teks…" />
               <p v-if="editBound" class="em-hint">Perubahan ini ikut memperbarui data undangan.</p>
@@ -1088,6 +1132,7 @@ function togglePanel() {
               </div>
               <div class="em-row em-fontrow"><FontField v-model="draft.font" :preview-text="draft.text" :size="Number(draft.size) || 24" :color="draft.color" :bold="draft.bold" :italic="draft.italic" /></div>
                 <div class="em-row"><TextEffectField :el="draft" /></div>
+                </template>
             </template>
             <template v-else-if="editingType === 'image'">
               <div class="em-bigpv" :class="{ empty: !draft.src }" :style="bigPvBox">
@@ -1113,6 +1158,8 @@ function togglePanel() {
           <template v-else>
           <!-- TEKS -->
           <template v-if="editingType === 'text'">
+              <TextToolSheet v-if="compactText" v-model:tool="tool" :draft="draft" :designer="designer" :locked="editLocked" :bound="!!editBound" @move="moveEl" />
+              <template v-else>
             <textarea v-model="draft.text" class="em-text" rows="5" placeholder="Ketik teks…" />
             <div class="em-row">
               <button type="button" class="em-tog" :class="{ on: draft.italic }" style="font-style: italic" @click="draft.italic = !draft.italic">I</button>
@@ -1126,6 +1173,7 @@ function togglePanel() {
             </div>
             <div class="em-row em-fontrow"><FontField v-model="draft.font" :preview-text="draft.text" :size="Number(draft.size) || 24" :color="draft.color" :bold="draft.bold" :italic="draft.italic" /></div>
                 <div class="em-row"><TextEffectField :el="draft" /></div>
+              </template>
           </template>
 
           <!-- FOTO -->
@@ -1208,8 +1256,8 @@ function togglePanel() {
           </template>
 
           <!-- ANIMASI MASUK + URUTAN (semua elemen) -->
-          <div class="em-sep" />
-          <div class="em-anim">
+          <div v-if="!compactText" class="em-sep" />
+          <div v-if="!compactText" class="em-anim">
             <div class="em-anim-title"><UIcon name="i-lucide-sparkles" /> Animasi Masuk</div>
             <p class="em-sub">Efek saat bagian ini muncul di undangan.</p>
             <label class="em-field">
@@ -1243,7 +1291,7 @@ function togglePanel() {
               <button type="button" class="em-play" @click="demoKey++"><UIcon name="i-lucide-play" /> Lihat animasi</button>
             </div>
           </div>
-          <div v-if="editingType !== 'layer'" class="em-row">
+          <div v-if="editingType !== 'layer' && !compactText" class="em-row">
             <label class="em-lbl">Jarak atas <input v-model.number="draft.mt" type="number" min="0" max="300" class="em-num" /> px</label>
             <span class="em-right em-move">
               <button type="button" class="em-tog" title="Naikkan" @click="moveEl(-1)"><UIcon name="i-lucide-arrow-up" /></button>
@@ -1253,7 +1301,7 @@ function togglePanel() {
           </template>
 
           <!-- ANIMASI (animate.css) untuk mode user & RSVP -->
-          <template v-if="(editingType === 'rsvp' || isBoxType || !designer) && editingType !== 'gallery-slot'">
+          <template v-if="!compactText && (editingType === 'rsvp' || isBoxType || !designer) && editingType !== 'gallery-slot'">
             <div class="em-sep" />
             <div class="em-anim">
               <div class="em-anim-title"><UIcon name="i-lucide-sparkles" /> Animasi Masuk</div>
@@ -1325,7 +1373,7 @@ function togglePanel() {
       <template #footer>
         <div class="em-foot">
           <button v-if="editingType !== 'gallery-slot'" type="button" class="em-del" :class="{ danger: !designer }" @click="del">{{ designer ? "Delete Element" : "Hapus" }}</button>
-          <button v-if="!designer || editingType === 'gallery-slot'" type="button" class="em-del" @click="modalOpen = false">Batal</button>
+          <button v-if="!designer || editingType === 'gallery-slot' || compactText" type="button" class="em-del" @click="modalOpen = false">Batal</button>
           <button type="button" class="em-save" @click="save">Simpan</button>
         </div>
       </template>

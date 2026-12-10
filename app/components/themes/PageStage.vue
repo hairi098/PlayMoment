@@ -10,6 +10,9 @@ import PageGiftCard from "~/components/themes/PageGiftCard.vue";
 import PageGallery from "~/components/themes/PageGallery.vue";
 import PageMap from "~/components/themes/PageMap.vue";
 import PageBgSlides from "~/components/themes/PageBgSlides.vue";
+import CurvedText from "~/components/themes/CurvedText.vue";
+import { fxStyle, isCurved } from "~/utils/text-fx";
+import { ensureFontValue } from "~/utils/page-fonts";
 
 const props = defineProps({
   page: { type: Object, required: true },
@@ -140,6 +143,7 @@ function animStyle(el) {
 
 // ── teks ──
 function textStyle(el) {
+  ensureFontValue(el.font, !!el.bold); // muat Google Font pilihan (preview & tamu); aman dipanggil berulang / di server
   return {
     fontFamily: el.font,
     fontSize: `${el.size}px`,
@@ -148,6 +152,7 @@ function textStyle(el) {
     fontStyle: el.italic ? "italic" : "normal",
     textAlign: el.align || "center",
     marginTop: `${el.mt || 0}px`,
+    ...(isCurved(el) ? {} : fxStyle(el)), // efek teks (Bersinar, Neon, Kerangka, …); teks lengkung memakai efek SVG di CurvedText
     ...animStyle(el)
   };
 }
@@ -326,7 +331,8 @@ const showBtn = (el) => props.editable || el.action === "next" || !!buttonHref(e
             <button type="button" :style="btnStyle(el)" @click="onBtn(el)"><svg v-if="el.ig" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.5" cy="6.5" r="0.6" fill="currentColor" /></svg>{{ labelOf(el) }}</button>
           </div>
           <div v-else-if="el.type !== 'button'" class="ps-el" :class="[{ editable }, animCls(el)]" :style="textStyle(el)" @click="editable && emit('edit', el.id)">
-            {{ shown(el) || "\u00A0" }}
+            <CurvedText v-if="isCurved(el)" :el="el" :text="shown(el) || ' '" />
+            <template v-else>{{ shown(el) || "\u00A0" }}</template>
           </div>
         </template>
       </div>

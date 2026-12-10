@@ -42,7 +42,7 @@ function open(payload) {
   const saved = (store.sectionContents?.elStyles || {})[payload.spec];
   const st = initialStyle(payload.dom, saved);
   armed = false;
-  cur = { spec: payload.spec, text: payload.value ?? "", init: { ...st }, commit: payload.commit, remove: payload.remove };
+  cur = { spec: payload.spec, text: payload.value ?? "", init: { ...st }, base: { ...st }, savedKeys: new Set(Object.keys(saved || {})), commit: payload.commit, remove: payload.remove };
   page.elements = [{ id: ID, type: "text", text: cur.text, ...st }];
   nextTick(() => {
     armed = true;
@@ -64,7 +64,12 @@ watch(() => page.elements, () => {
   if (Object.keys(diff).length) {
     const sc = store.sectionContents;
     if (!sc.elStyles) sc.elStyles = {};
-    sc.elStyles[cur.spec] = { ...(sc.elStyles[cur.spec] || {}), ...diff };
+    const entry = { ...(sc.elStyles[cur.spec] || {}) };
+    Object.entries(diff).forEach(([k, v]) => {
+      if (v === cur.base[k] && !cur.savedKeys.has(k)) delete entry[k]; // kembali ke tampilan bawaan (mis. batal edit) → tidak perlu disimpan
+      else entry[k] = v;
+    });
+    if (Object.keys(entry).length) sc.elStyles[cur.spec] = entry; else delete sc.elStyles[cur.spec];
     STYLE_KEYS.forEach((k) => { if (k in diff) cur.init[k] = diff[k]; });
   }
 }, { deep: true });
