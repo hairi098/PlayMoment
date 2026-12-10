@@ -13,7 +13,7 @@ const open = ref(false);
   <div class="tef">
     <button type="button" class="tef-btn" @click.prevent="open = true">
       <UIcon name="i-lucide-sparkles" />
-      <span class="tef-t">Efek &amp; Bentuk</span>
+      <span class="tef-t">Gaya Teks</span>
       <span class="tef-v">{{ fxLabel(el) }}{{ isCurved(el) ? " · Lengkung" : "" }}</span>
       <UIcon name="i-lucide-chevron-right" class="tef-c" />
     </button>

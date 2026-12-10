@@ -13,9 +13,36 @@ const props = defineProps({
   demo: { type: Boolean, default: false }, // true = halaman preview tema → galeri yang belum diisi memakai foto contoh
   samples: { type: Array, default: () => [] }, // daftar foto contoh (urut slot) untuk mode demo
   animate: { type: Boolean, default: false }, // true = tampilan tamu: tiap foto muncul bergantian (bukan sekaligus)
+  arrange: { type: Number, default: -1 }, // >= 0: susunan bebas diatur langsung di halaman (nomor frame terpilih)
   running: { type: Boolean, default: true } // false = animasi ditahan (halaman belum terlihat)
 });
-const emit = defineEmits(["slot"]);
+const emit = defineEmits(["slot", "rects"]);
+
+const grid = ref(null);
+let drag = null;
+const lim = (v, a, b) => Math.round(Math.max(a, Math.min(b, v)) * 10) / 10;
+function down(e, i, size) {
+  if (props.arrange < 0 || !isFree.value) return;
+  e.stopPropagation();
+  drag = { i, size, id: e.pointerId, x: e.clientX, y: e.clientY, r: { ...freeRects.value[i] }, u: 100 / grid.value.getBoundingClientRect().width, moved: false };
+  e.currentTarget.setPointerCapture?.(e.pointerId);
+  emit("slot", i);
+}
+function drift(e) {
+  const d = drag;
+  if (!d || e.pointerId !== d.id) return;
+  const dx = (e.clientX - d.x) * d.u, dy = (e.clientY - d.y) * d.u, r = d.r;
+  if (!d.moved && Math.abs(dx) + Math.abs(dy) < 1) return;
+  d.moved = true;
+  const next = freeRects.value.map((c) => ({ ...c }));
+  if (!d.size) Object.assign(next[d.i], { x: lim(r.x + dx, 0, 100 - r.w), y: lim(r.y + dy, 0, 300) });
+  else if (galleryRatio(frameOf(d.i))) {
+    const k = lim(100 * (r.w + dx) / r.w, 1400 / r.w, 100 * (100 - r.x) / r.w) / 100;
+    Object.assign(next[d.i], { w: lim(r.w * k, 14, 100), h: lim(r.h * k, 8, 200) });
+  } else Object.assign(next[d.i], { w: lim(r.w + dx, 14, 100 - r.x), h: lim(r.h + dy, 8, 200) });
+  emit("rects", next);
+}
+const up = () => { drag = null; };
 
 const preset = computed(() => GALLERY_PRESETS.find((p) => p.value === props.el.preset) || GALLERY_PRESETS[0]);
 // Mode "Bebas": tiap frame diletakkan sendiri (x, y, w, h dalam 1% lebar galeri); di editor ada tile "+" untuk menambah frame
@@ -38,7 +65,7 @@ const frameOf = (i) => props.el.frames?.[i] || props.el.frame || "round";
 //  - selain itu → kotak placeholder abu-abu (tata letak tetap terlihat).
 // Galeri yang sebagian terisi: slot kosong tetap disembunyikan dari tamu.
 const allEmpty = computed(() => !(props.el.photos || []).some((p) => safeUrl(p)));
-const animOn = computed(() => props.animate && !props.editable && !props.pick && props.el.anim && ANIM_NAME.test(props.el.anim));
+const animOn = computed(() => props.animate && props.el.anim && ANIM_NAME.test(props.el.anim));
 const cells = computed(() => {
   let k = 0; // urutan foto yang tampil → jeda muncul bergantian per foto
   return (isFree.value ? freeRects.value.map((rc) => [rc]) : preset.value.cells).map((d, i) => {
@@ -113,6 +140,7 @@ onBeforeUnmount(() => {
 function onCell(i, e) {
   if (props.pick) {
     e.stopPropagation();
+    if (props.arrange >= 0 && i < freeRects.value.length) return; // sudah ditangani saat disentuh
     emit("slot", i);
     return;
   }
@@ -125,11 +153,13 @@ function onCell(i, e) {
 </script>
 
 <template>
-  <div class="pg-grid" :style="isFree ? freeGridStyle : gridStyle">
+  <div ref="grid" class="pg-grid" :style="isFree ? freeGridStyle : gridStyle">
     <div
       v-for="c in cells" :key="c.i" class="pg-cell" :class="[`f-${c.f}`, c.animCls, { 'fr-ratio': c.ratio, hide: !c.src && !editable && !allEmpty, pick, view: canView && c.src }]" :style="c.style"
       :role="pick || (canView && c.src) ? 'button' : undefined" :aria-label="pick ? `Foto ${c.i + 1}: ketuk untuk mengganti` : canView && c.src ? `Lihat foto ${c.i + 1}` : undefined" @click="onCell(c.i, $event)"
+      @pointerdown="down($event, c.i, false)" @pointermove="drift" @pointerup="up" @pointercancel="up"
     >
+      <span v-if="arrange === c.i" class="pg-size" aria-label="Tarik untuk ubah ukuran" @pointerdown.stop="down($event, c.i, true)" />
       <div class="pg-in">
         <img v-if="c.src" :src="c.src" :style="imgStyle(c)" alt="" draggable="false" loading="lazy" @error="$event.target.style.visibility = 'hidden'" />
         <svg v-else class="pg-ph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3" /><circle cx="9" cy="9" r="1.8" /><path d="m21 15-4.5-4.5L8 19" /></svg>
@@ -205,4 +235,7 @@ function onCell(i, e) {
 .pg-lb-nav.prev { left: 10px; }
 .pg-lb-nav.next { right: 10px; }
 .pg-lb-count { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 2; color: #fff; font: 600 13px sans-serif; background: rgba(0, 0, 0, 0.45); border-radius: 999px; padding: 4px 12px; }
+.pg-cell:has(.pg-size) { outline: 2px solid #2fc6da; z-index: 3; }
+.pg-size { position: absolute; right: -12px; bottom: -12px; width: 28px; height: 28px; border-radius: 50%; background: #2fc6da; border: 3px solid #fff; z-index: 5; touch-action: none; }
+.pg-grid:has(.pg-size) .pg-cell { touch-action: none; }
 </style>

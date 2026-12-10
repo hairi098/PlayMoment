@@ -1173,7 +1173,7 @@
               :class="{ 'ep-toggle-on': store.showLogoWatermark }"
               :aria-pressed="!!store.showLogoWatermark"
               aria-label="Tampilkan watermark logo"
-              @click="store.showLogoWatermark = !store.showLogoWatermark"
+              @click="toggleWatermark('logo')"
             >
               <span class="ep-toggle-knob"></span>
             </button>
@@ -1201,7 +1201,7 @@
               :class="{ 'ep-toggle-on': store.showMusikWatermark }"
               :aria-pressed="!!store.showMusikWatermark"
               aria-label="Tampilkan watermark nama musik"
-              @click="store.showMusikWatermark = !store.showMusikWatermark"
+              @click="toggleWatermark('musik')"
             >
               <span class="ep-toggle-knob"></span>
             </button>
@@ -1789,7 +1789,7 @@
             style="margin-top: 0"
             @click="removeActiveField"
           >
-            🗑 Hapus elemen ini
+            🗑 Hapus bagian ini
           </button>
         </div>
       </template>
@@ -2483,6 +2483,19 @@ onMounted(async () => {
   pageLoading.value = false;
 });
 
+// Admin: toggle watermark → simpan langsung ke DB (customer langsung ikut berubah)
+async function toggleWatermark(kind) {
+  if (accountStore.currentUser?.role !== "admin") return;
+  const key = kind === "logo" ? "showLogoWatermark" : "showMusikWatermark";
+  const prev = store[key];
+  store[key] = !prev;
+  const ok = await accountStore.setWatermark(
+    String(store.editorId),
+    kind === "logo" ? { logo: store[key] } : { musik: store[key] },
+  );
+  if (!ok) store[key] = prev; // gagal simpan → kembalikan tampilan agar tidak menipu
+}
+
 // Debounce timer untuk auto-save
 let _saveTimer = null;
 
@@ -2695,7 +2708,7 @@ function onVisualEditText(payload) {
 function removeActiveField() {
   const fd = activeField.value;
   if (!fd?._remove) return;
-  if (!confirm("Hapus elemen ini dari undangan? Bisa dikembalikan lewat tombol \"Dihapus\".")) return;
+  if (!confirm("Hapus bagian ini dari undangan? Bisa dikembalikan lewat tombol \"Dihapus\".")) return;
   fd._remove();
   fieldEditOpen.value = false;
 }

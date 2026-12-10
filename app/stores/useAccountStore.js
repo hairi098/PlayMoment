@@ -27,6 +27,9 @@ const palette = [
 ];
 const resolveDays = (paket) => getPackageDays(paket);
 
+let saveSeq = 0;
+let retryTimer = null;
+
 export const useAccountStore = defineStore("account", {
   state: () => ({
     currentUser: null,
@@ -291,6 +294,37 @@ export const useAccountStore = defineStore("account", {
         showLogoWatermark: data.show_logo_watermark ?? true,
         showMusikWatermark: data.show_musik_watermark ?? true,
       };
+    },
+
+    // Admin: simpan toggle watermark SEKETIKA ke kolom DB (tidak menunggu autosave editor).
+    // Kalau gagal, adminQuery menampilkan toast error — jadi admin tahu bila tidak tersimpan.
+    async setWatermark(editorId, { logo, musik }) {
+      if (this.currentUser?.role !== "admin") return false;
+      const data = {};
+      if (typeof logo === "boolean") data.show_logo_watermark = logo;
+      if (typeof musik === "boolean") data.show_musik_watermark = musik;
+      if (!Object.keys(data).length) return false;
+      try {
+        await adminQuery({
+          table: "invitations",
+          operation: "update",
+          data,
+          match: { editor_id: String(editorId) },
+          notify: "Watermark diperbarui",
+          notifyId: "editor-watermark",
+        });
+      } catch (err) {
+        console.error("setWatermark:", err);
+        return false;
+      }
+      const inv = this.invitations.find(
+        (i) => String(i.editorId) === String(editorId),
+      );
+      if (inv) {
+        if ("show_logo_watermark" in data) inv.showLogoWatermark = logo;
+        if ("show_musik_watermark" in data) inv.showMusikWatermark = musik;
+      }
+      return true;
     },
 
     // Ambil satu undangan by slug untuk preview publik — tanpa perlu login
@@ -1058,7 +1092,24 @@ export const useAccountStore = defineStore("account", {
       }
     },
 
-    async saveEditorSnapshot(editorId, snapshot) {
+    // Gagal simpan → dicoba lagi otomatis; simpanan yang lebih baru menggantikan percobaan lama.
+    async saveEditorSnapshot(editorId, snapshot, attempt = 0) {
+      clearTimeout(retryTimer);
+      const seq = ++saveSeq;
+      let ok = false;
+      try {
+        ok = await this.writeEditorSnapshot(editorId, snapshot);
+      } catch (err) {
+        console.error("saveEditorSnapshot:", err);
+      }
+      if (seq !== saveSeq) return;
+      if (!ok && import.meta.client) {
+        const wait = [3000, 6000, 12000][attempt] || 30000;
+        retryTimer = setTimeout(() => this.saveEditorSnapshot(editorId, snapshot, attempt + 1), wait);
+      }
+    },
+
+    async writeEditorSnapshot(editorId, snapshot) {
       let invitation = this.getInvitationByEditorId(editorId);
       // Jika belum loaded (misal akses langsung via URL), load dulu dari DB
       if (!invitation) {
@@ -1074,7 +1125,7 @@ export const useAccountStore = defineStore("account", {
           description: "Perubahan belum tersimpan. Muat ulang halaman.",
           id: "editor-save",
         });
-        return;
+        return false;
       }
 
       const fotoCouple = snapshot?.undangan?.fotoCouple;
@@ -1088,6 +1139,8 @@ export const useAccountStore = defineStore("account", {
           ? snapshot.undanganAktif
           : (invitation.undanganAktif ?? true);
       const derivedStatus = undanganAktifVal ? "aktif" : "nonaktif";
+
+      const canEditWatermark = this.currentUser?.role === "admin";
 
       // Sync semua kolom dedicated agar tabel tidak stale
       const patch = {
@@ -1117,16 +1170,19 @@ export const useAccountStore = defineStore("account", {
           typeof snapshot?.soundTypingAktif === "boolean"
             ? snapshot.soundTypingAktif
             : (invitation.soundTypingAktif ?? false),
-        // Watermark logo PlayMoment + sosmed (admin only, tapi tetap disinkron dari snapshot)
-        show_logo_watermark:
-          typeof snapshot?.showLogoWatermark === "boolean"
+        // Watermark logo PlayMoment + sosmed & nama musik: HANYA admin yang boleh mengubah.
+        // Customer selalu memakai nilai DB, supaya simpanan editor customer yang basi
+        // tidak menimpa pengaturan admin.
+        show_logo_watermark: canEditWatermark
+          ? typeof snapshot?.showLogoWatermark === "boolean"
             ? snapshot.showLogoWatermark
-            : (invitation.showLogoWatermark ?? true),
-        // Watermark nama musik
-        show_musik_watermark:
-          typeof snapshot?.showMusikWatermark === "boolean"
+            : (invitation.showLogoWatermark ?? true)
+          : (invitation.showLogoWatermark ?? true),
+        show_musik_watermark: canEditWatermark
+          ? typeof snapshot?.showMusikWatermark === "boolean"
             ? snapshot.showMusikWatermark
-            : (invitation.showMusikWatermark ?? true),
+            : (invitation.showMusikWatermark ?? true)
+          : (invitation.showMusikWatermark ?? true),
         // Tema
         tema_slug: snapshot?.temaSlug || invitation.temaSlug || "tema-1",
         // Tanggal acara dari data undangan
@@ -1141,6 +1197,13 @@ export const useAccountStore = defineStore("account", {
           : `playmoment.id/${snapshot.undangan.domain}`;
       }
 
+      // editor_data ikut memakai nilai watermark final (sama dengan kolom)
+      patch.editor_data = {
+        ...snapshot,
+        showLogoWatermark: patch.show_logo_watermark,
+        showMusikWatermark: patch.show_musik_watermark,
+      };
+
       try {
         await adminQuery({
           table: "invitations",
@@ -1152,11 +1215,11 @@ export const useAccountStore = defineStore("account", {
         });
       } catch (err) {
         console.error("saveEditorSnapshot:", err);
-        return;
+        return false;
       }
       // Sync in-memory store juga
       Object.assign(invitation, {
-        editorData: snapshot,
+        editorData: patch.editor_data,
         judul: patch.judul,
         foto: patch.foto,
         status: patch.status,
@@ -1172,6 +1235,7 @@ export const useAccountStore = defineStore("account", {
         temaSlug: patch.tema_slug,
         tanggalAcara: patch.tanggal_acara,
       });
+      return true;
     },
 
     // ── HELPERS TAMBAHAN ────────────────────────────────────────

@@ -955,20 +955,20 @@ defineExpose({ openEdit, openSlotEdit });
             <!-- ANIMASI MASUK + URUTAN (semua elemen) -->
             <div v-if="!compactText" class="em-sep" />
             <div v-if="!compactText" class="em-anim">
-              <div class="em-anim-title"><UIcon name="i-lucide-sparkles" /> Animasi Masuk</div>
+              <div class="em-anim-title"><UIcon name="i-lucide-sparkles" /> Gerakan saat muncul</div>
               <p class="em-sub">Efek saat bagian ini muncul di undangan.</p>
               <label class="em-field">
-                <span class="em-field-lbl">Jenis animasi</span>
+                <span class="em-field-lbl">Jenis gerakan</span>
                 <select v-model="draft.anim" class="em-select"><option v-for="a in ENTRANCES" :key="a.value" :value="a.value">{{ a.label }}</option></select>
               </label>
               <div class="em-anim-grid">
                 <label class="em-field">
                   <span class="em-field-lbl">Mulai setelah</span>
                   <span class="em-unit"><input v-model.number="draft.delay" type="number" min="0" max="10" step="0.1" class="em-num" /><span>detik</span></span>
-                  <small class="em-note">Jeda sebelum animasi mulai</small>
+                  <small class="em-note">Jeda sebelum bergerak</small>
                 </label>
                 <label class="em-field">
-                  <span class="em-field-lbl">Lama animasi</span>
+                  <span class="em-field-lbl">Lama gerakan</span>
                   <span class="em-unit"><input v-model.number="draft.dur" type="number" min="0.2" max="5" step="0.1" class="em-num" /><span>detik</span></span>
                   <small class="em-note">Makin besar, makin pelan</small>
                 </label>
@@ -985,7 +985,7 @@ defineExpose({ openEdit, openSlotEdit });
                     <span v-else class="em-pv-text" :style="previewTextStyle">{{ draft.text || "Contoh teks" }}</span>
                   </div>
                 </div>
-                <button type="button" class="em-play" @click="demoKey++"><UIcon name="i-lucide-play" /> Lihat animasi</button>
+                <button type="button" class="em-play" @click="demoKey++"><UIcon name="i-lucide-play" /> Lihat gerakan</button>
               </div>
             </div>
             <div v-if="editingType !== 'layer' && !compactText" class="em-row">
@@ -1001,20 +1001,20 @@ defineExpose({ openEdit, openSlotEdit });
             <template v-if="!compactText && (editingType === 'rsvp' || isBoxType || !designer)">
               <div class="em-sep" />
               <div class="em-anim">
-                <div class="em-anim-title"><UIcon name="i-lucide-sparkles" /> Animasi Masuk</div>
+                <div class="em-anim-title"><UIcon name="i-lucide-sparkles" /> Gerakan saat muncul</div>
                 <p class="em-sub">{{ editingType === 'gallery-slot' ? 'Animasi foto galeri: foto muncul bergantian dengan efek ini (berlaku untuk semua foto di galeri).' : 'Efek saat bagian ini muncul di undangan. Sudah terisi animasi bawaan tema, boleh dibiarkan.' }}</p>
                 <label class="em-field">
-                  <span class="em-field-lbl">Jenis animasi</span>
+                  <span class="em-field-lbl">Jenis gerakan</span>
                   <select v-model="draft.anim" class="em-select"><option v-for="a in ENTRANCES" :key="a.value" :value="a.value">{{ a.label }}</option></select>
                 </label>
                 <div class="em-anim-grid">
                   <label class="em-field">
                     <span class="em-field-lbl">Mulai setelah</span>
                     <span class="em-unit"><input v-model.number="draft.delay" type="number" min="0" max="10" step="0.1" class="em-num" /><span>detik</span></span>
-                    <small class="em-note">Jeda sebelum animasi mulai</small>
+                    <small class="em-note">Jeda sebelum bergerak</small>
                   </label>
                   <label class="em-field">
-                    <span class="em-field-lbl">Lama animasi</span>
+                    <span class="em-field-lbl">Lama gerakan</span>
                     <span class="em-unit"><input v-model.number="draft.dur" type="number" min="0.2" max="5" step="0.1" class="em-num" /><span>detik</span></span>
                     <small class="em-note">Makin besar, makin pelan</small>
                   </label>
@@ -1031,7 +1031,7 @@ defineExpose({ openEdit, openSlotEdit });
                       <span v-else class="em-pv-text" :style="previewTextStyle">{{ draft.text || "Contoh teks" }}</span>
                     </div>
                   </div>
-                  <button type="button" class="em-play" @click="demoKey++"><UIcon name="i-lucide-play" /> Lihat animasi</button>
+                  <button type="button" class="em-play" @click="demoKey++"><UIcon name="i-lucide-play" /> Lihat gerakan</button>
                 </div>
               </div>
             </template>
@@ -1069,7 +1069,7 @@ defineExpose({ openEdit, openSlotEdit });
         </template>
         <template #footer>
           <div class="em-foot">
-            <button v-if="editingType !== 'gallery-slot'" type="button" class="em-del" :class="{ danger: !designer }" @click="del">{{ designer ? "Delete Element" : "Hapus" }}</button>
+            <button v-if="editingType !== 'gallery-slot'" type="button" class="em-del" :class="{ danger: !designer }" @click="del">Hapus {{ ({ text: "teks", image: "foto", button: "tombol", layer: "dekorasi", rsvp: "RSVP", countdown: "hitung mundur", giftcard: "kartu gift", gallery: "galeri", map: "peta" })[editingType] || "elemen" }} ini</button>
             <button v-if="!designer || editingType === 'gallery-slot' || compactText" type="button" class="em-del" @click="modalOpen = false">Batal</button>
             <button type="button" class="em-save" @click="save">Simpan</button>
           </div>

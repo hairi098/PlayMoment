@@ -21,13 +21,14 @@ const props = defineProps({
   guest: { type: String, default: "" },
   data: { type: Object, default: () => ({}) }, // data undangan (store.undangan) → untuk token & foto/link terikat
   editable: { type: Boolean, default: false },
+  arrange: { type: Object, default: null },
   thumb: { type: Boolean, default: false }, // true = tampilan mini (pemilih layout): peta digambar tiruan, tanpa iframe
   designer: { type: Boolean, default: false }, // true = dekorasi bisa diklik/digeser (mode desainer tema)
   grow: { type: Boolean, default: false }, // true = tinggi mengikuti isi (dipakai tampilan tamu mode scroll)
   active: { type: Boolean, default: true }, // false = animasi masuk ditahan (mulai saat halaman terlihat di layar)
   demo: { type: Boolean, default: false } // true = preview tema → galeri kosong memakai foto contoh
 });
-const emit = defineEmits(["edit", "edit-slot", "measure", "action", "layer-move"]);
+const emit = defineEmits(["edit", "edit-slot", "gallery-rects", "measure", "action", "layer-move"]);
 
 // Mode editor & mode scroll tamu (grow): tinggi halaman mengikuti isi (otomatis memanjang), minimal = `height`.
 // Dengan begitu isi tidak pernah terpotong dan tidak ada scroll di dalam scroll.
@@ -57,9 +58,11 @@ onBeforeUnmount(() => roInner?.disconnect());
 
 // Petunjuk untuk user: elemen yang bisa diedit (garis biru) berkedip 5 detik saat halaman ini pertama kali terlihat di editor.
 const hint = ref(false);
+const seen = ref(false);
 let hintIo = null;
 let hintTimer = null;
 function startHint() {
+  seen.value = true;
   hint.value = true;
   clearTimeout(hintTimer);
   hintTimer = setTimeout(() => { hint.value = false; }, 5000);
@@ -79,7 +82,11 @@ const PANEL_TOP = 40;
 const PANEL_BOTTOM = 40;
 const PANEL_SIDE = 20;
 const hasPanel = computed(() => props.page.panel?.shape === "arch");
-const animate = computed(() => !props.editable); // animasi hanya di tampilan tamu
+// Animasi teks & elemen juga diputar di editor (kecuali tampilan mini). Dekorasi & panel tetap diam di editor.
+const animate = computed(() => !(props.editable && props.thumb));
+const canAnim = (el) => !props.editable || (!props.thumb && el !== props.page.panel && el.type !== "layer");
+// di editor, animasi masuk mulai saat halaman terlihat di layar
+const running = computed(() => (props.editable ? seen.value : props.active));
 
 const flowEls = computed(() => props.page.elements.filter((e) => e.type !== "layer"));
 // Urutan tumpukan TETAP (tidak bisa tertukar): dekorasi paling belakang → panel → isi yang bisa diedit paling depan.
@@ -131,13 +138,13 @@ const flowStyle = computed(() =>
 
 // ── animasi masuk (animate.css) ──
 // Class: animate__animated + animate__<nama>. Delay & durasi dipasang inline (durasi lewat --animate-duration).
-const animCls = (el) => (el.anim && animate.value && ANIM_NAME.test(el.anim) ? ["animate__animated", `animate__${el.anim}`] : []);
+const animCls = (el) => (el.anim && canAnim(el) && ANIM_NAME.test(el.anim) ? ["animate__animated", `animate__${el.anim}`] : []);
 function animStyle(el) {
-  if (!el.anim || !animate.value) return {};
+  if (!el.anim || !canAnim(el)) return {};
   return {
     animationDelay: `${Number(el.delay) || 0}s`,
     "--animate-duration": `${Number(el.dur) || 1.4}s`,
-    animationPlayState: props.active ? "running" : "paused" // ditahan sampai halaman terlihat
+    animationPlayState: running.value ? "running" : "paused" // ditahan sampai halaman terlihat
   };
 }
 
@@ -228,9 +235,9 @@ function layerStyle(el) {
 // Gerak berulang: gerakan khusus tema (wave/float/fly) atau animate.css infinite (pulse, swing, dst.)
 const isCustomLoop = (el) => CUSTOM_LOOPS.includes(el.loop);
 const loopCls = (el) =>
-  el.loop && animate.value && !isCustomLoop(el) && ANIM_NAME.test(el.loop) ? ["animate__animated", `animate__${el.loop}`, "animate__infinite"] : [];
+  el.loop && canAnim(el) && !isCustomLoop(el) && ANIM_NAME.test(el.loop) ? ["animate__animated", `animate__${el.loop}`, "animate__infinite"] : [];
 const loopStyle = (el) => {
-  if (!el.loop || !animate.value) return {};
+  if (!el.loop || !canAnim(el)) return {};
   if (el.loop === "fly") return { animationName: "ps-fly", animationDuration: "15s", animationTimingFunction: "linear", animationIterationCount: "infinite" };
   if (isCustomLoop(el))
     return { animationName: `ps-${el.loop}`, animationDuration: `${Number(el.loopDur) || (el.loop === "float" ? 3.5 : 3)}s`, animationTimingFunction: "ease-in-out", animationIterationCount: "infinite", animationDirection: "alternate", transformOrigin: `${el.h === "right" ? "right" : "left"} ${el.v === "bottom" ? "bottom" : "top"}` };
@@ -296,7 +303,7 @@ const showBtn = (el) => props.editable || el.action === "next" || !!buttonHref(e
     <div class="ps-flow" :style="flowStyle">
       <div ref="innerEl" class="ps-inner">
         <template v-for="el in flowEls" :key="el.id">
-          <div v-if="el.type === 'image'" class="ps-img" :class="[{ editable }, animCls(el)]" :style="imageWrapStyle(el)"
+          <div v-if="el.type === 'image'" class="ps-img" :data-eid="el.id" :class="[{ editable }, animCls(el)]" :style="imageWrapStyle(el)"
             @click="editable && emit('edit', el.id)">
             <div v-if="hasSrc(el) || editable" :style="frameStyle(el)">
               <PageGallery v-if="el.look" :el="lookEl(el)" :editable="editable" fill />
@@ -307,30 +314,30 @@ const showBtn = (el) => props.editable || el.action === "next" || !!buttonHref(e
               <img v-if="safeUrl(el.frameUrl)" :src="safeUrl(el.frameUrl)" alt="" class="ps-frame-img" draggable="false" />
             </div>
           </div>
-          <div v-else-if="el.type === 'countdown'" class="ps-box" :class="[{ editable }, animCls(el)]" :style="rsvpWrapStyle(el)"
+          <div v-else-if="el.type === 'countdown'" class="ps-box" :data-eid="el.id" :class="[{ editable }, animCls(el)]" :style="rsvpWrapStyle(el)"
             @click="editable && emit('edit', el.id)">
             <PageCountdown :el="el" :editable="editable" />
           </div>
-          <div v-else-if="el.type === 'giftcard'" class="ps-box" :class="[{ editable }, animCls(el)]" :style="giftWrapStyle(el)"
+          <div v-else-if="el.type === 'giftcard'" class="ps-box" :data-eid="el.id" :class="[{ editable }, animCls(el)]" :style="giftWrapStyle(el)"
             @click="editable && emit('edit', el.id)">
             <PageGiftCard :el="el" :editable="editable" />
           </div>
-          <div v-else-if="el.type === 'map'" class="ps-box" :class="[{ editable }, animCls(el)]" :style="rsvpWrapStyle(el)"
+          <div v-else-if="el.type === 'map'" class="ps-box" :data-eid="el.id" :class="[{ editable }, animCls(el)]" :style="rsvpWrapStyle(el)"
             @click="editable && emit('edit', el.id)">
             <PageMap :el="el" :editable="editable" :thumb="thumb" />
           </div>
-          <div v-else-if="el.type === 'gallery'" class="ps-box" :class="[{ editable }]" :style="{ marginTop: `${el.mt || 0}px` }"
+          <div v-else-if="el.type === 'gallery'" class="ps-box" :data-eid="el.id" :class="[{ editable }]" :style="{ marginTop: `${el.mt || 0}px` }"
             @click="editable && emit('edit', el.id)">
-            <PageGallery :el="el" :editable="editable" :pick="editable" :demo="demo" :animate="animate" :running="active" :samples="data?.galeri" @slot="emit('edit-slot', { id: el.id, slot: $event })" />
+            <PageGallery :el="el" :editable="editable" :pick="editable" :demo="demo" :animate="animate" :running="running" :samples="data?.galeri" :arrange="arrange?.id === el.id ? arrange.sel : -1" @rects="emit('gallery-rects', { id: el.id, rects: $event })" @slot="emit('edit-slot', { id: el.id, slot: $event })" />
           </div>
-          <div v-else-if="el.type === 'rsvp'" class="ps-rsvp" :class="[{ editable }, animCls(el)]" :style="rsvpWrapStyle(el)"
+          <div v-else-if="el.type === 'rsvp'" class="ps-rsvp" :data-eid="el.id" :class="[{ editable }, animCls(el)]" :style="rsvpWrapStyle(el)"
             @click="editable && emit('edit', el.id)">
             <PageRsvp :el="el" :editable="editable" :guest="guest" />
           </div>
-          <div v-else-if="el.type === 'button' && showBtn(el)" class="ps-btnwrap" :class="[{ editable }, animCls(el)]" :style="btnWrapStyle(el)">
+          <div v-else-if="el.type === 'button' && showBtn(el)" class="ps-btnwrap" :data-eid="el.id" :class="[{ editable }, animCls(el)]" :style="btnWrapStyle(el)">
             <button type="button" :style="btnStyle(el)" @click="onBtn(el)"><svg v-if="el.ig" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.5" cy="6.5" r="0.6" fill="currentColor" /></svg>{{ labelOf(el) }}</button>
           </div>
-          <div v-else-if="el.type !== 'button'" class="ps-el" :class="[{ editable }, animCls(el)]" :style="textStyle(el)" @click="editable && emit('edit', el.id)">
+          <div v-else-if="el.type !== 'button'" class="ps-el" :data-eid="el.id" :class="[{ editable }, animCls(el)]" :style="textStyle(el)" @click="editable && emit('edit', el.id)">
             <CurvedText v-if="isCurved(el)" :el="el" :text="shown(el) || ' '" />
             <template v-else>{{ shown(el) || "\u00A0" }}</template>
           </div>
@@ -356,10 +363,8 @@ const showBtn = (el) => props.editable || el.action === "next" || !!buttonHref(e
 .ps-el { line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
 .ps-el.editable, .ps-img.editable, .ps-btnwrap.editable, .ps-rsvp.editable, .ps-box.editable { cursor: pointer; border-radius: 4px; outline: 1px dashed transparent; outline-offset: 4px; transition: outline-color .15s; }
 .ps-el.editable:hover, .ps-img.editable:hover, .ps-btnwrap.editable:hover, .ps-rsvp.editable:hover, .ps-box.editable:hover { outline-color: rgba(47, 198, 218, .9); }
-/* kedip 5 detik (di-set lewat class .hint) → memberi tahu user bahwa elemen ini bisa diedit */
-@keyframes ps-blink { 0%, 100% { outline-color: transparent; outline-width: 1px; } 50% { outline-color: rgba(47, 198, 218, 1); outline-width: 2px; } }
-.ps-stage.hint .ps-el.editable, .ps-stage.hint .ps-img.editable, .ps-stage.hint .ps-btnwrap.editable, .ps-stage.hint .ps-rsvp.editable, .ps-stage.hint .ps-layer.editable, .ps-stage.hint .ps-box.editable { animation: ps-blink 1.2s ease-in-out infinite; }
-@media (prefers-reduced-motion: reduce) { .ps-stage.hint .ps-el.editable, .ps-stage.hint .ps-img.editable, .ps-stage.hint .ps-btnwrap.editable, .ps-stage.hint .ps-rsvp.editable, .ps-stage.hint .ps-box.editable, .ps-stage.hint .ps-layer.editable { animation: none; outline-color: rgba(47, 198, 218, .9); } }
+/* 5 detik pertama (class .hint): garis tepi → elemen bisa diedit. Tanpa `animation` supaya animasi masuk tidak tertimpa/terulang */
+.ps-stage.hint .ps-el.editable, .ps-stage.hint .ps-img.editable, .ps-stage.hint .ps-btnwrap.editable, .ps-stage.hint .ps-rsvp.editable, .ps-stage.hint .ps-layer.editable, .ps-stage.hint .ps-box.editable { outline-color: rgba(47, 198, 218, .9); }
 .ps-photo { width: 100%; height: 100%; object-fit: cover; display: block; }
 .ps-empty { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; font: 600 13px sans-serif; color: rgba(0, 0, 0, .4); }
 .ps-frame-img { position: absolute; inset: -12%; width: 124%; height: 124%; max-width: none; object-fit: contain; pointer-events: none; }

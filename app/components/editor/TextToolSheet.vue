@@ -168,4 +168,7 @@ const colorOn = (c) => String(props.draft.color || "").toLowerCase() === c;
 .ts-tool { flex: 1 0 auto; min-width: 64px; scroll-snap-align: start; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 6px; border: 0; border-radius: 12px; background: transparent; color: #475569; font-size: 11px; font-weight: 600; cursor: pointer; }
 .ts-tool.on { background: #ccfbf1; color: #0f766e; }
 .ts-ic { width: 22px; height: 22px; }
+/* HP: huruf 16px (iPhone tidak zoom sendiri) dan target sentuh minimal 44px */
+.ts-text, .ts-select { font-size: 16px; }
+.ts-select, .ts-step, .ts-tog, .ts-tool { min-height: 44px; }
 </style>

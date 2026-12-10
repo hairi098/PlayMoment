@@ -123,6 +123,10 @@ const heightScale = computed(() => (viewH.value || PAGE_STAGE.height) / PAGE_STA
 const scale = computed(() => (fitHeight.value ? Math.min(widthScale.value, heightScale.value) : widthScale.value));
 const colW = computed(() => PAGE_STAGE.width * scale.value);
 // tombol musik sejajar dengan tepi kanan kolom undangan (di layar lebar kolom ada di tengah)
+// ── watermark PlayMoment (diatur admin lewat store.showLogoWatermark / showMusikWatermark) ──
+const showLogoWm = computed(() => store.showLogoWatermark !== false);
+const showMusikWm = computed(() => store.showMusikWatermark !== false && store.musikAktif !== false && !!store.undangan.musik);
+const wmBottom = computed(() => (isSwipe.value && isOpen.value ? NAV_H + 8 : 8));
 const musicRight = computed(() => Math.max(0, ((w.value || colW.value) - colW.value) / 2) + 12);
 // Cover (dan semua halaman di HP): tinggi logis minimum = layar penuh.
 // Halaman isi di desktop: tinggi minimum = proporsi desain (640) → tidak dipaksa full-layar, memanjang sesuai isi.
@@ -272,6 +276,12 @@ function onAction({ action, href }, i, isCover = false) {
       </div>
     </div>
 
+    <!-- WATERMARK (Editor 2): logo PlayMoment & nama musik, ikut toggle admin -->
+    <div v-if="(showLogoWm || showMusikWm) && isOpen" class="tp-wm" :style="{ width: colW + 'px', bottom: wmBottom + 'px' }">
+      <span v-if="showMusikWm" class="tp-wm-pill">♪ {{ store.undangan.musik }}</span>
+      <a v-if="showLogoWm" class="tp-wm-pill" href="https://playmoment.id" target="_blank" rel="noopener noreferrer">Dibuat dengan PlayMoment</a>
+    </div>
+
     <!-- TOMBOL MUSIK (di atas cover & isi) -->
     <button
       v-if="showMusicBtn"
@@ -323,6 +333,8 @@ function onAction({ action, href }, i, isCover = false) {
 .tp-cover-panel.open { transform: translateY(-100%); pointer-events: none; }
 .tp-cover-scroll { width: 100%; height: 100%; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; }
 
+.tp-wm { position: absolute; left: 50%; transform: translateX(-50%); z-index: 16; display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: none; }
+.tp-wm-pill { pointer-events: auto; max-width: 90%; padding: 3px 10px; border-radius: 999px; font-size: 10px; font-weight: 600; line-height: 1.4; color: #fff; background: rgba(0, 0, 0, .45); backdrop-filter: blur(4px); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tp-music { position: absolute; top: 14px; z-index: 20; width: 40px; height: 40px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; background: rgba(255, 255, 255, .85); color: #b76b78; box-shadow: 0 2px 10px rgba(0, 0, 0, .2); backdrop-filter: blur(4px); transition: transform .15s; }
 .tp-music:active { transform: scale(.92); }
 .tp-music.playing svg { animation: tp-spin 4s linear infinite; }

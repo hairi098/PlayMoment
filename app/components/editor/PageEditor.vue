@@ -20,7 +20,6 @@ import PageLayoutPicker from "~/components/editor/PageLayoutPicker.vue";
 import GalleryFramePicker from "~/components/editor/GalleryFramePicker.vue";
 import GalleryShapeChips from "~/components/editor/GalleryShapeChips.vue";
 import GalleryLayoutCards from "~/components/editor/GalleryLayoutCards.vue";
-import GalleryFreeCanvas from "~/components/editor/GalleryFreeCanvas.vue";
 import MapPicker from "~/components/editor/MapPicker.vue";
 import PageGallery from "~/components/themes/PageGallery.vue";
 import SectionHtmlViewer from "~/components/admin/SectionHtmlViewer.vue";
@@ -261,6 +260,7 @@ const editBindUrl = ref("");
 const editIg = ref(false); // tombol Instagram: kolom link diganti jadi username
 const editingId = ref(null);
 const editingType = ref("text"); // text | image | button | layer | rsvp | countdown | giftcard | gallery | gallery-slot | map
+const replay = ref(0); // naik → panggung dipasang ulang → animasi diputar lagi
 const draft = reactive({
   text: "", font: PAGE_FONTS[3].value, size: 16, color: "#000000", bold: false, italic: false, align: "center", mt: 0,
   fx: "", fxI: 50, fxOff: 50, fxDir: 45, fxBlur: 50, fxTh: 50, fxR: 50, fxSp: 50, fxCol: "", curve: 0,
@@ -323,7 +323,7 @@ function openEdit(id) {
   if (compact.value && editingType.value === "text") {
     liveSnap = { id, patch: Object.fromEntries(LIVE_KEYS.map((k) => [k, el[k]])) };
     liveSig = JSON.stringify(livePatch());
-    tool.value = "font";
+    tool.value = "teks"; // tap teks → langsung ganti tulisannya
   }
   modalOpen.value = true;
 }
@@ -463,14 +463,22 @@ function save() {
   modalOpen.value = false;
 }
 function del() {
-  // Mode user: hapus permanen (tidak bisa dikembalikan) → minta konfirmasi dulu. Desainer langsung hapus seperti biasa.
-  if (!props.designer) {
-    const nm = ({ text: "teks", image: "foto", button: "tombol", rsvp: "form RSVP", countdown: "countdown", giftcard: "kartu gift", gallery: "galeri", map: "peta" })[editingType.value] || "elemen";
-    if (!confirm(`Hapus ${nm} ini? Yang sudah dihapus tidak bisa dikembalikan.`)) return;
-  }
+  // tanpa dialog konfirmasi: langsung hapus, bisa dibatalkan dari notifikasi
+  const pg = page.value, id = editingId.value;
+  const at = pg?.elements.findIndex((e) => e.id === id) ?? -1;
+  if (at < 0) return;
+  const gone = JSON.parse(JSON.stringify(pg.elements[at]));
+  if (animSnap?.id === id) Object.assign(gone, animSnap.patch);
+  if (liveSnap?.id === id) Object.assign(gone, liveSnap.patch);
+  const nm = ({ text: "Teks", image: "Foto", button: "Tombol", layer: "Dekorasi", rsvp: "RSVP", countdown: "Hitung mundur", giftcard: "Kartu gift", gallery: "Galeri", map: "Peta" })[editingType.value] || "Elemen";
   committed = true;
-  removeElement(current.value, editingId.value);
+  removeElement(current.value, id);
   modalOpen.value = false;
+  toast.add({
+    title: `${nm} dihapus`,
+    duration: 6000,
+    actions: [{ label: "Batalkan", onClick: () => { if (!pg.elements.some((e) => e.id === id)) pg.elements.splice(at, 0, gone); } }]
+  });
 }
 function moveEl(dir) { moveElement(current.value, editingId.value, dir); }
 function onLayerMove({ id, x, y }) { updateElement(current.value, id, { x, y }); }
@@ -724,6 +732,90 @@ const aligns = [
   { v: "right", icon: "i-lucide-align-right" }
 ];
 const modalTitle = computed(() => ({ text: "Edit Teks", image: "Ganti Foto", button: "Edit Tombol", layer: "Edit Dekorasi", rsvp: "Pengaturan RSVP", countdown: "Atur Countdown", giftcard: "Edit Kartu Gift", gallery: "Edit Galeri", map: "Atur Lokasi Peta", "gallery-slot": "Edit Foto Galeri" }[editingType.value]));
+// ── elemen yang diedit digulir ke atas panel; gerakan diputar langsung; galeri Bebas diatur di halaman ──
+const arrange = ref(null); // { id, sel }
+const nodeOf = (id) => rootRef.value?.querySelectorAll(".pe-item")[pages.value.findIndex((p) => p.id === current.value)]?.querySelector(`[data-eid="${id}"]`);
+function focusEl(id) {
+  setTimeout(() => {
+    const n = nodeOf(id);
+    if (!n) return;
+    n.style.scrollMarginTop = "72px";
+    n.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, 250);
+}
+let animSnap = null; // { id, patch } = gerakan sebelum diedit
+const animNow = () => ({ anim: draft.anim, delay: clamp(draft.delay, 0, 10, 0), dur: clamp(draft.dur, 0.2, 5, 1) });
+watch(modalOpen, (o) => {
+  if (returnToModal.value) return; // hanya ditutup sebentar untuk memilih foto
+  if (o) {
+    if (arrange.value?.id !== editingId.value) arrange.value = null;
+    const el = page.value?.elements.find((e) => e.id === editingId.value);
+    if (!el || animSnap?.id === el.id) return; // dibuka lagi setelah memilih foto: simpan nilai awal
+    if (editingType.value !== "gallery-slot") animSnap = { id: el.id, patch: { anim: el.anim, delay: el.delay, dur: el.dur } };
+    focusEl(el.id);
+  } else {
+    if (animSnap && !committed) updateElement(current.value, animSnap.id, animSnap.patch);
+    animSnap = null;
+  }
+});
+watch(() => [draft.anim, draft.delay, draft.dur].join("|"), () => {
+  if (!modalOpen.value || !animSnap) return;
+  updateElement(current.value, animSnap.id, animNow());
+  nextTick(() => {
+    const n = nodeOf(animSnap?.id);
+    if (!n) return;
+    for (const a of [n, ...n.querySelectorAll(".animate__animated")]) { a.style.animationName = "none"; void a.offsetWidth; a.style.animationName = ""; }
+  });
+});
+
+const arrEl = computed(() => page.value?.elements.find((e) => e.id === arrange.value?.id));
+function onSlot(ev) {
+  const el = page.value?.elements.find((e) => e.id === ev.id);
+  if (el?.preset !== "free") return openSlotEdit(ev);
+  const sel = ev.slot >= galleryN(el) ? addFreeFrame(el) : ev.slot;
+  if (sel < 0) return;
+  const fresh = arrange.value?.id !== ev.id;
+  arrange.value = { id: ev.id, sel };
+  if (fresh) focusEl(ev.id);
+}
+function onRects({ id, rects }) { updateElement(current.value, id, { pos: rects }); }
+function arrAdd() { const sel = addFreeFrame(arrEl.value); if (sel >= 0) arrange.value = { ...arrange.value, sel }; }
+function arrDel() {
+  const el = arrEl.value, i = arrange.value.sel, n = galleryN(el);
+  if (n <= 1) return;
+  const cut = (a, v) => padTo(a, n, v).filter((_, k) => k !== i);
+  updateElement(current.value, el.id, { photos: cut(el.photos, ""), frames: cut(el.frames, ""), focus: cut(el.focus, ""), zoom: cut(el.zoom, 0), pos: galleryFreeRects(el).filter((_, k) => k !== i) });
+  arrange.value = { id: el.id, sel: 0 };
+}
+function onLayout(v) {
+  onPresetPick(v);
+  if (v !== "free") return;
+  const id = editingId.value;
+  save();
+  arrange.value = { id, sel: 0 };
+  focusEl(id);
+}
+
+function toCanvas() {
+  const id = editingId.value;
+  save();
+  arrange.value = { id, sel: 0 };
+  focusEl(id);
+}
+
+// keyboard HP: panel bawah ikut naik (--kb = tinggi bagian layar yang tertutup keyboard)
+const toast = useToast();
+const syncKb = () => {
+  const v = window.visualViewport;
+  document.documentElement.style.setProperty("--kb", `${Math.max(0, Math.round(window.innerHeight - v.height - v.offsetTop))}px`);
+};
+onMounted(() => { window.visualViewport?.addEventListener("resize", syncKb); window.visualViewport?.addEventListener("scroll", syncKb); });
+onBeforeUnmount(() => {
+  window.visualViewport?.removeEventListener("resize", syncKb);
+  window.visualViewport?.removeEventListener("scroll", syncKb);
+  document.documentElement.style.removeProperty("--kb");
+});
+
 const modalUiBase = {
   content: "w-[calc(100vw-32px)] max-w-[450px] mx-auto my-auto max-h-[85vh] rounded-2xl !bg-white !text-slate-900 ring-1 ring-slate-200",
   title: "!text-[#1a2e45] dark:!text-[#1a2e45]"
@@ -748,14 +840,14 @@ watch(() => (modalOpen.value && liveSnap ? JSON.stringify(livePatch()) : ""), (s
   updateElement(current.value, liveSnap.id, livePatch()); // live: kanvas ikut berubah saat alat digeser
 });
 watch(modalOpen, (o) => {
-  if (o || !liveSnap) return;
+  if (o || returnToModal.value || !liveSnap) return;
   if (!committed) updateElement(current.value, liveSnap.id, liveSnap.patch); // ditutup tanpa Simpan → kembalikan
   liveSnap = null; liveSig = "";
 });
-const modalUi = computed(() => (compactText.value ? {
+const modalUi = computed(() => (compact.value && editingType.value !== "gallery" ? {
   ...modalUiBase,
   overlay: "z-[100010] !bg-transparent",
-  content: "z-[100011] !fixed !top-auto !bottom-0 !left-0 !right-0 !translate-x-0 !translate-y-0 w-full max-w-[640px] !mx-auto !my-0 max-h-[62dvh] !rounded-b-none rounded-t-2xl !bg-white !text-slate-900 ring-1 ring-slate-200 shadow-[0_-8px_30px_rgba(15,23,42,.18)]",
+  content: "z-[100011] !fixed !top-auto !bottom-[var(--kb,0px)] !left-0 !right-0 !translate-x-0 !translate-y-0 w-full max-w-[640px] !mx-auto !my-0 max-h-[62dvh] !rounded-b-none rounded-t-2xl !bg-white !text-slate-900 ring-1 ring-slate-200 shadow-[0_-8px_30px_rgba(15,23,42,.18)]",
   header: "!px-4 !py-2.5 !min-h-0",
   body: "!p-3 !pb-1 overflow-y-auto",
   footer: "!px-3 !py-2.5"
@@ -785,7 +877,7 @@ function togglePanel() {
 </script>
 
 <template>
-  <div ref="rootRef" class="pe-root">
+  <div :style="(modalOpen && compact) || arrange ? { paddingBottom: '65dvh' } : null" ref="rootRef" class="pe-root">
     <!-- MUSIK: pilih lagu di editor → tombol musik muncul di preview & undangan -->
     <div class="pe-music">
       <UIcon name="i-lucide-music" class="pe-music-ico" />
@@ -845,6 +937,7 @@ function togglePanel() {
           <button type="button" class="pe-ico" :class="{ on: !!p.bg?.custom && p.bg?.image === p.bg?.custom }" title="Background halaman" aria-label="Background halaman" @click="bgOpen = true">
             <UIcon name="i-lucide-image" />
           </button>
+          <button type="button" class="pe-ico" title="Putar ulang gerakan" aria-label="Putar ulang gerakan" @click="replay++"><UIcon name="i-lucide-play" /></button>
           <button type="button" class="pe-ico" title="Salin halaman" aria-label="Salin halaman" @click="onDup"><UIcon name="i-lucide-copy" /></button>
           <button type="button" class="pe-ico" title="Hapus halaman" aria-label="Hapus halaman" :disabled="pages.length <= 1" @click="onDel"><UIcon name="i-lucide-trash-2" /></button>
         </div>
@@ -852,8 +945,8 @@ function togglePanel() {
         <div class="pe-stage-area">
           <div class="pe-stage-wrap" :style="{ width: stageW + 'px', height: stageHpx + 'px' }">
             <PageStage
-              :page="p" :scale="scale" :height="stageH" :data="store.undangan" :designer="designer" editable
-              @edit="openEdit" @edit-slot="openSlotEdit" @measure="measuredH = $event" @layer-move="onLayerMove"
+              :key="`${p.id}-${replay}`" :page="p" :scale="scale" :height="stageH" :data="store.undangan" :designer="designer" editable
+              :arrange="arrange" @edit="openEdit" @edit-slot="onSlot" @gallery-rects="onRects" @measure="measuredH = $event" @layer-move="onLayerMove"
             />
           </div>
         </div>
@@ -920,6 +1013,17 @@ function togglePanel() {
     <SectionHtmlViewer v-if="isAdmin" v-model:open="htmlViewOpen" :pages="pages" :current-id="htmlViewId" @apply="onApplyHtml" />
 
     <!-- MODAL EDIT ELEMEN -->
+    <div v-if="arrEl && !modalOpen" class="pe-arr">
+      <p>Geser foto untuk memindahkan, tarik bulatan untuk ukurannya.</p>
+      <div>
+        <button type="button" @click="openSlotEdit({ id: arrange.id, slot: arrange.sel })">Ganti foto</button>
+        <button type="button" @click="arrAdd">+ Foto</button>
+        <button type="button" @click="arrDel">Hapus</button>
+        <button type="button" @click="openEdit(arrange.id)">Lainnya</button>
+        <button type="button" class="ok" @click="arrange = null">Selesai</button>
+      </div>
+    </div>
+
     <UModal v-model:open="modalOpen" :title="modalTitle" :ui="modalUi" :dismissible="!compactText">
       <template #body>
         <div class="em-body">
@@ -1011,21 +1115,9 @@ function togglePanel() {
           <!-- GALERI: susunan, foto, bentuk. Mode "Bebas" & tambah frame ada di "Pengaturan lanjutan" (bawah). -->
           <template v-else-if="editingType === 'gallery'">
             <div class="em-field-lbl">Susunan foto</div>
-            <GalleryLayoutCards :model-value="gFree ? '' : draft.gPreset" @update:model-value="onPresetPick" />
+            <GalleryLayoutCards :model-value="gFree ? '' : draft.gPreset" @update:model-value="onLayout" />
             <template v-if="gFree">
-              <p class="em-hint">Seret frame untuk memindahkan. Tarik titik di sudut frame yang dipilih untuk memperbesar atau memperkecil. Pilih salah satu susunan di atas untuk kembali ke susunan siap pakai.</p>
-              <GalleryFreeCanvas :rects="freeRects" :photos="draft.gPhotos" :frames="freeEffFrames" :frame="draft.gFrame" v-model:selected="freeSel" @update:rects="draft.gPos = $event" />
-              <button type="button" class="em-more" :disabled="gCount() >= 9" @click="freeAdd"><UIcon name="i-lucide-plus" /><span>Tambah frame ({{ gCount() }}/9)</span></button>
-              <div class="em-fsel">
-                <div class="em-field-lbl">Frame {{ freeSel + 1 }} (yang dipilih)</div>
-                <div class="em-gs-act">
-                  <button type="button" class="em-media em-media-lg" @click="pickSlot(freeSel)"><UIcon name="i-lucide-images" /> {{ draft.gPhotos[freeSel] ? "Ganti foto" : "Pilih foto" }}</button>
-                  <button v-if="freeRects.length > 1" type="button" class="em-gs-del em-gs-btn" @click="freeRemove(freeSel)"><UIcon name="i-lucide-trash-2" /> Hapus frame ini</button>
-                </div>
-                <div class="em-field-lbl">Bentuk frame {{ freeSel + 1 }}</div>
-                <GalleryShapeChips :model-value="selFrame" :photo="safeUrl(draft.gPhotos[freeSel] || '')" @update:model-value="setFrameShape(freeSel, $event)" />
-                <button type="button" class="em-more" @click="applyShapeAll(selFrame)"><UIcon name="i-lucide-copy-check" /><span>Pakai bentuk ini untuk semua frame</span></button>
-              </div>
+              <button type="button" class="em-more" @click="toCanvas"><UIcon name="i-lucide-move" /><span>Atur susunan langsung di halaman</span></button>
             </template>
             <div class="em-field-lbl">Foto galeri</div>
             <p class="em-hint">Ketuk kotak untuk memilih foto. Pakai panah untuk mengubah urutan.</p>
@@ -1258,20 +1350,20 @@ function togglePanel() {
           <!-- ANIMASI MASUK + URUTAN (semua elemen) -->
           <div v-if="!compactText" class="em-sep" />
           <div v-if="!compactText" class="em-anim">
-            <div class="em-anim-title"><UIcon name="i-lucide-sparkles" /> Animasi Masuk</div>
+            <div class="em-anim-title"><UIcon name="i-lucide-sparkles" /> Gerakan saat muncul</div>
             <p class="em-sub">Efek saat bagian ini muncul di undangan.</p>
             <label class="em-field">
-              <span class="em-field-lbl">Jenis animasi</span>
+              <span class="em-field-lbl">Jenis gerakan</span>
               <select v-model="draft.anim" class="em-select"><option v-for="a in ENTRANCES" :key="a.value" :value="a.value">{{ a.label }}</option></select>
             </label>
             <div class="em-anim-grid">
               <label class="em-field">
                 <span class="em-field-lbl">Mulai setelah</span>
                 <span class="em-unit"><input v-model.number="draft.delay" type="number" min="0" max="10" step="0.1" class="em-num" /><span>detik</span></span>
-                <small class="em-note">Jeda sebelum animasi mulai</small>
+                <small class="em-note">Jeda sebelum bergerak</small>
               </label>
               <label class="em-field">
-                <span class="em-field-lbl">Lama animasi</span>
+                <span class="em-field-lbl">Lama gerakan</span>
                 <span class="em-unit"><input v-model.number="draft.dur" type="number" min="0.2" max="5" step="0.1" class="em-num" /><span>detik</span></span>
                 <small class="em-note">Makin besar, makin pelan</small>
               </label>
@@ -1288,7 +1380,7 @@ function togglePanel() {
                   <span v-else class="em-pv-text" :style="previewTextStyle">{{ draft.text || "Contoh teks" }}</span>
                 </div>
               </div>
-              <button type="button" class="em-play" @click="demoKey++"><UIcon name="i-lucide-play" /> Lihat animasi</button>
+              <button type="button" class="em-play" @click="demoKey++"><UIcon name="i-lucide-play" /> Lihat gerakan</button>
             </div>
           </div>
           <div v-if="editingType !== 'layer' && !compactText" class="em-row">
@@ -1304,20 +1396,20 @@ function togglePanel() {
           <template v-if="!compactText && (editingType === 'rsvp' || isBoxType || !designer) && editingType !== 'gallery-slot'">
             <div class="em-sep" />
             <div class="em-anim">
-              <div class="em-anim-title"><UIcon name="i-lucide-sparkles" /> Animasi Masuk</div>
+              <div class="em-anim-title"><UIcon name="i-lucide-sparkles" /> Gerakan saat muncul</div>
               <p class="em-sub">Efek saat bagian ini muncul di undangan. Sudah terisi animasi bawaan tema, boleh dibiarkan.</p>
               <label class="em-field">
-                <span class="em-field-lbl">Jenis animasi</span>
+                <span class="em-field-lbl">Jenis gerakan</span>
                 <select v-model="draft.anim" class="em-select"><option v-for="a in ENTRANCES" :key="a.value" :value="a.value">{{ a.label }}</option></select>
               </label>
               <div class="em-anim-grid">
                 <label class="em-field">
                   <span class="em-field-lbl">Mulai setelah</span>
                   <span class="em-unit"><input v-model.number="draft.delay" type="number" min="0" max="10" step="0.1" class="em-num" /><span>detik</span></span>
-                  <small class="em-note">Jeda sebelum animasi mulai</small>
+                  <small class="em-note">Jeda sebelum bergerak</small>
                 </label>
                 <label class="em-field">
-                  <span class="em-field-lbl">Lama animasi</span>
+                  <span class="em-field-lbl">Lama gerakan</span>
                   <span class="em-unit"><input v-model.number="draft.dur" type="number" min="0.2" max="5" step="0.1" class="em-num" /><span>detik</span></span>
                   <small class="em-note">Makin besar, makin pelan</small>
                 </label>
@@ -1334,7 +1426,7 @@ function togglePanel() {
                     <span v-else class="em-pv-text" :style="previewTextStyle">{{ draft.text || "Contoh teks" }}</span>
                   </div>
                 </div>
-                <button type="button" class="em-play" @click="demoKey++"><UIcon name="i-lucide-play" /> Lihat animasi</button>
+                <button type="button" class="em-play" @click="demoKey++"><UIcon name="i-lucide-play" /> Lihat gerakan</button>
               </div>
             </div>
           </template>
@@ -1372,7 +1464,7 @@ function togglePanel() {
       </template>
       <template #footer>
         <div class="em-foot">
-          <button v-if="editingType !== 'gallery-slot'" type="button" class="em-del" :class="{ danger: !designer }" @click="del">{{ designer ? "Delete Element" : "Hapus" }}</button>
+          <button v-if="editingType !== 'gallery-slot'" type="button" class="em-del" :class="{ danger: !designer }" @click="del">Hapus {{ ({ text: "teks", image: "foto", button: "tombol", layer: "dekorasi", rsvp: "RSVP", countdown: "hitung mundur", giftcard: "kartu gift", gallery: "galeri", map: "peta" })[editingType] || "elemen" }} ini</button>
           <button v-if="!designer || editingType === 'gallery-slot' || compactText" type="button" class="em-del" @click="modalOpen = false">Batal</button>
           <button type="button" class="em-save" @click="save">Simpan</button>
         </div>
@@ -1527,4 +1619,9 @@ function togglePanel() {
 .em-fsel { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid #e2e8f0; border-radius: 12px; background: #f8fafc; }
 .em-slot-mv button { width: 34px; height: 34px; }
 .em-slot-x { width: 32px; height: 32px; }
+.pe-arr { position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; background: #fff; box-shadow: 0 -6px 24px rgba(0,0,0,.18); padding: 8px 8px calc(8px + env(safe-area-inset-bottom, 0px)); text-align: center; }
+.pe-arr p { font-size: 12px; color: #475569; margin: 0 0 6px; }
+.pe-arr div { display: flex; gap: 6px; justify-content: center; }
+.pe-arr button { flex: 1; max-width: 120px; min-height: 44px; border-radius: 10px; background: #f1f5f9; color: #1a2e45; font-size: 12px; font-weight: 700; }
+.pe-arr button.ok { background: #1a2e45; color: #fff; }
 </style>
