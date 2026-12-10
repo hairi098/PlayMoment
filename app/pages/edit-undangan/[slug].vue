@@ -2571,10 +2571,18 @@ const temaComponent = computed(
 );
 
 // ── Modal UI config (Nuxt UI)
+// HP (<768px): modal naik dari bawah sebagai bottom sheet (jempol mudah jangkau, keyboard tidak menutupi tombol).
+// Desktop/tablet: tetap dialog di tengah. Tinggi pakai dvh supaya pas dengan toolbar browser HP yang naik-turun.
 const modalUi = {
   overlay: "!z-[100000]",
   content:
-    "!z-[100001] w-[calc(100vw-32px)] max-w-[450px] mx-auto my-auto max-h-[85vh] rounded-2xl !bg-white !text-slate-900 ring-1 ring-slate-200",
+    "!z-[100001] w-[calc(100vw-32px)] max-w-[450px] mx-auto my-auto max-h-[85dvh] rounded-2xl !bg-white !text-slate-900 ring-1 ring-slate-200 " +
+    "max-md:!fixed max-md:!top-auto max-md:!bottom-0 max-md:!left-0 max-md:!right-0 max-md:!translate-x-0 max-md:!translate-y-0 " +
+    "max-md:!w-full max-md:!max-w-none max-md:!mx-0 max-md:!my-0 max-md:max-h-[88dvh] max-md:!rounded-b-none max-md:rounded-t-2xl " +
+    "max-md:shadow-[0_-8px_30px_rgba(15,23,42,.18)]",
+  header: "max-md:!px-4 max-md:!py-3",
+  body: "overflow-y-auto overscroll-contain",
+  footer: "max-md:!pb-[calc(12px+env(safe-area-inset-bottom,0px))]",
   title: "!text-[#1a2e45] dark:!text-[#1a2e45]",
   description: "!text-slate-500 dark:!text-slate-500",
 };
@@ -6149,13 +6157,15 @@ async function simpanPengaturan() {
   width: 100%;
   border: 1.5px solid #e2e8f0;
   border-radius: 10px;
-  padding: 11px 14px;
-  font-size: 13px;
+  padding: 12px 14px;
+  font-size: 16px;
+  line-height: 1.5;
   color: #1a2e45;
   outline: none;
   font-family: inherit;
   resize: vertical;
-  min-height: 80px;
+  min-height: 112px;
+  box-sizing: border-box;
   transition: border-color 0.2s;
 }
 .modal-textarea:focus {
@@ -8452,34 +8462,36 @@ async function simpanPengaturan() {
 }
 
 /* ══ EDITOR VISUAL (Tema 1) ══ */
-.ve-wrap { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 4px 12px 12px; width: 100%; box-sizing: border-box; }
-.ve-tabs { display: flex; gap: 6px; background: #eef7f6; padding: 4px; border-radius: 999px; width: min(100%, 480px); }
-.ve-tab { flex: 1; border: 0; background: transparent; padding: 9px 12px; border-radius: 999px; font-weight: 700; font-size: 13px; color: #4b6b68; cursor: pointer; }
+.ve-wrap { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 4px 12px 16px; width: 100%; box-sizing: border-box; }
+/* tab Cover / Isi Undangan menempel di bawah topbar → bisa pindah halaman tanpa scroll balik ke atas */
+.ve-tabs { position: sticky; top: 54px; z-index: 6; display: flex; gap: 6px; background: #eef7f6; padding: 4px; border-radius: 999px; width: min(100%, 480px); box-shadow: 0 0 0 6px #f5f7fa, 0 4px 14px rgba(15, 23, 42, .08); }
+.ve-tab { flex: 1; min-height: 44px; border: 0; background: transparent; padding: 9px 12px; border-radius: 999px; font-weight: 700; font-size: 14px; color: #4b6b68; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .ve-tab-on { background: #7ecec4; color: #1a2e45; box-shadow: 0 2px 8px rgba(126, 206, 196, 0.4); }
-.ve-hint { margin: 0; font-size: 12px; color: #6b7c7a; text-align: center; max-width: 480px; }
+.ve-hint { margin: 0; font-size: 13px; line-height: 1.5; color: #5b6b69; text-align: center; max-width: 480px; padding: 0 4px; }
 /* kanvas penuh seperti editor tipe halaman (bukan bingkai ponsel): lebar mengikuti layar, maks 480px */
 /* tombol kanan atas (lampu, musik, contact) di editor: turunkan agar tidak terlalu tinggi / menempel tepi atas kanvas */
 .ve-phone :deep(.right-btns) { top: 9%; }
 .ve-phone :deep(.light-notif-card) { top: calc(9% + clamp(20px, 2.75dvh, 40px) - 18px); }
 .ve-phone { position: relative; isolation: isolate; z-index: 0; width: 100%; max-width: 480px; aspect-ratio: 9 / 16; border-radius: 22px; overflow: hidden; background: #1a1a2e; }
-.ve-chips { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; width: min(100%, 480px); }
-.ve-chips-label { font-size: 12px; color: #6b7c7a; }
+.ve-chips { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; width: min(100%, 480px); }
+.ve-chips-label { font-size: 12.5px; color: #6b7c7a; }
 .ve-chip-on { background: #7ecec4 !important; color: #fff !important; }
 .ve-toggle-panel { width: min(100%, 480px); background: #fff; border: 1.5px solid #e5e7eb; border-radius: 14px; padding: 10px 14px; margin-top: 4px; }
 .ve-toggle-note { font-size: 11.5px; color: #6b7c7a; margin: 0 0 6px; }
-.ve-toggle-row { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-top: 1px solid #f1f5f4; }
+.ve-toggle-row { display: flex; align-items: center; justify-content: space-between; min-height: 48px; padding: 6px 0; border-top: 1px solid #f1f5f4; }
 .ve-toggle-row:first-of-type { border-top: none; }
-.ve-toggle-name { font-size: 13px; font-weight: 600; color: #1f2937; }
+.ve-toggle-name { font-size: 14px; font-weight: 600; color: #1f2937; }
 .ve-toggle-off .ve-toggle-name { color: #9ca3af; text-decoration: line-through; }
-.ve-chip { border: 1px solid #cfe9e5; background: #fff; color: #1a2e45; border-radius: 999px; padding: 7px 14px; font-size: 12.5px; font-weight: 700; cursor: pointer; transition: background .15s, border-color .15s; }
+.ve-chip { min-height: 44px; border: 1px solid #cfe9e5; background: #fff; color: #1a2e45; border-radius: 999px; padding: 8px 16px; font-size: 13.5px; font-weight: 700; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background .15s, border-color .15s; }
+.ve-chip:active { transform: scale(.97); }
 .ve-chip:hover { background: #f0faf9; border-color: #7ecec4; }
 .ve-link { border: 0; background: transparent; color: #6b7c7a; font-size: 12px; text-decoration: underline; cursor: pointer; }
-.ve-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid #cfe9e5; background: #fff; color: #1a2e45; border-radius: 12px; padding: 10px 18px; font-size: 13px; font-weight: 700; cursor: pointer; box-shadow: 0 1px 3px rgba(15, 23, 42, .06); transition: background .15s, border-color .15s, box-shadow .15s; }
+.ve-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; border: 1px solid #cfe9e5; background: #fff; color: #1a2e45; border-radius: 12px; padding: 10px 18px; font-size: 14px; font-weight: 700; cursor: pointer; box-shadow: 0 1px 3px rgba(15, 23, 42, .06); transition: background .15s, border-color .15s, box-shadow .15s; }
 .ve-btn:hover { background: #f0faf9; border-color: #7ecec4; box-shadow: 0 3px 10px rgba(126, 206, 196, .25); }
 .ve-btn:active { transform: scale(.98); }
 .ve-list-head { display: flex; justify-content: center; padding: 8px 16px; }
 /* Custom Colors: tombol di bawah tampilan visual */
-.ve-colorbar { display: flex; align-items: center; gap: 12px; width: min(100%, 480px); padding: 12px 14px; border: 1.5px solid #cfe9e5; border-radius: 14px; background: #fff; color: #1a2e45; text-align: left; cursor: pointer; box-shadow: 0 1px 3px rgba(15, 23, 42, .06); transition: border-color .15s, box-shadow .15s, background .15s; }
+.ve-colorbar { display: flex; align-items: center; gap: 12px; width: min(100%, 480px); min-height: 56px; padding: 12px 14px; border: 1.5px solid #cfe9e5; border-radius: 14px; background: #fff; color: #1a2e45; text-align: left; cursor: pointer; box-shadow: 0 1px 3px rgba(15, 23, 42, .06); transition: border-color .15s, box-shadow .15s, background .15s; }
 .ve-colorbar:hover { border-color: #7ecec4; background: #f8fffe; box-shadow: 0 3px 10px rgba(126, 206, 196, .25); }
 .ve-colorbar-flat { width: 100%; margin-bottom: 12px; }
 .ve-colorbar-dots { display: inline-flex; flex-shrink: 0; }
@@ -8487,9 +8499,13 @@ async function simpanPengaturan() {
 .ve-colorbar-dots i:first-child { margin-left: 0; }
 .ve-colorbar-dots i.off { background: repeating-linear-gradient(45deg, #e2e8f0 0 3px, #f8fafc 3px 6px); }
 .ve-colorbar-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-.ve-colorbar-txt b { font-size: 13.5px; }
-.ve-colorbar-txt small { font-size: 11.5px; color: #64748b; }
+.ve-colorbar-txt b { font-size: 14px; }
+.ve-colorbar-txt small { font-size: 12px; color: #64748b; }
 .ve-colorbar-note { width: min(100%, 480px); box-sizing: border-box; margin-top: 0; }
+@media (max-width: 767px) {
+  .ve-wrap { padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
+  .ve-tabs { top: 50px; }
+}
 
 </style>
 
