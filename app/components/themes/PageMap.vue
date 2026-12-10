@@ -20,7 +20,19 @@ const live = computed(() => !!src.value && !props.thumb);
 
 const unlocked = ref(false);
 const rootStyle = computed(() => ({ fontFamily: props.el.font, color: props.el.color || "#4a3a3a" }));
-const btnStyle = computed(() => ({ background: props.el.bg || "#b76b78", fontFamily: props.el.font }));
+const btnStyle = computed(() => ({
+  background: props.el.bg || "#b76b78", fontFamily: props.el.linkFont || props.el.font,
+  fontSize: (Number(props.el.linkSize) || 13.5) + "px", color: props.el.linkColor || "#fff",
+  fontWeight: props.el.linkBold ? 700 : 600, fontStyle: props.el.linkItalic ? "italic" : "normal"
+}));
+// gaya teks nama tempat & alamat (diatur lewat editor teks: capFont, capSize, capColor, capBold, capItalic, capAlign)
+const capSize = computed(() => Math.min(60, Math.max(8, Number(props.el.capSize) || 15)));
+const capStyle = computed(() => ({
+  fontFamily: props.el.capFont || undefined, color: props.el.capColor || undefined,
+  textAlign: props.el.capAlign || "center", fontStyle: props.el.capItalic ? "italic" : "normal"
+}));
+const nameStyle = computed(() => ({ fontSize: capSize.value + "px", fontWeight: props.el.capBold ? 700 : 600 }));
+const addrStyle = computed(() => ({ fontSize: Math.round(capSize.value * 0.83 * 10) / 10 + "px", fontWeight: props.el.capBold ? 700 : 400 }));
 </script>
 
 <template>
@@ -59,11 +71,19 @@ const btnStyle = computed(() => ({ background: props.el.bg || "#b76b78", fontFam
       </button>
     </div>
 
-    <div v-if="el.caption !== false && (el.name || el.address)" class="pm-cap">
-      <div v-if="el.name" class="pm-name">{{ el.name }}</div>
-      <div v-if="el.address" class="pm-addr">{{ el.address }}</div>
+    <!-- Tombol "Atur Lokasi" tepat di bawah peta (khusus editor) -->
+    <div v-if="editable && !thumb" class="pm-set" data-part="loc">Atur Lokasi</div>
+
+    <!-- Nama tempat & alamat: diedit lewat editor teks sendiri (data-part="cap") -->
+    <div v-if="el.caption !== false && (el.name || el.address || (editable && !thumb))" class="pm-cap" data-part="cap" :style="capStyle">
+      <template v-if="el.name || el.address">
+        <div v-if="el.name" class="pm-name" :style="nameStyle">{{ el.name }}</div>
+        <div v-if="el.address" class="pm-addr" :style="addrStyle">{{ el.address }}</div>
+      </template>
+      <div v-else class="pm-addr">Ketuk untuk isi nama tempat &amp; alamat</div>
     </div>
 
+    <!-- Tombol petunjuk arah: diedit lewat editor teks sendiri (data-part="btn") -->
     <a
       v-if="el.link !== false && href && !editable && !thumb"
       class="pm-link"
@@ -72,15 +92,16 @@ const btnStyle = computed(() => ({ background: props.el.bg || "#b76b78", fontFam
       rel="noopener noreferrer"
       :style="btnStyle"
     >{{ el.linkLabel || "Petunjuk Arah" }}</a>
-    <span v-else-if="el.link !== false && (editable || thumb)" class="pm-link" :style="btnStyle">{{ el.linkLabel || "Petunjuk Arah" }}</span>
-
-    <div v-if="editable && !thumb" class="pm-set">Atur Lokasi</div>
+    <span v-else-if="el.link !== false && (editable || thumb)" class="pm-link" data-part="btn" :style="btnStyle">{{ el.linkLabel || "Petunjuk Arah" }}</span>
   </div>
 </template>
 
 <style scoped>
 .pm-root { width: 100%; text-align: center; }
 .pm-root.editable { pointer-events: none; }
+.pm-root.editable .pm-set, .pm-root.editable .pm-cap, .pm-root.editable .pm-link { pointer-events: auto; cursor: pointer; }
+.pm-root.editable .pm-cap { outline: 1.5px dashed transparent; outline-offset: 3px; border-radius: 6px; }
+.pm-root.editable .pm-cap:hover { outline-color: #ff5a00; }
 .pm-frame { position: relative; width: 100%; border-radius: 14px; overflow: hidden; background: #e9eef0; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12); }
 .pm-iframe { width: 100%; height: 100%; border: 0; display: block; }
 .pm-fake { width: 100%; height: 100%; position: relative; }
@@ -93,5 +114,5 @@ const btnStyle = computed(() => ({ background: props.el.bg || "#b76b78", fontFam
 .pm-name { font-size: 15px; font-weight: 700; }
 .pm-addr { font-size: 12.5px; opacity: 0.9; white-space: pre-wrap; word-break: break-word; }
 .pm-link { display: inline-block; margin-top: 12px; padding: 9px 24px; border-radius: 999px; color: #fff; font-size: 13.5px; font-weight: 600; text-decoration: none; }
-.pm-set { margin-top: 10px; text-align: center; font: 600 12px sans-serif; color: #fff; background: #ff5a00; border-radius: 7px; padding: 9px 12px; }
+.pm-set { margin: 10px 0 0; text-align: center; font: 600 12px sans-serif; color: #fff; background: #ff5a00; border-radius: 7px; padding: 9px 12px; }
 </style>

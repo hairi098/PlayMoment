@@ -7,13 +7,14 @@ import EditToolBar from "~/components/editor/EditToolBar.vue";
 import FontField from "~/components/editor/FontField.vue";
 import ColorSwatches from "~/components/editor/ColorSwatches.vue";
 import TextEffectField from "~/components/editor/TextEffectField.vue";
-import { ENTRANCES } from "~/utils/page-defaults";
+import AnimPicker from "~/components/editor/AnimPicker.vue";
 
 const props = defineProps({
   draft: { type: Object, required: true },
   designer: { type: Boolean, default: false },
   locked: { type: Boolean, default: false }, // teks gabungan beberapa data → isi tidak bisa diubah di sini
-  bound: { type: Boolean, default: false }
+  bound: { type: Boolean, default: false },
+  withBg: { type: Boolean, default: false } // tombol peta: tambah pilihan warna latar tombol
 });
 const emit = defineEmits(["move"]);
 const tool = defineModel("tool", { type: String, default: "font" });
@@ -72,7 +73,10 @@ const mt = computed({
       </template>
 
       <!-- WARNA -->
-      <ColorSwatches v-else-if="tool === 'warna'" v-model="draft.color" label="Warna teks" title="Pilih Warna Teks" />
+      <template v-else-if="tool === 'warna'">
+        <ColorSwatches v-model="draft.color" label="Warna teks" title="Pilih Warna Teks" />
+        <ColorSwatches v-if="withBg" v-model="draft.bg" label="Warna tombol" title="Pilih Warna Tombol" default-value="#b76b78" />
+      </template>
 
       <!-- GAYA -->
       <template v-else-if="tool === 'gaya'">
@@ -100,10 +104,7 @@ const mt = computed({
 
       <!-- ANIMASI -->
       <template v-else-if="tool === 'anim'">
-        <label class="ts-field">
-          <span class="ts-lbl">Animasi masuk</span>
-          <select v-model="draft.anim" class="ts-select"><option v-for="a in ENTRANCES" :key="a.value" :value="a.value">{{ a.label }}</option></select>
-        </label>
+        <AnimPicker v-model="draft.anim" :dur="Number(draft.dur) || 1" />
         <div class="ts-two">
           <label class="ts-field">
             <span class="ts-lbl">Mulai setelah (detik)</span>

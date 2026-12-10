@@ -10,6 +10,7 @@ import ColorField from "~/components/editor/ColorField.vue";
 import FontField from "~/components/editor/FontField.vue";
 import TextEffectField from "~/components/editor/TextEffectField.vue";
 import TextToolSheet from "~/components/editor/TextToolSheet.vue";
+import AnimPicker from "~/components/editor/AnimPicker.vue";
 import CurvedText from "~/components/themes/CurvedText.vue";
 import { fxStyle, isCurved, FX_KEYS } from "~/utils/text-fx";
 import GalleryFramePicker from "~/components/editor/GalleryFramePicker.vue";
@@ -959,10 +960,7 @@ defineExpose({ openEdit, openSlotEdit });
             <div v-if="!compactText" class="em-anim">
               <div class="em-anim-title"><UIcon name="i-lucide-sparkles" /> Gerakan saat muncul</div>
               <p class="em-sub">Efek saat bagian ini muncul di undangan.</p>
-              <label class="em-field">
-                <span class="em-field-lbl">Jenis gerakan</span>
-                <select v-model="draft.anim" class="em-select"><option v-for="a in ENTRANCES" :key="a.value" :value="a.value">{{ a.label }}</option></select>
-              </label>
+              <AnimPicker v-model="draft.anim" :dur="Number(draft.dur) || 1" />
               <div class="em-anim-grid">
                 <label class="em-field">
                   <span class="em-field-lbl">Mulai setelah</span>
@@ -1005,10 +1003,7 @@ defineExpose({ openEdit, openSlotEdit });
               <div class="em-anim">
                 <div class="em-anim-title"><UIcon name="i-lucide-sparkles" /> Gerakan saat muncul</div>
                 <p class="em-sub">{{ editingType === 'gallery-slot' ? 'Animasi foto galeri: foto muncul bergantian dengan efek ini (berlaku untuk semua foto di galeri).' : 'Efek saat bagian ini muncul di undangan. Sudah terisi animasi bawaan tema, boleh dibiarkan.' }}</p>
-                <label class="em-field">
-                  <span class="em-field-lbl">Jenis gerakan</span>
-                  <select v-model="draft.anim" class="em-select"><option v-for="a in ENTRANCES" :key="a.value" :value="a.value">{{ a.label }}</option></select>
-                </label>
+                <AnimPicker v-model="draft.anim" :dur="Number(draft.dur) || 1" />
                 <div class="em-anim-grid">
                   <label class="em-field">
                     <span class="em-field-lbl">Mulai setelah</span>

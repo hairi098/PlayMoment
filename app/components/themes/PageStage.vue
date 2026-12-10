@@ -323,7 +323,7 @@ const showBtn = (el) => props.editable || el.action === "next" || !!buttonHref(e
             <PageGiftCard :el="el" :editable="editable" />
           </div>
           <div v-else-if="el.type === 'map'" class="ps-box" :data-eid="el.id" :class="[{ editable }, animCls(el)]" :style="rsvpWrapStyle(el)"
-            @click="editable && emit('edit', el.id)">
+            @click="editable && emit('edit', el.id, ($event.target.closest?.('[data-part]')?.dataset?.part) || '')">
             <PageMap :el="el" :editable="editable" :thumb="thumb" />
           </div>
           <div v-else-if="el.type === 'gallery'" class="ps-box" :data-eid="el.id" :class="[{ editable }]" :style="{ marginTop: `${el.mt || 0}px` }"
