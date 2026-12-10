@@ -1660,7 +1660,6 @@ function togglePanel() {
               <input v-if="draft.action === 'wa'" v-model="draft.url" type="tel" class="em-input" placeholder="Nomor WhatsApp, mis. 0812xxxx" />
               </div>
               <div v-show="tabOn('gaya')" class="em-grp">
-                <div class="em-btnpv"><span class="em-pv-btn" :style="previewBtnStyle">{{ draft.label || "Tombol" }}</span></div>
                 <ColorSwatches v-model="draft.bg" label="Warna tombol" title="Pilih Warna Tombol" default-value="#96483e" :swatches="BTN_SWATCHES" />
                 <ColorSwatches v-model="draft.color" label="Warna teks tombol" title="Pilih Warna Teks Tombol" default-value="#ffffff" />
               </div>
@@ -1736,7 +1735,6 @@ function togglePanel() {
             <input v-if="draft.action === 'wa'" v-model="draft.url" type="tel" class="em-input" placeholder="Nomor WhatsApp, mis. 0812xxxx" />
             </div>
             <div v-show="tabOn('gaya')" class="em-grp">
-              <div class="em-btnpv"><span class="em-pv-btn" :style="previewBtnStyle">{{ draft.label || "Tombol" }}</span></div>
               <ColorSwatches v-model="draft.bg" label="Warna tombol" title="Pilih Warna Tombol" default-value="#96483e" :swatches="BTN_SWATCHES" />
               <ColorSwatches v-model="draft.color" label="Warna teks tombol" title="Pilih Warna Teks Tombol" default-value="#ffffff" />
             <div class="em-row">
@@ -1954,7 +1952,6 @@ function togglePanel() {
 /* modal */
 .em-body { display: flex; flex-direction: column; gap: 14px; padding: 4px 2px; color: #1a2e45; }
 .em-grp { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-.em-btnpv { display: flex; justify-content: center; padding: 14px; border-radius: 12px; background: repeating-conic-gradient(#eef0f3 0% 25%, #fff 0% 50%) 50% / 14px 14px; }
 .em-grp > .em-select { flex: none; width: 100%; max-width: 100%; }
 .em-footwrap { display: flex; flex-direction: column; gap: 8px; width: 100%; min-width: 0; }
 .em-text { width: 100%; border: 1px solid #cbd5e1; border-radius: 10px; padding: 10px 12px; font-size: 14px; line-height: 1.5; resize: vertical; color: #1a2e45; background: #fff; }
