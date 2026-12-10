@@ -5,7 +5,7 @@
 import { computed, ref } from "vue";
 import { GALLERY_PRESETS } from "~/utils/page-defaults";
 
-const props = defineProps({ modelValue: { type: String, default: "" } });
+const props = defineProps({ modelValue: { type: String, default: "" }, inline: { type: Boolean, default: false } }); // inline = deretan layout langsung tampil (tanpa modal)
 const emit = defineEmits(["update:modelValue"]);
 const open = ref(false);
 // Modal ini dibuka dari DALAM modal edit elemen (z-[100011]) → harus lebih tinggi supaya tidak tertimpa
@@ -37,7 +37,13 @@ function choose(v) {
 </script>
 
 <template>
-  <div>
+  <div v-if="inline" class="lc-row" role="radiogroup" aria-label="Layout galeri">
+    <button v-for="p in items" :key="p.value" type="button" class="lc-card lc-mini-card" :class="{ on: modelValue === p.value }" role="radio" :aria-checked="modelValue === p.value" @click="emit('update:modelValue', p.value)">
+      <span class="lc-stage xs"><span class="lc-mini" :style="p.style"><i v-for="(s, k) in p.cells" :key="k" :style="s" /></span></span>
+      <span class="lc-lbl">{{ p.label }}</span>
+    </button>
+  </div>
+  <div v-else>
     <button type="button" class="lc-current" aria-haspopup="dialog" @click="open = true">
       <span class="lc-stage sm">
         <span v-if="current" class="lc-mini" :style="current.style"><i v-for="(s, k) in current.cells" :key="k" :style="s" /></span>
@@ -75,6 +81,9 @@ function choose(v) {
 .lc-mini { display: grid; gap: 2px; }
 .lc-mini i { display: block; background: #94a3b8; border-radius: 2px; min-width: 0; min-height: 0; }
 .lc-current .lc-mini i, .lc-card.on .lc-mini i { background: #0f766e; }
+.lc-row { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 6px; scroll-snap-type: x proximity; }
+.lc-mini-card { flex: 0 0 74px; scroll-snap-align: start; padding: 6px 4px 5px; gap: 4px; }
+.lc-stage.xs { width: 52px; height: 52px; }
 .lc-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .lc-card { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; min-height: 44px; padding: 10px 6px 8px; border: 1.5px solid #e2e8f0; border-radius: 12px; background: #fff; color: #1a2e45; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: border-color .15s, background .15s; }
 .lc-card.on { border-color: #7ecec4; background: #e6f4f1; box-shadow: 0 0 0 2px rgba(126, 206, 196, .35); }

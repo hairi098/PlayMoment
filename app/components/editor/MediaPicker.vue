@@ -70,11 +70,12 @@ async function onUpload(e) {
   } finally {
     uploading.value = false;
   }
+  if (!props.multiple && files.length === 1 && selected.value && !err.value) confirm();
 }
 const isSel = (url) => (props.multiple ? selectedMany.value.includes(url) : selected.value === url);
 const selCount = computed(() => (props.multiple ? selectedMany.value.length : selected.value ? 1 : 0));
 function pick(url) {
-  if (!props.multiple) { selected.value = url; return; }
+  if (!props.multiple) { selected.value = url; confirm(); return; } // satu foto: ketuk langsung dipakai, tanpa tombol konfirmasi
   err.value = "";
   if (selectedMany.value.includes(url)) { selectedMany.value = selectedMany.value.filter((u) => u !== url); return; }
   if (props.max && selectedMany.value.length >= props.max) { err.value = `Maksimal ${props.max} foto.`; return; }
@@ -139,6 +140,7 @@ const modalUi = {
             <p v-if="!filteredAssets.length" class="mp-empty">Belum ada asset.</p>
           </div>
         </div>
+        <p v-if="!multiple" class="mp-hint">Ketuk foto untuk langsung memakainya</p>
         <p v-if="multiple" class="mp-hint">{{ selectedMany.length ? `${selectedMany.length} foto dipilih${max ? ` (maks. ${max})` : ""}` : `Pilih satu atau lebih foto${max ? ` (maks. ${max})` : ""} — bisa langsung banyak sekaligus` }}</p>
         <p v-if="err" class="mp-err">{{ err }}</p>
       </div>
@@ -146,7 +148,7 @@ const modalUi = {
     <template #footer>
       <div class="mp-foot">
         <button type="button" class="mp-cancel" @click="open = false">Batal</button>
-        <button type="button" class="mp-ok" :disabled="!selCount" @click="confirm">{{ multiple && selCount > 1 ? `Pilih ${selCount} Foto` : "Pilih Foto" }}</button>
+        <button v-if="multiple" type="button" class="mp-ok" :disabled="!selCount" @click="confirm">{{ multiple && selCount > 1 ? `Pilih ${selCount} Foto` : "Pilih Foto" }}</button>
       </div>
     </template>
   </UModal>

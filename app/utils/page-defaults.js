@@ -361,7 +361,20 @@ export const GALLERY_FRAMES = [
   { label: "Daun", value: "leaf" },
   { label: "Organik", value: "blob" },
   { label: "Hati", value: "heart" },
-  { label: "Segi enam", value: "hex" }
+  { label: "Segi enam", value: "hex" },
+  { label: "Lengkung bawah", value: "archdown" },
+  { label: "Belah ketupat", value: "diamond" },
+  { label: "Segi delapan", value: "octagon" },
+  { label: "Segi lima", value: "pentagon" },
+  { label: "Bintang", value: "star" },
+  { label: "Bunga", value: "flower" },
+  { label: "Tetesan", value: "drop" },
+  { label: "Daun miring", value: "leaf2" },
+  { label: "Sudut potong", value: "cut" },
+  { label: "Emas oval", value: "goldoval" },
+  { label: "Garis ganda bulat", value: "doubleround" },
+  { label: "Bulat + bayangan", value: "shadowround" },
+  { label: "Bingkai putih tebal", value: "whiteb" }
 ];
 export const galleryRatio = (frame) => (GALLERY_FRAMES.find((f) => f.value === frame) || {}).ratio || null;
 // Posisi frame di dalam kotak layout (baris: t/c/b, kolom: l/c/r) → [align-items, justify-content]
@@ -385,10 +398,20 @@ export function galleryFreeRects(el) {
     const r = galleryRatio((el.frames || [])[i] || el.frame || "round");
     const w = _cl(raw.w, 14, 100, 44);
     const h = r ? (w * r[1]) / r[0] : _cl(raw.h, 8, 200, w);
-    return { x: _cl(raw.x, 0, 100 - w, 0), y: _cl(raw.y, 0, 300, 0), w, h };
+    // rot = putaran frame dalam derajat (-180..180); hanya ada kalau pernah diputar
+    const rot = typeof raw.rot === "number" && Number.isFinite(raw.rot) ? _cl(raw.rot, -180, 180, 0) : null;
+    return { x: _cl(raw.x, 0, 100 - w, 0), y: _cl(raw.y, 0, 300, 0), w, h, ...(rot === null ? {} : { rot }) };
   });
 }
-export const galleryFreeHeight = (rects) => Math.max(36, ...rects.map((r) => r.y + r.h)) + 2;
+// tinggi kanvas = tepi bawah terjauh; frame yang diputar dihitung dari kotak pembatasnya
+export const galleryFreeHeight = (rects) =>
+  Math.max(
+    36,
+    ...rects.map((r) => {
+      const t = ((Number(r.rot) || 0) * Math.PI) / 180;
+      return r.y + r.h / 2 + (r.w * Math.abs(Math.sin(t)) + r.h * Math.abs(Math.cos(t))) / 2;
+    })
+  ) + 2;
 // letak untuk frame baru: di DEKAT frame acuan (anchor; bawaan = frame terakhir), dicoba kanan → bawah → kiri → atas,
 // ukurannya mengikuti frame acuan. Kalau tidak muat, dicari kotak kosong pertama (urutan grid 2 kolom).
 export function freeNextRect(rects, anchor) {

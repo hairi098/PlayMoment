@@ -164,8 +164,8 @@ function openEdit(id) {
   }
   liveSnap = null; liveSig = ""; committed = false;
   if (compact.value && editingType.value === "text") {
-    liveSnap = { id, patch: Object.fromEntries(LIVE_KEYS.map((k) => [k, el[k]])) };
-    liveSig = JSON.stringify(livePatch());
+    liveSnap = { id, patch: Object.fromEntries(LIVE_KEYS.map((k) => [k, el[k]])), bound: editBound.value, boundVal: editBound.value ? store.undangan[editBound.value] : undefined };
+    liveSig = JSON.stringify(livePatch()) + "|" + (editBound.value ? draft.text : "");
     tool.value = "font";
   }
   modalOpen.value = true;
@@ -232,7 +232,7 @@ function save() {
     const photos = Array.from({ length: n }, (_, i) => goodUrl(draft.gPhotos?.[i]));
     // pilih bentuk di sini = berlaku untuk semua foto (bentuk khusus per foto direset); kalau bentuk tidak diubah, pilihan per foto dipertahankan
     const frames = draft.gFrame !== draft.gFrameOrig ? [] : (draft.gFrames || []).slice(0, n);
-    const patch = { preset: draft.gPreset, frame: draft.gFrame, frames, photos, align: draft.gAlign || "c", focus: (draft.gFocus || []).slice(0, n), zoom: (draft.gZooms || []).slice(0, n), pos: gFree.value ? galleryFreeRects({ photos, frames, frame: draft.gFrame, pos: draft.gPos }).map((r) => ({ x: Math.round(r.x * 10) / 10, y: Math.round(r.y * 10) / 10, w: Math.round(r.w * 10) / 10, h: Math.round(r.h * 10) / 10 })) : [], ...animPatch };
+    const patch = { preset: draft.gPreset, frame: draft.gFrame, frames, photos, align: draft.gAlign || "c", focus: (draft.gFocus || []).slice(0, n), zoom: (draft.gZooms || []).slice(0, n), pos: gFree.value ? galleryFreeRects({ photos, frames, frame: draft.gFrame, pos: draft.gPos }).map((r) => ({ x: Math.round(r.x * 10) / 10, y: Math.round(r.y * 10) / 10, w: Math.round(r.w * 10) / 10, h: Math.round(r.h * 10) / 10, ...(typeof r.rot === "number" ? { rot: r.rot } : {}) })) : [], ...animPatch };
     if (props.designer) patch.mt = clamp(draft.mt, 0, 300, 0);
     updateElement(current.value, editingId.value, patch);
     modalOpen.value = false;
@@ -581,19 +581,21 @@ const _syncMq = () => { compact.value = !!_mq?.matches; };
 onMounted(() => { _mq = window.matchMedia("(max-width: 1023px)"); _syncMq(); _mq.addEventListener("change", _syncMq); });
 onBeforeUnmount(() => _mq?.removeEventListener("change", _syncMq));
 const compactText = computed(() => compact.value && editingType.value === "text");
-const LIVE_KEYS = ["font", "size", "color", "bold", "italic", "align", ...FX_KEYS];
+const LIVE_KEYS = ["text", "font", "size", "color", "bold", "italic", "align", ...FX_KEYS];
 let liveSnap = null; // { id, patch } = gaya elemen sebelum diedit (untuk dibatalkan)
 let liveSig = "";
 let committed = false;
-const livePatch = () => ({ font: draft.font, size: clamp(draft.size, 8, 120, 16), color: draft.color, bold: draft.bold, italic: draft.italic, align: draft.align, ...fxPatch(), ...(props.designer ? { mt: clamp(draft.mt, 0, 300, 0) } : {}) });
-watch(() => (modalOpen.value && liveSnap ? JSON.stringify(livePatch()) : ""), (sig) => {
+const liveText = () => (editLocked.value || editBound.value ? {} : { text: draft.text });
+const livePatch = () => ({ ...liveText(), font: draft.font, size: clamp(draft.size, 8, 120, 16), color: draft.color, bold: draft.bold, italic: draft.italic, align: draft.align, ...fxPatch(), ...(props.designer ? { mt: clamp(draft.mt, 0, 300, 0) } : {}) });
+watch(() => (modalOpen.value && liveSnap ? JSON.stringify(livePatch()) + "|" + (editBound.value ? draft.text : "") : ""), (sig) => {
   if (!sig || !liveSnap || sig === liveSig) return;
   liveSig = sig;
   updateElement(current.value, liveSnap.id, livePatch()); // live: kanvas ikut berubah saat alat digeser
+  if (editBound.value && !editLocked.value) store.undangan[editBound.value] = draft.text; // teks terikat data → ikut live
 });
 watch(modalOpen, (o) => {
   if (o || !liveSnap) return;
-  if (!committed) updateElement(current.value, liveSnap.id, liveSnap.patch); // ditutup tanpa Simpan → kembalikan
+  if (!committed) { updateElement(current.value, liveSnap.id, liveSnap.patch); if (liveSnap.bound) store.undangan[liveSnap.bound] = liveSnap.boundVal; } // ditutup tanpa Simpan → kembalikan
   liveSnap = null; liveSig = "";
 });
 const modalUi = computed(() => (compactText.value ? {
@@ -601,7 +603,7 @@ const modalUi = computed(() => (compactText.value ? {
   overlay: "z-[100010] !bg-transparent",
   content: "z-[100011] !fixed !top-auto !bottom-0 !left-0 !right-0 !translate-x-0 !translate-y-0 w-full max-w-[640px] !mx-auto !my-0 max-h-[62dvh] !rounded-b-none rounded-t-2xl !bg-white !text-slate-900 ring-1 ring-slate-200 shadow-[0_-8px_30px_rgba(15,23,42,.18)]",
   header: "!px-4 !py-2.5 !min-h-0",
-  body: "!p-3 !pb-1 overflow-y-auto",
+  body: "!p-3 !pb-1 overflow-y-auto overscroll-contain",
   footer: "!px-3 !py-2.5"
 } : modalUiBase));
 
@@ -613,7 +615,7 @@ defineExpose({ openEdit, openSlotEdit });
 <template>
   <div class="pem-root">
       <!-- MODAL EDIT ELEMEN -->
-      <UModal v-model:open="modalOpen" :title="modalTitle" :ui="modalUi" :dismissible="!compactText">
+      <UModal v-model:open="modalOpen" :title="modalTitle" :ui="modalUi" :modal="!compactText" :overlay="!compactText" :dismissible="!compactText">
         <template #body>
           <div class="em-body">
             <!-- RSVP (user & desainer) -->
@@ -1119,6 +1121,8 @@ defineExpose({ openEdit, openSlotEdit });
 .em-preview { display: flex; flex-direction: column; gap: 10px; padding-top: 10px; border-top: 1px dashed #cbd5e1; }
 .em-preview-stage { min-height: 120px; display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 12px; border-radius: 10px; background: #fff; border: 1px solid #e2e8f0; }
 .em-preview-stage.dark { background: #475569; border-color: #475569; }
+/* HP/tablet: gerakan langsung terlihat di halaman → kotak pratinjau di panel tidak perlu */
+@media (max-width: 1023px) { .em-preview { display: none; } }
 .em-pv { max-width: 100%; display: flex; justify-content: center; }
 .em-pv-img { display: block; }
 .em-crop { position: relative; margin: 0 auto; overflow: hidden; border-radius: 14px; background: #e2e8f0; border: 1px solid #e2e8f0; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }

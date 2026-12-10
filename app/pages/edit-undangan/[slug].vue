@@ -941,7 +941,7 @@
         </div>
       </div>
       <!-- ── EDITOR TIPE HALAMAN (Tema 2): menggantikan daftar section ── -->
-      <PageEditor v-else-if="isPageType && !pageLoading" @musik="musikOpen = true" />
+      <PageEditor v-else-if="isPageType && !pageLoading" ref="pageEditorRef" @musik="musikOpen = true" @persist="onPagePersist" />
 
       <!-- ══ PENGATURAN UNDANGAN — di bawah editor, supaya jelas mana area edit & mana pengaturan ══ -->
       <div class="ep-set-head">
@@ -1235,6 +1235,9 @@
       </div>
     </div>
     <!-- /ep-body -->
+
+    <!-- ══ BOTTOM NAV EDITOR (mobile) ══ -->
+    <NavEditorBottom v-if="!pageLoading" :items="bottomNavItems" @navigate="onBottomNav" />
 
     <!-- ══ PREVIEW MODE: dibuka di tab baru via /preview/[slug] ══ -->
 
@@ -2329,6 +2332,7 @@ import SectionQuotes from "~/components/themes/SectionQuotes.vue";
 import LayoutPicker from "~/components/themes/LayoutPicker.vue";
 import MediaPicker from "~/components/editor/MediaPicker.vue";
 import PageBgModal from "~/components/editor/PageBgModal.vue";
+import NavEditorBottom from "~/components/editor/NavEditorBottom.vue";
 import { fillGallerySlots, gallerySlotRoom } from "~/utils/page-defaults";
 import SectionGallery from "~/components/themes/SectionGallery.vue";
 import ColorCustomModal from "~/components/editor/ColorCustomModal.vue";
@@ -4429,6 +4433,22 @@ function saveImage() {
   imageModalOpen.value = false;
 }
 
+// ── BOTTOM NAV (mobile): pakai aksi yang sama dengan shortcut menu
+const pageEditorRef = ref(null);
+const bottomNavItems = computed(() => [
+  { key: "pengaturan", label: "Pengaturan", icon: "i-lucide-settings" },
+  { key: "rsvp", label: "RSVP", icon: "i-lucide-mail-check" },
+  isPageType.value
+    ? { key: "tambah", label: "Tambah Halaman", icon: "i-lucide-plus", center: true }
+    : { key: "preview", label: "Preview", icon: "i-lucide-eye", center: true },
+  { key: "musik", label: "Musik", icon: "i-lucide-music", dot: !!store.undangan?.musik && store.musikAktif !== false },
+  { key: "kirim", label: "Kirim", icon: "i-lucide-send" },
+]);
+function onBottomNav(key) {
+  if (key === "tambah") return pageEditorRef.value?.openAddPage?.();
+  shortcutMenus.value.find((m) => m.key === key)?.action?.();
+}
+
 // ── Custom Colors
 // ── SHORTCUT MENU — ganti img path & width sesuai file iconmu
 const shortcutMenus = computed(() => [
@@ -4541,6 +4561,10 @@ const bgcPage = computed(() => {
     }
   };
 });
+// tombol Simpan di panel edit halaman → simpan ke database sekarang (tidak menunggu autosave)
+function onPagePersist() {
+  persistEditorSnapshot();
+}
 function bgcSave() {
   // Simpan background cover langsung ke DB (tidak tunggu autosave), lalu tutup modal
   persistEditorSnapshot();
@@ -5012,6 +5036,10 @@ async function simpanPengaturan() {
   opacity: 0;
 }
 
+/* ruang untuk bottom nav editor di mobile */
+@media (max-width: 767px) {
+  .ep-root { padding-bottom: calc(78px + env(safe-area-inset-bottom, 0px)); }
+}
 .ep-root {
   min-height: 100dvh;
   background: #f5f7fa;

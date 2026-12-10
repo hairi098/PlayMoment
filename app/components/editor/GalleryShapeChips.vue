@@ -1,9 +1,7 @@
 <script setup>
 // components/editor/GalleryShapeChips.vue
-// Pilihan bentuk foto yang ringkas untuk orang awam: 8 bentuk populer ditampilkan sebagai kotak kecil
-// (pratinjau memakai foto asli), sisanya tersimpan di "Bentuk lainnya" (pemilih lengkap yang sudah ada).
-import { computed, ref } from "vue";
-import GalleryFramePicker from "~/components/editor/GalleryFramePicker.vue";
+// Pilihan bentuk foto: SEMUA bentuk langsung tampil sebagai kotak kecil (pratinjau memakai foto asli), tanpa tombol "bentuk lainnya".
+import { computed } from "vue";
 import PageGallery from "~/components/themes/PageGallery.vue";
 import { GALLERY_FRAMES } from "~/utils/page-defaults";
 
@@ -12,28 +10,19 @@ const props = defineProps({
   photo: { type: String, default: "" } // URL foto yang sudah aman (safeUrl) untuk pratinjau
 });
 const emit = defineEmits(["update:modelValue"]);
-
-const QUICK = ["round", "rect", "arch", "oval", "polaroid", "gold", "shadow", "heart"];
-const showAll = ref(false);
-const labelOf = (v) => (GALLERY_FRAMES.find((f) => f.value === v) || {}).label || v;
-// kalau bentuk yang dipakai bukan salah satu yang populer, tampilkan di urutan pertama supaya pilihan aktif selalu terlihat
-const items = computed(() => (!props.modelValue || QUICK.includes(props.modelValue) ? QUICK : [props.modelValue, ...QUICK.slice(0, QUICK.length - 1)]));
+// bentuk bebas-rasio dulu (lebih umum dipakai), lalu frame berukuran tetap (potret, lanskap, dst.) di akhir
+const items = computed(() => [...GALLERY_FRAMES.filter((f) => !f.ratio), ...GALLERY_FRAMES.filter((f) => f.ratio)]);
 const elOf = (v) => ({ preset: "single", frame: v, frames: [], photos: props.photo ? [props.photo] : [] });
 </script>
 
 <template>
   <div class="sc-wrap">
     <div class="sc-grid" role="radiogroup" aria-label="Bentuk foto">
-      <button v-for="v in items" :key="v" type="button" class="sc-chip" :class="{ on: modelValue === v }" role="radio" :aria-checked="modelValue === v" @click="emit('update:modelValue', v)">
-        <span class="sc-thumb"><PageGallery :el="elOf(v)" editable fill /></span>
-        <span class="sc-lbl">{{ labelOf(v) }}</span>
+      <button v-for="f in items" :key="f.value" type="button" class="sc-chip" :class="{ on: modelValue === f.value }" role="radio" :aria-checked="modelValue === f.value" @click="emit('update:modelValue', f.value)">
+        <span class="sc-thumb"><PageGallery :el="elOf(f.value)" editable fill /></span>
+        <span class="sc-lbl">{{ f.label }}</span>
       </button>
     </div>
-    <button type="button" class="sc-more" :aria-expanded="showAll" @click="showAll = !showAll">
-      <span>{{ showAll ? "Tutup bentuk lainnya" : "Lihat bentuk lainnya" }}</span>
-      <UIcon name="i-lucide-chevron-down" class="sc-chev" :class="{ open: showAll }" />
-    </button>
-    <GalleryFramePicker v-if="showAll" :model-value="modelValue" :photo="photo" @update:model-value="emit('update:modelValue', $event)" />
   </div>
 </template>
 

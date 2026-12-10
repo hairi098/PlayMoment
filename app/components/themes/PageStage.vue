@@ -28,7 +28,7 @@ const props = defineProps({
   active: { type: Boolean, default: true }, // false = animasi masuk ditahan (mulai saat halaman terlihat di layar)
   demo: { type: Boolean, default: false } // true = preview tema → galeri kosong memakai foto contoh
 });
-const emit = defineEmits(["edit", "edit-slot", "gallery-rects", "measure", "action", "layer-move"]);
+const emit = defineEmits(["edit", "edit-slot", "gallery-rects", "gallery-crop", "gallery-cropmode", "measure", "action", "layer-move"]);
 
 // Mode editor & mode scroll tamu (grow): tinggi halaman mengikuti isi (otomatis memanjang), minimal = `height`.
 // Dengan begitu isi tidak pernah terpotong dan tidak ada scroll di dalam scroll.
@@ -328,7 +328,7 @@ const showBtn = (el) => props.editable || el.action === "next" || !!buttonHref(e
           </div>
           <div v-else-if="el.type === 'gallery'" class="ps-box" :data-eid="el.id" :class="[{ editable }]" :style="{ marginTop: `${el.mt || 0}px` }"
             @click="editable && emit('edit', el.id)">
-            <PageGallery :el="el" :editable="editable" :pick="editable" :demo="demo" :animate="animate" :running="running" :samples="data?.galeri" :arrange="arrange?.id === el.id ? arrange.sel : -1" @rects="emit('gallery-rects', { id: el.id, rects: $event })" @slot="emit('edit-slot', { id: el.id, slot: $event })" />
+            <PageGallery :el="el" :editable="editable" :pick="editable" :demo="demo" :animate="animate" :running="running" :samples="data?.galeri" :arrange="arrange?.id === el.id ? arrange.sel : -1" :crop="arrange?.id === el.id && arrange.crop ? arrange.sel : -1" @rects="emit('gallery-rects', { id: el.id, rects: $event })" @slot="emit('edit-slot', { id: el.id, slot: $event })" @crop="emit('gallery-crop', { id: el.id, ...$event })" @crop-open="emit('gallery-cropmode', { id: el.id, slot: $event })" />
           </div>
           <div v-else-if="el.type === 'rsvp'" class="ps-rsvp" :data-eid="el.id" :class="[{ editable }, animCls(el)]" :style="rsvpWrapStyle(el)"
             @click="editable && emit('edit', el.id)">

@@ -2,9 +2,10 @@
 // components/editor/TextToolSheet.vue
 // Toolbar bawah ala Canva untuk edit teks di HP & tablet: panel alat di atas, deretan tombol alat (geser horizontal) di bawah.
 // `draft` = draft milik modal edit (reactive). Perubahan langsung terlihat di kanvas lewat live-apply di modal pemanggil.
-import { computed } from "vue";
+import { computed, ref } from "vue";
+import EditToolBar from "~/components/editor/EditToolBar.vue";
 import FontField from "~/components/editor/FontField.vue";
-import ColorField from "~/components/editor/ColorField.vue";
+import ColorSwatches from "~/components/editor/ColorSwatches.vue";
 import TextEffectField from "~/components/editor/TextEffectField.vue";
 import { ENTRANCES } from "~/utils/page-defaults";
 
@@ -31,7 +32,6 @@ const ALIGNS = [
   { v: "center", icon: "i-lucide-align-center" },
   { v: "right", icon: "i-lucide-align-right" }
 ];
-const SWATCHES = ["#000000", "#ffffff", "#3d2b1f", "#b76b78", "#d4a373", "#c9a24d", "#2f6f5e", "#1e3a5f", "#6b4e9b", "#e63946"];
 const SIZES = [14, 18, 24, 32, 44, 60];
 
 const size = computed({
@@ -43,7 +43,6 @@ const mt = computed({
   get: () => Number(props.draft.mt) || 0,
   set: (v) => { props.draft.mt = Math.min(300, Math.max(0, Math.round(Number(v) || 0))); }
 });
-const colorOn = (c) => String(props.draft.color || "").toLowerCase() === c;
 </script>
 
 <template>
@@ -73,14 +72,7 @@ const colorOn = (c) => String(props.draft.color || "").toLowerCase() === c;
       </template>
 
       <!-- WARNA -->
-      <template v-else-if="tool === 'warna'">
-        <div class="ts-color">
-          <ColorField v-model="draft.color" default-value="#000000" />
-          <div class="ts-sw">
-            <button v-for="c in SWATCHES" :key="c" type="button" class="ts-swb" :class="{ on: colorOn(c) }" :style="{ background: c }" :aria-label="`Warna ${c}`" @click="draft.color = c" />
-          </div>
-        </div>
-      </template>
+      <ColorSwatches v-else-if="tool === 'warna'" v-model="draft.color" label="Warna teks" title="Pilih Warna Teks" />
 
       <!-- GAYA -->
       <template v-else-if="tool === 'gaya'">
@@ -125,12 +117,7 @@ const colorOn = (c) => String(props.draft.color || "").toLowerCase() === c;
       </template>
     </div>
 
-    <div class="ts-bar" role="tablist" aria-label="Alat edit teks">
-      <button v-for="t in TOOLS" :key="t.k" type="button" role="tab" class="ts-tool" :class="{ on: tool === t.k }" :aria-selected="tool === t.k" @click="tool = t.k">
-        <UIcon :name="t.icon" class="ts-ic" />
-        <span>{{ t.label }}</span>
-      </button>
-    </div>
+    <EditToolBar v-model="tool" :tools="TOOLS" label="Alat edit teks" />
   </div>
 </template>
 
@@ -154,21 +141,12 @@ const colorOn = (c) => String(props.draft.color || "").toLowerCase() === c;
 .ts-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .ts-chip { min-width: 44px; height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid #cbd5e1; background: #fff; font-size: 14px; font-weight: 600; color: #1a2e45; cursor: pointer; }
 .ts-chip.on { background: #ccfbf1; border-color: #0f766e; color: #0f766e; }
-.ts-color { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.ts-sw { display: flex; flex-wrap: wrap; gap: 8px; }
-.ts-swb { width: 32px; height: 32px; border-radius: 50%; border: 1px solid #cbd5e1; cursor: pointer; box-shadow: inset 0 0 0 2px #fff; }
-.ts-swb.on { outline: 2px solid #0f766e; outline-offset: 2px; }
 .ts-row { display: flex; align-items: center; gap: 8px; }
 .ts-gap { flex: 1; }
 .ts-tog { width: 44px; height: 44px; border-radius: 10px; border: 1px solid #cbd5e1; background: #fff; font-size: 16px; color: #1a2e45; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
 .ts-tog.on { background: #7fd1c3; border-color: #0f766e; }
 
-.ts-bar { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity; padding: 6px 2px 2px; border-top: 1px solid #e2e8f0; margin: 0 -2px; }
-.ts-bar::-webkit-scrollbar { display: none; }
-.ts-tool { flex: 1 0 auto; min-width: 64px; scroll-snap-align: start; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 6px; border: 0; border-radius: 12px; background: transparent; color: #475569; font-size: 11px; font-weight: 600; cursor: pointer; }
-.ts-tool.on { background: #ccfbf1; color: #0f766e; }
-.ts-ic { width: 22px; height: 22px; }
 /* HP: huruf 16px (iPhone tidak zoom sendiri) dan target sentuh minimal 44px */
 .ts-text, .ts-select { font-size: 16px; }
-.ts-select, .ts-step, .ts-tog, .ts-tool { min-height: 44px; }
+.ts-select, .ts-step, .ts-tog { min-height: 44px; }
 </style>
