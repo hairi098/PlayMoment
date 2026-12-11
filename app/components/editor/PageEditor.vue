@@ -405,6 +405,20 @@ function openEdit(id, part = "") {
   openEditModal(id, part);
 }
 function endText() { tedit.value = null; }
+function delText() {
+  const pg = page.value, id = tedit.value;
+  const at = pg?.elements.findIndex((e) => e.id === id) ?? -1;
+  if (at < 0) return;
+  const gone = JSON.parse(JSON.stringify(pg.elements[at]));
+  endText();
+  removeElement(current.value, id);
+  clearTimeout(snackTimer);
+  snack.value = {
+    text: "Teks dihapus",
+    undo: () => { if (!pg.elements.some((e) => e.id === id)) pg.elements.splice(at, 0, gone); snack.value = null; }
+  };
+  snackTimer = setTimeout(() => { snack.value = null; }, 5000);
+}
 function moreText() { const id = tedit.value; endText(); nextTick(() => openEditModal(id)); }
 watch(openId, endText);
 const onAdd = (fn) => { const id = fn(current.value); if (id) openEdit(id); };
@@ -1151,7 +1165,8 @@ watch(() => (modalOpen.value && liveSnap ? JSON.stringify(livePatch()) + "|" + (
 });
 watch(modalOpen, (o) => {
   if (o || returnToModal.value || !liveSnap) return;
-  if (!committed) { restoreSnap(liveSnap); if (liveSnap.bound) store.undangan[liveSnap.bound] = liveSnap.boundVal; } // ditutup tanpa Simpan → kembalikan
+  if (!committed && compactText.value) emit("persist"); // teks di HP: tanpa tombol Simpan/Batal → perubahan langsung dipakai & disimpan saat panel ditutup
+  else if (!committed) { restoreSnap(liveSnap); if (liveSnap.bound) store.undangan[liveSnap.bound] = liveSnap.boundVal; } // ditutup tanpa Simpan → kembalikan
   liveSnap = null; liveSig = "";
 });
 // HP/tablet: panel edit jadi "sheet" bawah yang non-modal → layar/kanvas tetap bisa di-scroll saat edit elemen
@@ -1370,7 +1385,7 @@ function togglePanel() {
     <SectionHtmlViewer v-if="isAdmin" v-model:open="htmlViewOpen" :pages="pages" :current-id="htmlViewId" @apply="onApplyHtml" />
 
     <!-- EDIT TEKS LANGSUNG (ala Canva) -->
-    <InlineTextOverlay v-if="tEl" :page="page" :el="tEl" :data="store.undangan" :designer="designer" @close="endText" @more="moreText" @edit="openEdit" />
+    <InlineTextOverlay v-if="tEl" :page="page" :el="tEl" :data="store.undangan" :designer="designer" @close="endText" @more="moreText" @delete="delText" @edit="openEdit" />
 
     <!-- MODAL EDIT ELEMEN -->
     <Transition name="pe-snack">
@@ -1922,7 +1937,7 @@ function togglePanel() {
       <template #footer>
         <div class="em-footwrap">
         <EditToolBar v-if="sheetTools.length" v-model="etool" :tools="sheetTools" :label="`Alat ${modalTitle || 'edit'}`" />
-        <div class="em-foot">
+        <div v-if="!compactText" class="em-foot">
           <button v-if="editingType !== 'gallery-slot'" type="button" class="em-del" :class="{ danger: !designer }" @click="del"><template v-if="mapPart">Sembunyikan {{ mapPart === "cap" ? "teks" : "tombol" }} ini</template><template v-else>Hapus {{ ({ text: "teks", image: "foto", button: "tombol", layer: "dekorasi", rsvp: "RSVP", countdown: "hitung mundur", giftcard: "kartu gift", gallery: "galeri", map: "peta" })[editingType] || "elemen" }} ini</template></button>
           <button v-if="!designer || editingType === 'gallery-slot' || compactText" type="button" class="em-del" @click="modalOpen = false">Batal</button>
           <button type="button" class="em-save" @click="saveAndPersist">Simpan</button>

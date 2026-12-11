@@ -685,7 +685,7 @@ watch(() => (modalOpen.value && liveSnap ? JSON.stringify(livePatch()) + "|" + (
 });
 watch(modalOpen, (o) => {
   if (o || returnToModal.value || !liveSnap) return;
-  if (!committed) { restoreSnap(liveSnap); if (liveSnap.bound) store.undangan[liveSnap.bound] = liveSnap.boundVal; } // ditutup tanpa Simpan → kembalikan
+  if (!committed && !compactText.value) { restoreSnap(liveSnap); if (liveSnap.bound) store.undangan[liveSnap.bound] = liveSnap.boundVal; } // ditutup tanpa Simpan → kembalikan (teks di HP: perubahan langsung dipakai)
   liveSnap = null; liveSig = "";
 });
 
@@ -1234,7 +1234,7 @@ defineExpose({ openEdit, openSlotEdit, modalOpen });
       <template #footer>
         <div class="em-footwrap">
         <EditToolBar v-if="sheetTools.length" v-model="etool" :tools="sheetTools" :label="`Alat ${modalTitle || 'edit'}`" />
-        <div class="em-foot">
+        <div v-if="!compactText" class="em-foot">
           <button v-if="editingType !== 'gallery-slot'" type="button" class="em-del danger" @click="del"><template v-if="mapPart">Sembunyikan {{ mapPart === "cap" ? "teks" : "tombol" }} ini</template><template v-else>Hapus {{ ({ text: "teks", image: "foto", button: "tombol", layer: "dekorasi", rsvp: "RSVP", countdown: "hitung mundur", giftcard: "kartu gift", gallery: "galeri", map: "peta" })[editingType] || "elemen" }} ini</template></button>
           <button type="button" class="em-del" @click="modalOpen = false">Batal</button>
           <button type="button" class="em-save" @click="save">Simpan</button>

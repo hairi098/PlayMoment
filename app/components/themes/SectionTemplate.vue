@@ -258,6 +258,13 @@ const tedit = ref(null); // id elemen teks yang sedang diketik
 const tEl = computed(() => (tedit.value ? elById(tedit.value) : null));
 function startText(id) { arrange.value = null; tedit.value = id; }
 function endText() { tedit.value = null; }
+function delText() {
+  const pg = page.value, id = tedit.value;
+  if (!pg?.elements?.some((e) => e.id === id)) return;
+  if (!confirm("Hapus teks ini? Yang sudah dihapus tidak bisa dikembalikan.")) return;
+  endText();
+  pg.elements = pg.elements.filter((e) => e.id !== id);
+}
 function moreText() { const id = tedit.value; endText(); nextTick(() => editor.value?.openEdit(id)); }
 watch(layoutKey, endText);
 watch(() => props.editable, (v) => { if (!v) endText(); });
@@ -285,7 +292,7 @@ watch(() => props.editable, (v) => { if (!v) endText(); });
       <button v-else type="button" class="str-btn" @click="confirmReset = true"><UIcon name="i-lucide-rotate-ccw" /> Reset layout</button>
     </div>
     <!-- EDIT TEKS LANGSUNG (ala Canva) -->
-    <InlineTextOverlay v-if="editable && tEl" :page="page" :el="tEl" :data="store.undangan" @close="endText" @more="moreText" @edit="onEdit" />
+    <InlineTextOverlay v-if="editable && tEl" :page="page" :el="tEl" :data="store.undangan" @close="endText" @more="moreText" @delete="delText" @edit="onEdit" />
     <!-- ATUR SUSUNAN GALERI: toolbar ala Canva (sama dengan editor Tema 2) -->
     <Teleport to="body">
       <div v-if="editable && arrEl && !modalOpen" class="pe-arr" role="toolbar" aria-label="Atur susunan galeri">

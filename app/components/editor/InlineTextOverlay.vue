@@ -3,13 +3,12 @@
 // Edit teks langsung ala Canva (dipakai editor Tema 1 & Tema 2):
 //  • halaman asli ditampilkan di atas keyboard (diperbesar sampai terbaca; kalau lebih tinggi dari ruang yang ada, bisa digeser & otomatis
 //    menggulir ke teks yang sedang diketik), tanpa animasi supaya langsung bisa mengetik
-//  • bar pengaturan menempel di atas keyboard: font, ukuran, tebal, miring, rata, warna, urungkan, lainnya, selesai
+//  • bar pengaturan menempel di bawah/atas keyboard: edit, font, ukuran, tebal, miring, rata, warna, urungkan, lainnya; tombol selesai di pojok kanan atas
 //  • perubahan langsung ke data (simpan otomatis) + status simpan nyata
 //  • tombol Back HP menutup mode ini
 import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from "vue";
 import { useElementSize } from "@vueuse/core";
 import { PAGE_STAGE, PAGE_FONTS } from "~/utils/page-defaults";
-import { saveStatus } from "~/composables/useSaveStatus";
 import { useBackClose } from "~/composables/useBackClose";
 import PageStage from "~/components/themes/PageStage.vue";
 
@@ -19,7 +18,7 @@ const props = defineProps({
   data: { type: Object, default: () => ({}) },
   designer: { type: Boolean, default: false }
 });
-const emit = defineEmits(["close", "more", "edit"]);
+const emit = defineEmits(["close", "more", "edit", "delete"]);
 
 useBackClose(computed(() => true), () => emit("close"));
 
@@ -91,25 +90,39 @@ function togglePanel(which) {
 }
 function done() { document.activeElement?.blur?.(); emit("close"); }
 
-// ── status simpan (nyata) ──
-const savingLabel = computed(() => ({
-  pending: "Menyimpan…", saving: "Menyimpan…", saved: "Tersimpan", error: "Gagal menyimpan — mencoba lagi"
-}[saveStatus.value] || "Perubahan tersimpan otomatis"));
+// ── tombol hapus berkotak di samping elemen (posisi elemen belum bisa diubah) ──
+const wrapBox = ref(null);
+const delPos = ref(null);
+function placeDel() {
+  const box = wrapBox.value, t = box?.querySelector(".ps-inline");
+  if (!box || !t) { delPos.value = null; return; }
+  const br = box.getBoundingClientRect(), r = t.getBoundingClientRect();
+  const S = 40, G = 10;
+  let y = r.top - br.top - S - G; // di atas elemen, rata kanan
+  if (y < 4) y = r.bottom - br.top + G; // tidak muat di atas → di bawah
+  let x = r.right - br.left - S;
+  x = Math.min(Math.max(4, x), Math.max(4, br.width - S - 4));
+  y = Math.min(Math.max(4, y), Math.max(4, br.height - S - 4));
+  delPos.value = { left: `${Math.round(x)}px`, top: `${Math.round(y)}px` };
+}
+let delT = null;
+const placeDelSoon = () => { clearTimeout(delT); delT = setTimeout(placeDel, 90); };
+watch([cw, ch, scale, mT, typing, () => props.el.id, () => props.el.text, () => props.el.size, () => props.el.font, () => props.el.bold, () => props.el.align], placeDelSoon);
+onMounted(placeDelSoon);
+onBeforeUnmount(() => clearTimeout(delT));
 </script>
 
 <template>
   <Teleport to="body">
     <div class="tx-ov" :style="ovStyle" @input.capture="revealSoon">
       <div class="tx-top" @mousedown.prevent>
-        <button type="button" class="tx-back" aria-label="Kembali" @click="done"><UIcon name="i-lucide-chevron-left" /></button>
-        <span class="tx-saved" :class="saveStatus" role="status" aria-live="polite">
-          <UIcon :name="saveStatus === 'error' ? 'i-lucide-cloud-off' : saveStatus === 'pending' || saveStatus === 'saving' ? 'i-lucide-loader' : 'i-lucide-cloud-check'" :class="{ spin: saveStatus === 'pending' || saveStatus === 'saving' }" /> {{ savingLabel }}
-        </span>
+        <button type="button" class="tx-done" aria-label="Selesai" @click="done"><UIcon name="i-lucide-check" /></button>
       </div>
 
       <div ref="canvasBox" class="tx-canvas" @click.self="done">
-        <div class="tx-stagewrap" :style="{ width: PAGE_STAGE.width * scale + 'px', height: Math.max(mT, 1) * scale + 'px' }">
+        <div ref="wrapBox" class="tx-stagewrap" :style="{ width: PAGE_STAGE.width * scale + 'px', height: Math.max(mT, 1) * scale + 'px' }">
           <PageStage :page="page" :scale="scale" :height="1" :data="data" :designer="designer" editable still active :inline="el.id" :typing="typing" @inline-activate="startTyping" @edit="(id, part) => emit('edit', id, part)" @measure="mT = $event" />
+          <button v-if="delPos" type="button" class="tx-del" :style="delPos" aria-label="Hapus teks" title="Hapus teks" @mousedown.prevent @click.stop="emit('delete')"><UIcon name="i-lucide-trash-2" /></button>
         </div>
       </div>
 
@@ -140,7 +153,6 @@ const savingLabel = computed(() => ({
           <button type="button" class="tx-btn" aria-label="Urungkan" @click="undo"><UIcon name="i-lucide-undo-2" /></button>
           <button type="button" class="tx-btn" aria-label="Pengaturan lainnya (efek, animasi, jarak)" @click="emit('more')"><UIcon name="i-lucide-sliders-horizontal" /></button>
         </div>
-        <button type="button" class="tx-done" aria-label="Selesai" @click="done"><UIcon name="i-lucide-check" /></button>
       </div>
     </div>
   </Teleport>
@@ -148,14 +160,7 @@ const savingLabel = computed(() => ({
 
 <style scoped>
 .tx-ov { position: fixed; left: 0; right: 0; z-index: 100005; display: flex; flex-direction: column; background: #eef0f4; overscroll-behavior: contain; }
-.tx-top { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; padding: 4px 8px; background: #fff; border-bottom: 1px solid #e2e8f0; }
-.tx-back { width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border-radius: 12px; color: #1a2e45; font-size: 24px; }
-.tx-back:active { background: #e2e8f0; }
-.tx-saved { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: #0f766e; }
-.tx-saved.pending, .tx-saved.saving { color: #64748b; }
-.tx-saved.error { color: #b42318; }
-.tx-saved .spin { animation: tx-spin 1s linear infinite; }
-@keyframes tx-spin { to { transform: rotate(360deg); } }
+.tx-top { flex: 0 0 auto; display: flex; align-items: center; justify-content: flex-end; padding: 6px 10px; background: #fff; border-bottom: 1px solid #e2e8f0; }
 .tx-canvas { flex: 1 1 auto; min-height: 0; display: flex; overflow: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .tx-stagewrap { position: relative; flex-shrink: 0; margin: auto; box-shadow: 0 6px 24px rgba(15, 23, 42, .22); background: #fff; }
 .tx-strip { display: flex; gap: 6px; overflow-x: auto; padding: 8px 10px; background: #fff; border-top: 1px solid #e2e8f0; scrollbar-width: none; align-items: center; }
@@ -173,7 +178,8 @@ const savingLabel = computed(() => ({
 .tx-btn { position: relative; flex: 0 0 auto; min-width: 44px; height: 44px; padding: 0 10px; display: inline-flex; align-items: center; justify-content: center; border-radius: 12px; background: transparent; color: #1a2e45; font-size: 18px; -webkit-tap-highlight-color: transparent; }
 .tx-btn.on { background: #ede9fe; color: #6d28d9; }
 .tx-btn:active { background: #e2e8f0; }
-.tx-edit { gap: 6px; font-size: 18px; }
+.tx-btn.tx-edit { gap: 6px; font-size: 18px; background: var(--pm-teal, #7ecec4); color: var(--pm-teal-dark, #1a2e45); padding: 0 14px; margin-right: 4px; }
+.tx-btn.tx-edit.on { background: var(--pm-teal-dark, #1a2e45); color: var(--pm-teal, #7ecec4); }
 .tx-edit span { font-size: 14px; font-weight: 700; }
 .tx-font { font-size: 14px; font-weight: 600; max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tx-b { font-weight: 800; font-size: 20px; }
@@ -185,5 +191,7 @@ const savingLabel = computed(() => ({
 .tx-color { flex-direction: column; gap: 2px; }
 .tx-color span { font-weight: 800; font-size: 18px; line-height: 1; }
 .tx-color i { display: block; width: 20px; height: 4px; border-radius: 2px; border: 1px solid rgba(0, 0, 0, .15); }
-.tx-done { flex: 0 0 auto; width: 48px; height: 48px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: #1a2e45; border: 0; color: #fff; font-size: 22px; box-shadow: 0 2px 8px rgba(15, 23, 42, .18); }
+.tx-done { flex: 0 0 auto; width: 42px; height: 42px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: #1a2e45; border: 0; color: #fff; font-size: 22px; box-shadow: 0 2px 8px rgba(15, 23, 42, .18); }
+.tx-del { position: absolute; z-index: 5; width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; border-radius: 12px; background: #fff; border: 1px solid #e2e8f0; color: #dc2626; font-size: 19px; box-shadow: 0 4px 14px rgba(15, 23, 42, .22); -webkit-tap-highlight-color: transparent; }
+.tx-del:active { background: #fef2f2; transform: scale(.95); }
 </style>
