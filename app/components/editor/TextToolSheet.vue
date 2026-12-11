@@ -14,7 +14,8 @@ const props = defineProps({
   designer: { type: Boolean, default: false },
   locked: { type: Boolean, default: false }, // teks gabungan beberapa data → isi tidak bisa diubah di sini
   bound: { type: Boolean, default: false },
-  withBg: { type: Boolean, default: false } // tombol peta: tambah pilihan warna latar tombol
+  withBg: { type: Boolean, default: false }, // tombol peta: tambah pilihan warna latar tombol
+  noSpacing: { type: Boolean, default: false } // editor 1: tanpa "Jarak atas" & "Urutan elemen"
 });
 const emit = defineEmits(["move"]);
 const tool = defineModel("tool", { type: String, default: "font" });
@@ -86,12 +87,12 @@ const mt = computed({
           <span class="ts-gap" />
           <button v-for="a in ALIGNS" :key="a.v" type="button" class="ts-tog" :class="{ on: draft.align === a.v }" :aria-label="`Rata ${a.v}`" @click="draft.align = a.v"><UIcon :name="a.icon" /></button>
         </div>
-        <div v-if="designer" class="ts-size">
+        <div v-if="designer && !noSpacing" class="ts-size">
           <span class="ts-lbl">Jarak atas</span>
           <input v-model.number="mt" type="range" min="0" max="300" step="2" class="ts-range" aria-label="Jarak atas" />
           <span class="ts-val"><input v-model.number="mt" type="number" min="0" max="300" class="ts-num" /> px</span>
         </div>
-        <div v-if="designer" class="ts-row">
+        <div v-if="designer && !noSpacing" class="ts-row">
           <span class="ts-lbl">Urutan elemen</span>
           <span class="ts-gap" />
           <button type="button" class="ts-tog" title="Naikkan" aria-label="Naikkan" @click="emit('move', -1)"><UIcon name="i-lucide-arrow-up" /></button>

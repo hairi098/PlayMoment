@@ -10,7 +10,7 @@
 import { ref, computed, watch } from "vue";
 import { useElementSize } from "@vueuse/core";
 import { useUndanganStore } from "~/stores/useUndanganStore";
-import { PAGE_STAGE, PAGE_FONT_URL } from "~/utils/page-defaults";
+import { PAGE_STAGE, PAGE_FONT_URL, galleryN, galleryCount, galleryFreeRects, freeNextRect, gridToFree, galleryRatio, safeUrl, GALLERY_MAX } from "~/utils/page-defaults";
 import { templatesFor, plainPage, effectiveLayout } from "~/utils/section-templates";
 import PageStage from "~/components/themes/PageStage.vue";
 import PageElementEditModal from "~/components/editor/PageElementEditModal.vue";
@@ -93,6 +93,155 @@ function undoReset() {
   n.tpl = JSON.parse(undoSnap.value);
   undoSnap.value = "";
 }
+
+// ── Atur susunan galeri langsung di halaman (sama dengan editor Tema 2): geser/ubah ukuran/putar/crop frame, urungkan, duplikat, lapisan, rapikan ──
+const arrange = ref(null); // { id, sel, crop? }
+const modalOpen = computed(() => !!editor.value?.modalOpen);
+const padTo = (a, n, v) => Array.from({ length: n }, (_, i) => (a || [])[i] ?? v);
+const elById = (id) => page.value?.elements?.find((e) => e.id === id);
+function patchEl(id, patch) { const el = elById(id); if (el) Object.assign(el, patch); }
+const arrEl = computed(() => (arrange.value ? elById(arrange.value.id) : null));
+// galeri bergrid → mode Bebas (letak tiap foto sama seperti sebelumnya)
+function toFreeEl(el) {
+  if (el.preset === "free") return el;
+  const n = galleryCount(el.preset);
+  patchEl(el.id, { preset: "free", photos: padTo(el.photos, n, ""), frames: padTo(el.frames, n, ""), focus: padTo(el.focus, n, ""), zoom: padTo(el.zoom, n, 0), pos: gridToFree(el.preset) });
+  return elById(el.id);
+}
+// tambah satu frame kosong; hasilnya nomor frame baru (-1 kalau sudah penuh)
+function addFreeFrame(el0, anchor) {
+  const el = toFreeEl(el0);
+  if (!el) return -1;
+  const n = (el.photos || []).length;
+  if (n >= GALLERY_MAX) return -1;
+  const rects = galleryFreeRects(el);
+  patchEl(el.id, { photos: [...padTo(el.photos, n, ""), ""], frames: [...padTo(el.frames, n, ""), ""], focus: [...padTo(el.focus, n, ""), ""], zoom: [...padTo(el.zoom, n, 0), 0], pos: [...rects, freeNextRect(rects, anchor)] });
+  return n;
+}
+function onSlot(ev) {
+  if (!props.editable) return;
+  let el = elById(ev.id);
+  if (!el) return;
+  if (el.preset !== "free") { el = toFreeEl(el); if (!el) return; }
+  const sel = ev.slot >= galleryN(el) ? addFreeFrame(el) : ev.slot;
+  if (sel < 0) return;
+  const fresh = arrange.value?.id !== ev.id;
+  if (!fresh) arrPush(); // sentuhan frame (mulai geser/ubah ukuran) → bisa diurungkan
+  arrange.value = { id: ev.id, sel };
+  if (fresh || modalOpen.value) editor.value?.openSlotEdit({ id: ev.id, slot: sel }); // pertama kali: panel foto/bentuk/animasi langsung terbuka
+}
+function onEdit(id, part) { editor.value?.openEdit(id, part); }
+function onRects({ id, rects }) { patchEl(id, { pos: rects }); }
+// crop foto langsung di frame (non-destruktif: fokus + zoom per foto)
+function onCrop({ id, i, focus, zoom, start }) {
+  if (start) return arrPush();
+  const el = elById(id);
+  if (!el) return;
+  const n = galleryN(el), f = padTo(el.focus, n, ""), z = padTo(el.zoom, n, 0);
+  f[i] = focus; z[i] = zoom;
+  patchEl(id, { focus: f, zoom: z });
+}
+function onCropOpen({ id, slot }) {
+  const el = elById(id);
+  if (!el || !safeUrl(el.photos?.[slot])) return;
+  arrange.value = { id, sel: slot, crop: true };
+}
+const arrPhoto = computed(() => (arrEl.value ? safeUrl(arrEl.value.photos?.[arrange.value.sel]) : ""));
+const arrCropZoom = computed(() => Math.min(3, Math.max(1, Number(arrEl.value?.zoom?.[arrange.value?.sel]) || 1)));
+function arrCropSet(zoom) {
+  const el = arrEl.value, i = arrange.value.sel;
+  if (!el) return;
+  const z = Math.min(3, Math.max(1, Number(zoom) || 1));
+  onCrop({ id: el.id, i, focus: String(el.focus?.[i] || ""), zoom: z > 1.001 ? Math.round(z * 100) / 100 : 0 });
+}
+function arrCropReset() { arrPush(); const el = arrEl.value; if (el) onCrop({ id: el.id, i: arrange.value.sel, focus: "", zoom: 0 }); }
+const arrRot = computed(() => (arrEl.value ? Number(galleryFreeRects(arrEl.value)[arrange.value.sel]?.rot) || 0 : 0));
+function arrStraighten() {
+  const el = arrEl.value;
+  if (!el) return;
+  arrPush();
+  patchEl(el.id, { pos: galleryFreeRects(el).map((r, k) => (k === arrange.value.sel ? { ...r, rot: 0 } : r)) });
+}
+watch(() => arrange.value?.sel, () => { if (arrange.value?.crop) arrange.value = { ...arrange.value, crop: false }; });
+// riwayat (Urungkan)
+const arrHist = ref([]);
+const ARR_KEYS = ["photos", "frames", "focus", "zoom", "pos"];
+const arrSnap = (el) => JSON.stringify(Object.fromEntries(ARR_KEYS.map((k) => [k, k === "pos" ? galleryFreeRects(el) : el[k] || []])));
+function arrPush() {
+  const el = arrEl.value;
+  if (!el) return;
+  const snap = arrSnap(el);
+  if (arrHist.value.at(-1) !== snap) arrHist.value = [...arrHist.value.slice(-29), snap];
+}
+function arrUndo() {
+  const el = arrEl.value;
+  if (!el) return;
+  const now = arrSnap(el);
+  const h = [...arrHist.value];
+  let snap = h.pop();
+  while (snap === now && h.length) snap = h.pop();
+  arrHist.value = h;
+  if (!snap || snap === now) return;
+  const data = JSON.parse(snap);
+  patchEl(el.id, data);
+  arrange.value = { ...arrange.value, sel: Math.min(arrange.value.sel, data.photos.length - 1) };
+}
+watch(() => arrange.value?.id, () => { arrHist.value = []; });
+const arrCanUndo = computed(() => arrHist.value.length > 0 && !!arrEl.value && arrHist.value.some((h) => h !== arrSnap(arrEl.value)));
+const arrN = computed(() => (arrEl.value ? galleryN(arrEl.value) : 0));
+function arrAdd() { arrPush(); const sel = addFreeFrame(arrEl.value, arrange.value.sel); if (sel >= 0) arrange.value = { ...arrange.value, sel }; }
+function arrDup() {
+  const el = arrEl.value, i = arrange.value.sel, n = galleryN(el);
+  if (n >= GALLERY_MAX) return;
+  arrPush();
+  const rects = galleryFreeRects(el), src = rects[i];
+  const copy = { x: Math.min(src.x + 5, 100 - src.w), y: src.y + 5, w: src.w, h: src.h, ...(typeof src.rot === "number" ? { rot: src.rot } : {}) };
+  const add = (a, v) => [...padTo(a, n, v), padTo(a, n, v)[i]];
+  patchEl(el.id, { photos: add(el.photos, ""), frames: add(el.frames, ""), focus: add(el.focus, ""), zoom: add(el.zoom, 0), pos: [...rects, copy] });
+  arrange.value = { ...arrange.value, sel: n };
+}
+// urutan = lapisan: nomor lebih besar tampil di atas
+function arrOrder(d) {
+  const el = arrEl.value, i = arrange.value.sel, n = galleryN(el), j = i + d;
+  if (j < 0 || j >= n) return;
+  arrPush();
+  const sw = (a, v) => { const b = padTo(a, n, v); [b[i], b[j]] = [b[j], b[i]]; return b; };
+  patchEl(el.id, { photos: sw(el.photos, ""), frames: sw(el.frames, ""), focus: sw(el.focus, ""), zoom: sw(el.zoom, 0), pos: sw(galleryFreeRects(el), null) });
+  arrange.value = { ...arrange.value, sel: j };
+}
+// rapikan: susun ulang semua frame jadi grid rata (2–3 kolom), urutan tetap
+function arrTidy() {
+  const el = arrEl.value, n = galleryN(el);
+  arrPush();
+  const cols = n <= 2 ? n : n === 4 ? 2 : 3, gap = 2, w = Math.round(((100 - gap * (cols - 1)) / cols) * 10) / 10;
+  const pos = [];
+  let y = 0;
+  for (let r = 0; r * cols < n; r++) {
+    let rowH = 0;
+    const inRow = Math.min(cols, n - r * cols);
+    const x0 = Math.round(((100 - (inRow * w + gap * (inRow - 1))) / 2) * 10) / 10;
+    for (let c = 0; c < inRow; c++) {
+      const i = r * cols + c;
+      const ratio = galleryRatio((el.frames || [])[i] || el.frame || "round");
+      const h = ratio ? (w * ratio[1]) / ratio[0] : w;
+      rowH = Math.max(rowH, h);
+      pos[i] = { x: Math.round((x0 + c * (w + gap)) * 10) / 10, y: Math.round(y * 10) / 10, w, h: Math.round(h * 10) / 10 };
+    }
+    y += rowH + gap;
+  }
+  patchEl(el.id, { pos });
+}
+function arrDel() {
+  const el = arrEl.value, i = arrange.value.sel, n = galleryN(el);
+  if (n <= 1) return;
+  arrPush();
+  const cut = (a, v) => padTo(a, n, v).filter((_, k) => k !== i);
+  patchEl(el.id, { photos: cut(el.photos, ""), frames: cut(el.frames, ""), focus: cut(el.focus, ""), zoom: cut(el.zoom, 0), pos: galleryFreeRects(el).filter((_, k) => k !== i) });
+  arrange.value = { id: el.id, sel: 0 };
+}
+// ganti layout section → keluar dari mode atur susunan
+watch(layoutKey, () => { arrange.value = null; });
+watch(() => props.editable, (v) => { if (!v) arrange.value = null; });
 </script>
 
 <template>
@@ -101,7 +250,7 @@ function undoReset() {
       <PageStage
         :page="page" :scale="scale" :height="1" :data="store.undangan" :guest="store.undangan.namaTamu || ''"
         :editable="editable" :grow="!editable" active
-        @edit="(id, part) => editor?.openEdit(id, part)" @edit-slot="editor?.openSlotEdit($event)" @measure="measured = $event"
+        :arrange="arrange" @edit="onEdit" @edit-slot="onSlot" @gallery-rects="onRects" @gallery-crop="onCrop" @gallery-cropmode="onCropOpen" @measure="measured = $event"
       />
     </div>
     <div v-if="editable" class="sec-tpl-reset">
@@ -116,6 +265,49 @@ function undoReset() {
       </template>
       <button v-else type="button" class="str-btn" @click="confirmReset = true"><UIcon name="i-lucide-rotate-ccw" /> Reset layout</button>
     </div>
+    <!-- ATUR SUSUNAN GALERI: toolbar ala Canva (sama dengan editor Tema 2) -->
+    <Teleport to="body">
+      <div v-if="editable && arrEl && !modalOpen" class="pe-arr" role="toolbar" aria-label="Atur susunan galeri">
+        <template v-if="arrange.crop">
+          <div class="pe-arr-head">
+            <span class="pe-arr-badge">Crop foto {{ arrange.sel + 1 }}</span>
+            <span class="pe-arr-hint">Geser foto untuk atur posisi · cubit atau pakai slider untuk zoom</span>
+            <button type="button" class="pe-arr-ic" :disabled="!arrCanUndo" title="Urungkan" aria-label="Urungkan" @click="arrUndo"><UIcon name="i-lucide-undo-2" /></button>
+            <button type="button" class="pe-arr-done" @click="arrange = { ...arrange, crop: false }"><UIcon name="i-lucide-check" /> Selesai</button>
+          </div>
+          <div class="pe-crop-row">
+            <button type="button" class="pe-arr-ic" aria-label="Perkecil" :disabled="arrCropZoom <= 1" @click="arrPush(); arrCropSet(arrCropZoom - 0.25)"><UIcon name="i-lucide-zoom-out" /></button>
+            <input type="range" class="pe-crop-range" min="1" max="3" step="0.01" :value="arrCropZoom" aria-label="Zoom foto" @pointerdown="arrPush" @input="arrCropSet($event.target.value)" />
+            <button type="button" class="pe-arr-ic" aria-label="Perbesar" :disabled="arrCropZoom >= 3" @click="arrPush(); arrCropSet(arrCropZoom + 0.25)"><UIcon name="i-lucide-zoom-in" /></button>
+            <span class="pe-crop-val">{{ Math.round(arrCropZoom * 100) }}%</span>
+          </div>
+          <div class="pe-arr-tools">
+            <button type="button" :disabled="arrCropZoom === 1 && !arrEl.focus?.[arrange.sel]" @click="arrCropReset"><UIcon name="i-lucide-rotate-ccw" /><span>Atur ulang</span></button>
+            <button type="button" @click="editor?.openSlotEdit({ id: arrange.id, slot: arrange.sel })"><UIcon name="i-lucide-image" /><span>Ganti foto</span></button>
+          </div>
+        </template>
+        <template v-else>
+          <div class="pe-arr-head">
+            <span class="pe-arr-badge">Frame {{ arrange.sel + 1 }} / {{ arrN }}</span>
+            <span class="pe-arr-hint">Seret = pindah · titik = ukuran · <b>⟲</b> = putar · ketuk 2× = crop</span>
+            <button type="button" class="pe-arr-ic" :disabled="!arrCanUndo" title="Urungkan" aria-label="Urungkan" @click="arrUndo"><UIcon name="i-lucide-undo-2" /></button>
+            <button type="button" class="pe-arr-done" @click="arrange = null"><UIcon name="i-lucide-check" /> Selesai</button>
+          </div>
+          <div class="pe-arr-tools">
+            <button type="button" @click="editor?.openSlotEdit({ id: arrange.id, slot: arrange.sel })"><UIcon name="i-lucide-image" /><span>Ganti foto</span></button>
+            <button type="button" :disabled="!arrPhoto" @click="arrange = { ...arrange, crop: true }"><UIcon name="i-lucide-crop" /><span>Crop</span></button>
+            <button v-if="arrRot" type="button" @click="arrStraighten"><UIcon name="i-lucide-rotate-ccw" /><span>Luruskan</span></button>
+            <button type="button" :disabled="arrN >= GALLERY_MAX" @click="arrAdd"><UIcon name="i-lucide-square-plus" /><span>Frame baru</span></button>
+            <button type="button" :disabled="arrN >= GALLERY_MAX" @click="arrDup"><UIcon name="i-lucide-copy-plus" /><span>Duplikat</span></button>
+            <button type="button" :disabled="arrange.sel >= arrN - 1" @click="arrOrder(1)"><UIcon name="i-lucide-bring-to-front" /><span>Ke depan</span></button>
+            <button type="button" :disabled="arrange.sel <= 0" @click="arrOrder(-1)"><UIcon name="i-lucide-send-to-back" /><span>Ke belakang</span></button>
+            <button type="button" @click="arrTidy"><UIcon name="i-lucide-layout-grid" /><span>Rapikan</span></button>
+            <button type="button" @click="onEdit(arrange.id)"><UIcon name="i-lucide-sliders-horizontal" /><span>Lainnya</span></button>
+            <button type="button" class="danger" :disabled="arrN <= 1" @click="arrDel"><UIcon name="i-lucide-trash-2" /><span>Hapus</span></button>
+          </div>
+        </template>
+      </div>
+    </Teleport>
     <PageElementEditModal v-if="editable" ref="editor" :page="page" designer />
   </div>
 </template>
@@ -128,4 +320,24 @@ function undoReset() {
 .str-btn:hover { background: #f0faf9; border-color: #7ecec4; }
 .str-danger { border-color: #fca5a5; background: #fff5f5; color: #b42318; }
 .str-danger:hover { background: #fee2e2; border-color: #f87171; }
+
+/* Toolbar atur susunan galeri (sama dengan editor Tema 2) */
+.pe-arr { position: fixed; left: 0; right: 0; bottom: 0; z-index: 100010; max-width: 640px; margin: 0 auto; background: #fff; border-radius: 18px 18px 0 0; box-shadow: 0 -8px 30px rgba(15,23,42,.18); padding: 10px 8px calc(6px + env(safe-area-inset-bottom, 0px)); }
+.pe-arr-head { display: flex; align-items: center; gap: 8px; padding: 0 4px 8px; }
+.pe-arr-badge { flex-shrink: 0; height: 26px; padding: 0 10px; border-radius: 999px; background: #0f766e; color: #fff; font-size: 12px; font-weight: 700; line-height: 26px; }
+.pe-arr-hint { flex: 1; min-width: 0; font-size: 11px; line-height: 1.3; color: #64748b; }
+.pe-arr-hint b { color: #0f766e; }
+.pe-arr-ic { flex-shrink: 0; width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; border-radius: 12px; border: 1px solid #e2e8f0; background: #fff; color: #1a2e45; font-size: 18px; }
+.pe-arr-ic:disabled { opacity: .35; }
+.pe-arr-done { flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px; border-radius: 12px; background: #1a2e45; color: #fff; font-size: 13px; font-weight: 700; }
+.pe-arr-tools { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; border-top: 1px solid #e2e8f0; padding-top: 8px; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent 100%); mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent 100%); }
+.pe-arr-tools::-webkit-scrollbar { display: none; }
+.pe-arr-tools button { flex: 1 0 auto; min-width: 66px; min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 6px 4px; border-radius: 14px; background: transparent; color: #334155; font-size: 11px; font-weight: 600; -webkit-tap-highlight-color: transparent; transition: background-color .15s, transform .15s; }
+.pe-arr-tools button :first-child { font-size: 22px; }
+.pe-arr-tools button:active:not(:disabled) { background: #ccfbf1; color: #0f766e; transform: scale(.94); }
+.pe-arr-tools button:disabled { opacity: .35; }
+.pe-arr-tools button.danger { color: #b42318; }
+.pe-crop-row { display: flex; align-items: center; gap: 8px; padding: 0 4px 8px; }
+.pe-crop-range { flex: 1; min-width: 0; height: 40px; accent-color: #7c3aed; touch-action: pan-x; }
+.pe-crop-val { flex-shrink: 0; min-width: 44px; text-align: right; font-size: 12px; font-weight: 700; color: #1a2e45; }
 </style>

@@ -337,29 +337,6 @@
             <SectionQuotes v-if="activeSec.key === 'mempelai'" editable @edit="onQuotesEditList" />
             <SectionTemplate :key="activeSec.key" :section="activeSec.key" editable />
           </div>
-          <!-- Galeri: tampil inline seperti section lain (judul + layout + foto) -->
-          <div v-else-if="activeSec.key === 'galeri'" class="ep-tpl-body ep-gal-inline">
-            <!-- Judul modal, judul halaman & deskripsi: teks biasa seperti di tampilan visual, ketuk untuk mengubah -->
-            <div class="ep-gal-head" :style="{ background: store.customColors?.popup || '#1a2e45' }">
-              <button type="button" class="ep-gal-text ep-gal-htitle" @click="editGalText('judul', 'Judul Modal Galeri', 'Gallery')">
-                {{ store.sectionContents?.galeri?.judul || "Gallery" }}
-              </button>
-            </div>
-            <button type="button" class="ep-gal-text ep-gal-h3" @click="editGalText('judul', 'Judul Galeri', 'Galeri Foto')">
-              {{ store.sectionContents?.galeri?.judul || "Galeri Foto" }}
-            </button>
-            <button type="button" class="ep-gal-text ep-gal-desc" @click="editGalText('subJudul', 'Deskripsi Galeri', 'Momen indah yang kami abadikan bersama', true)">
-              {{ store.sectionContents?.galeri?.subJudul || "Momen indah yang kami abadikan bersama" }}
-            </button>
-            <LayoutPicker
-              :options="GALLERY_PICKER_OPTIONS"
-              :gallery-urls="galeriSlots"
-              :model-value="galeriLayout"
-              @update:model-value="galeriLayout = $event"
-            />
-            <!-- Tampilan galeri persis seperti di undangan: ketuk foto untuk mengganti -->
-            <SectionGallery :slots="galeriSlots" :layout="galeriLayout" @pick="openGalleryMedia" />
-          </div>
           <!-- Form field — accordion expand style -->
           <div v-else-if="sectionFields[activeSec.key]" class="sec-form-list">
             <div
@@ -946,7 +923,29 @@
       <!-- ══ PENGATURAN UNDANGAN — di bawah editor, supaya jelas mana area edit & mana pengaturan ══ -->
       <div class="ep-set-head">
         <h2 class="ep-set-title">Pengaturan Undangan</h2>
-        <p class="ep-set-sub">{{ isPageType ? "Watermark undangan." : "Musik, suara, warna, dan watermark." }}</p>
+        <p class="ep-set-sub">{{ isPageType ? "Watermark undangan." : "Warna, musik, suara, dan watermark." }}</p>
+      </div>
+
+      <!-- ── CUSTOM COLORS ── (paling atas pengaturan, sebelum Music) (tampilan visual: tombolnya ada tepat di bawah tampilan visual; tampilan daftar: kartu ini) -->
+      <div v-if="!isPageType && !veActive" class="ep-colors-card">
+        <h3 class="ep-colors-title">Custom Colors Undangan</h3>
+        <button type="button" class="ve-colorbar ve-colorbar-flat" @click="colorOpen = true">
+          <span class="ve-colorbar-dots" aria-hidden="true">
+            <i v-for="c in customColors" :key="c.key" :class="{ off: !isColorOn(c.key) }" :style="isColorOn(c.key) ? { background: store.customColors[c.key] } : null" />
+          </span>
+          <span class="ve-colorbar-txt">
+            <b>Atur warna</b>
+            <small>Ada preview langsung di dalamnya</small>
+          </span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+        </button>
+        <a href="#" class="ep-colors-tutorial" @click.prevent="startTour('warna')">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M10 8.5l5 3.5-5 3.5z" /></svg>
+          Lihat tutorial
+        </a>
+        <Transition name="color-saved">
+          <div v-if="warnaSaved" class="ep-color-saved-notice">Warna berhasil disimpan!</div>
+        </Transition>
       </div>
 
       <!-- ── MUSIC FOOTER STRIP ── -->
@@ -1122,27 +1121,6 @@
       />
       <MediaPicker v-if="!isPageType" v-model:open="bgcPickerOpen" :multiple="bgcTarget === 'slide'" :max="bgcMax" @select="bgcPicked" @select-many="bgcPickedMany" />
 
-      <!-- ── CUSTOM COLORS ── (tampilan visual: tombolnya ada tepat di bawah tampilan visual; tampilan daftar: kartu ini) -->
-      <div v-if="!isPageType && !veActive" class="ep-colors-card">
-        <h3 class="ep-colors-title">Custom Colors Undangan</h3>
-        <button type="button" class="ve-colorbar ve-colorbar-flat" @click="colorOpen = true">
-          <span class="ve-colorbar-dots" aria-hidden="true">
-            <i v-for="c in customColors" :key="c.key" :class="{ off: !isColorOn(c.key) }" :style="isColorOn(c.key) ? { background: store.customColors[c.key] } : null" />
-          </span>
-          <span class="ve-colorbar-txt">
-            <b>Atur warna</b>
-            <small>Ada preview langsung di dalamnya</small>
-          </span>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
-        </button>
-        <a href="#" class="ep-colors-tutorial" @click.prevent="startTour('warna')">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M10 8.5l5 3.5-5 3.5z" /></svg>
-          Lihat tutorial
-        </a>
-        <Transition name="color-saved">
-          <div v-if="warnaSaved" class="ep-color-saved-notice">Warna berhasil disimpan!</div>
-        </Transition>
-      </div>
       <ColorCustomModal v-if="!isPageType" v-model:open="colorOpen" @save="simpanWarna" />
 
       <!-- ── WATERMARK — satu kartu, dipakai di Editor 1 & Editor 2 ── -->
@@ -2334,7 +2312,6 @@ import MediaPicker from "~/components/editor/MediaPicker.vue";
 import PageBgModal from "~/components/editor/PageBgModal.vue";
 import NavEditorBottom from "~/components/editor/NavEditorBottom.vue";
 import { fillGallerySlots, gallerySlotRoom } from "~/utils/page-defaults";
-import SectionGallery from "~/components/themes/SectionGallery.vue";
 import ColorCustomModal from "~/components/editor/ColorCustomModal.vue";
 import { templatesFor, plainPage, isTplKey, effectiveLayout } from "~/utils/section-templates";
 import { EFFECT_SOUNDS, TYPING_SOUNDS, soundPick, setSoundPick, sharedAudioContext, playEffect, playTyping } from "~/utils/sound-presets";
@@ -2613,36 +2590,6 @@ function secDisplayName(sec) {
   const v = String(store.sectionContents?.[sec.key]?.[MODAL_TITLE[sec.key][0]] ?? "").trim();
   return v || sec.name;
 }
-// Ketuk teks galeri → modal edit teks (sama seperti mengetuk teks di tampilan visual)
-function editGalText(field, label, def, multiline = false) {
-  onVisualEditText({
-    label,
-    placeholder: def,
-    multiline,
-    value: store.sectionContents?.galeri?.[field] || def,
-    commit: (v) => {
-      if (!store.sectionContents.galeri) store.sectionContents.galeri = {};
-      store.sectionContents.galeri[field] = v;
-    },
-  });
-}
-// Pilihan layout galeri (sama dengan layout yang bisa diatur di editor ini)
-const GALLERY_PICKER_OPTIONS = [
-  { key: "2col", label: "2 Kolom", kind: "g2col", category: "Grid" },
-  { key: "1col", label: "1 Kolom Lebar", kind: "g1col", category: "Grid" },
-  { key: "3col", label: "3 Kolom", kind: "g3col", category: "Grid" },
-  { key: "masonry", label: "Masonry", kind: "gmasonry", category: "Grid" },
-  { key: "hero", label: "Hero + Grid", kind: "ghero", category: "Kreatif" },
-  { key: "5foto", label: "5 Foto", kind: "g5foto", category: "Grid" },
-  { key: "mosaic", label: "Mosaik", kind: "gmosaic", category: "Kreatif" },
-  { key: "bento", label: "Bento", kind: "gbento", category: "Kreatif" },
-  { key: "polaroid", label: "Polaroid", kind: "gpolaroid", category: "Kreatif" },
-  { key: "film", label: "Strip Film", kind: "gfilm", category: "Kreatif" },
-  { key: "slider", label: "Geser (Slider)", kind: "gslider", category: "Kreatif" },
-  { key: "stagger", label: "Bertingkat", kind: "gstagger", category: "Kreatif" },
-  { key: "arch", label: "Lengkung", kind: "garch", category: "Kreatif" },
-  { key: "circle", label: "Bulat", kind: "gcircle", category: "Kreatif" },
-];
 function setModalTitle(key, v) {
   const [field] = MODAL_TITLE[key] || ["judul"];
   if (!store.sectionContents[key]) store.sectionContents[key] = {};
@@ -3932,28 +3879,6 @@ function toggleMultiSelect(url) {
   else galleryMultiSelect.value.splice(idx, 1);
 }
 
-// ── Hitung slot galeri (min 6)
-const DEFAULT_GALERI = [
-  "/assets/invitations/gallery1.png",
-  "/assets/invitations/gallery2.jpeg",
-  "/assets/invitations/gallery3.jpeg",
-  "/assets/invitations/gallery4.jpeg",
-  "/assets/invitations/gallery5.jpeg",
-  "/assets/invitations/gallery6.jpeg",
-  "/assets/invitations/gallery7.jpeg",
-  "/assets/invitations/gallery8.jpeg",
-];
-
-const galeriSlots = computed(() => {
-  const arr = store.undangan.galeri || [];
-  const slots = [...arr];
-  while (slots.length < 8) {
-    slots.push("");
-  }
-  // Slot yang kosong ("" atau null/undefined) tampilkan default gallery image
-  return slots.map((url, i) => url || DEFAULT_GALERI[i] || "");
-});
-
 // ── Upload multiple file ke mediaGallery sekaligus
 async function onMediaMultiUpload(e) {
   const files = Array.from(e.target.files || []);
@@ -4003,15 +3928,6 @@ async function onMediaMultiUpload(e) {
     e.target.value = "";
   }
 }
-
-// ── Get galeri layout (default '2col')
-const galeriLayout = computed({
-  get: () => store.undangan.galeriLayout || "2col",
-  set: (v) => {
-    store.undangan.galeriLayout = v;
-    persistEditorSnapshot();
-  },
-});
 
 function getMapsLinkFull(fd) {
   return store.undangan[fd.linkField] ?? "";
@@ -5586,30 +5502,6 @@ async function simpanPengaturan() {
 .ep-acc-editbtn-on {
   box-shadow: 0 0 0 2px #aab3be;
 }
-.ep-gal-head {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 52px;
-  padding: 10px 16px;
-  border-radius: 12px 12px 0 0;
-}
-.ep-gal-text {
-  display: block;
-  border: 0;
-  background: transparent;
-  font-family: inherit;
-  text-align: center;
-  cursor: pointer;
-  border-radius: 4px;
-  padding: 2px 6px;
-  outline: 1px dashed transparent;
-  outline-offset: 3px;
-}
-.ep-gal-text:hover { outline-color: rgba(47, 198, 218, 0.9); }
-.ep-gal-htitle { font-size: 17px; font-weight: 800; color: #fff; letter-spacing: 0.3px; }
-.ep-gal-h3 { width: 100%; margin-top: 14px; font-size: 16px; font-weight: 700; color: #1a2e45; }
-.ep-gal-desc { width: 100%; margin: 2px 0 14px; font-size: 12px; font-style: italic; color: #6b7280; }
 .ep-cover-body {
   display: flex;
   flex-direction: column;
