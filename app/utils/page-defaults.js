@@ -86,8 +86,41 @@ export const LOOPS = [
 export const BTN_ACTIONS = [
   { label: "Buka halaman berikutnya", value: "next" },
   { label: "Buka link (Maps, dll)", value: "link" },
-  { label: "Chat WhatsApp", value: "wa" }
+  { label: "Chat WhatsApp", value: "wa" },
+  { label: "Google Maps", value: "maps" },
+  { label: "Simpan tanggal (kalender)", value: "savedate" }
 ];
+// Pilihan "Tujuan tombol" di editor (chip). "ig" disimpan sebagai action "link" + penanda ig (supaya tombol lama tetap jalan).
+export const BTN_TARGETS = [
+  { value: "next", label: "Lanjut", icon: "i-lucide-arrow-right" },
+  { value: "maps", label: "Maps", icon: "i-lucide-map-pin" },
+  { value: "ig", label: "Instagram", icon: "i-lucide-instagram" },
+  { value: "wa", label: "WhatsApp", icon: "i-lucide-message-circle" },
+  { value: "savedate", label: "Simpan Tanggal", icon: "i-lucide-calendar-plus" },
+  { value: "link", label: "Link", icon: "i-lucide-link" }
+];
+
+// Simpan tanggal → tautan "tambah acara" Google Kalender (jam lokal HP tamu). Mulai wajib; selesai kosong = mulai + 2 jam.
+const calPad = (n) => String(n).padStart(2, "0");
+function calParts(v) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/.exec(String(v ?? ""));
+  return m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) : null;
+}
+const calStamp = (d) => `${d.getFullYear()}${calPad(d.getMonth() + 1)}${calPad(d.getDate())}T${calPad(d.getHours())}${calPad(d.getMinutes())}00`;
+export function calUrl(el) {
+  const a = calParts(el?.sdStart);
+  if (!a) return "";
+  let b = calParts(el?.sdEnd);
+  if (!b || b <= a) b = new Date(a.getTime() + 2 * 3600 * 1000);
+  const q = new URLSearchParams({
+    action: "TEMPLATE",
+    text: String(el?.sdTitle || el?.label || "Acara").slice(0, 120),
+    dates: `${calStamp(a)}/${calStamp(b)}`,
+    details: String(el?.sdNote || "").slice(0, 500),
+    location: String(el?.sdPlace || "").slice(0, 200)
+  });
+  return `https://calendar.google.com/calendar/render?${q.toString()}`;
+}
 
 // "#rrggbb" + alpha(0..1) -> rgba()
 export function hexA(hex, a = 1) {
@@ -113,6 +146,12 @@ export function buttonHref(el, data = {}) {
   const raw = el?.bindUrl ? data?.[el.bindUrl] : el?.url;
   if (el?.ig) return igUrl(raw); // tombol Instagram: tujuan selalu link profil IG
   if (el?.action === "link") return safeUrl(raw);
+  if (el?.action === "maps") { // link Google Maps, atau nama tempat / alamat → pencarian di Maps
+    const v = String(raw ?? "").trim();
+    if (!v) return "";
+    return /^https?:\/\//i.test(v) ? safeUrl(v) : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(v.slice(0, 200))}`;
+  }
+  if (el?.action === "savedate") return calUrl(el);
   if (el?.action === "wa") {
     const num = String(raw ?? "").replace(/\D/g, "").replace(/^0/, "62");
     return num ? `https://wa.me/${num}` : "";

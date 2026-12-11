@@ -9,6 +9,7 @@ import MediaPicker from "~/components/editor/MediaPicker.vue";
 import ColorField from "~/components/editor/ColorField.vue";
 import FontField from "~/components/editor/FontField.vue";
 import TextEffectField from "~/components/editor/TextEffectField.vue";
+import ButtonTargetField from "~/components/editor/ButtonTargetField.vue";
 import TextToolSheet from "~/components/editor/TextToolSheet.vue";
 import AnimPicker from "~/components/editor/AnimPicker.vue";
 import EditToolBar from "~/components/editor/EditToolBar.vue";
@@ -97,7 +98,7 @@ const draft = reactive({
   text: "", font: PAGE_FONTS[3].value, size: 16, color: "#000000", bold: false, italic: false, align: "center", mt: 0,
   fx: "", fxI: 50, fxOff: 50, fxDir: 45, fxBlur: 50, fxTh: 50, fxR: 50, fxSp: 50, fxCol: "", curve: 0,
   src: "", shape: "oval", w: 190, h: 250, frame: "ornate", frameUrl: "",
-  label: "", action: "next", url: "", bg: "#96483e",
+  label: "", action: "next", url: "", bg: "#96483e", sdTitle: "", sdStart: "", sdEnd: "", sdPlace: "", sdNote: "",
   lh: "left", lv: "top", x: 0, y: 0, lw: 50, rot: 0, flip: false, front: true, loop: "",
   doneText: "", showWishes: true, rsvpDisplay: "form", rsvpOpenLabel: "",
   cdTarget: "", cdTz: "WIB",
@@ -166,7 +167,8 @@ function openEdit(id, part = "") {
     editIg.value = !!el.ig;
     Object.assign(draft, {
       label: editBound.value ? String(store.undangan[editBound.value] ?? "") : el.label,
-      action: el.action || "next", font: el.font, size: el.size, color: el.color, bg: el.bg,
+      action: el.ig ? "ig" : (el.action || "next"), font: el.font, size: el.size, color: el.color, bg: el.bg,
+      sdTitle: el.sdTitle || "", sdStart: el.sdStart || "", sdEnd: el.sdEnd || "", sdPlace: el.sdPlace || "", sdNote: el.sdNote || "",
       url: (el.ig ? igUser : (v) => v)(el.bindUrl ? String(store.undangan[el.bindUrl] ?? "") : el.url || "")
     });
   } else if (el.type === "rsvp") {
@@ -209,6 +211,9 @@ const fxPatch = () => (draft.fx ? Object.fromEntries(FX_KEYS.map((k) => [k, draf
 
 const clamp = (v, a, b, d) => Math.min(b, Math.max(a, Number(v) || d));
 // live = true: terapkan isi panel ke halaman TANPA menutup panel (tampil langsung, belum dianggap "disimpan")
+// tujuan tombol: "ig" disimpan sebagai action "link" + penanda ig; "Simpan tanggal" membawa data acaranya
+const btnKind = () => (draft.action === "ig" ? { action: "link", ig: true } : { action: draft.action, ig: false });
+const sdPatch = () => ({ sdTitle: draft.sdTitle, sdStart: draft.sdStart, sdEnd: draft.sdEnd, sdPlace: draft.sdPlace, sdNote: draft.sdNote });
 function applyEdit(live) {
   if (!live) committed = true; // sudah disimpan → jangan dikembalikan saat modal menutup
   const t = editingType.value;
@@ -320,8 +325,9 @@ function applyEdit(live) {
     } else if (t === "button") {
       const patch = { bg: draft.bg, color: draft.color, ...animPatch };
       if (editBound.value) D[editBound.value] = draft.label; else patch.label = draft.label || "Tombol";
-      const tujuan = editIg.value ? igUser(draft.url) : draft.url;
-      if (draft.action !== "next") { if (editBindUrl.value) D[editBindUrl.value] = tujuan; else patch.url = tujuan; }
+      const tujuan = draft.action === "ig" ? igUser(draft.url) : draft.url;
+      if (!editBindUrl.value) Object.assign(patch, btnKind(), sdPatch()); // tujuan tombol terikat tema → jenisnya tidak diubah
+      if (draft.action !== "next" && draft.action !== "savedate") { if (editBindUrl.value) D[editBindUrl.value] = tujuan; else patch.url = tujuan; }
       updateElement(current.value, editingId.value, patch);
     }
     if (!live) modalOpen.value = false;
@@ -335,9 +341,9 @@ function applyEdit(live) {
     if (editBindImg.value) D[editBindImg.value] = goodUrl(draft.src);
     patch = { ...(editBindImg.value ? {} : { src: goodUrl(draft.src) }), shape: draft.shape, w: clamp(draft.w, 60, 300, 190), h: clamp(draft.h, 60, 400, 250), frame: draft.frame, frameUrl: goodUrl(draft.frameUrl), look: draft.look, ...common };
   } else if (t === "button") {
-    const tujuan = editIg.value ? igUser(draft.url) : draft.url;
+    const tujuan = draft.action === "ig" ? igUser(draft.url) : draft.url;
     if (editBindUrl.value) D[editBindUrl.value] = tujuan;
-    patch = { label: draft.label || "Tombol", action: draft.action, ...(editBindUrl.value ? {} : { url: tujuan }), font: draft.font, size: clamp(draft.size, 10, 30, 14), color: draft.color, bg: draft.bg, ...common };
+    patch = { label: draft.label || "Tombol", ...btnKind(), ...sdPatch(), ...(editBindUrl.value ? {} : { url: tujuan }), font: draft.font, size: clamp(draft.size, 10, 30, 14), color: draft.color, bg: draft.bg, ...common };
   } else if (t === "layer") {
     patch = {
       src: goodUrl(draft.src), h: draft.lh, v: draft.lv, x: Number(draft.x) || 0, y: Number(draft.y) || 0, w: clamp(draft.lw, 5, 200, 50),
@@ -1005,8 +1011,7 @@ defineExpose({ openEdit, openSlotEdit, modalOpen, editingId, editingType, del })
             <template v-else-if="editingType === 'button'">
               <div v-show="tabOn('isi')" class="em-grp">
               <input v-model="draft.label" class="em-input" placeholder="Teks tombol" maxlength="40" />
-              <input v-if="draft.action === 'link'" v-model="draft.url" type="url" class="em-input" placeholder="Link, mis. https://maps.app.goo.gl/…" />
-              <input v-if="draft.action === 'wa'" v-model="draft.url" type="tel" class="em-input" placeholder="Nomor WhatsApp, mis. 0812xxxx" />
+              <ButtonTargetField :draft="draft" :locked="!!editBindUrl" />
               </div>
               <div v-show="tabOn('gaya')" class="em-grp">
                 <ColorSwatches v-model="draft.bg" label="Warna tombol" title="Pilih Warna Tombol" default-value="#96483e" :swatches="BTN_SWATCHES" />
@@ -1079,10 +1084,7 @@ defineExpose({ openEdit, openSlotEdit, modalOpen, editingId, editingType, del })
           <template v-else-if="editingType === 'button'">
             <div v-show="tabOn('isi')" class="em-grp">
             <input v-model="draft.label" class="em-input" placeholder="Teks tombol" maxlength="40" />
-            <select v-if="!editIg" v-model="draft.action" class="em-select"><option v-for="a in BTN_ACTIONS" :key="a.value" :value="a.value">{{ a.label }}</option></select>
-            <input v-if="editIg" v-model="draft.url" type="text" class="em-input" placeholder="Username Instagram, mis. @namakamu" maxlength="60" />
-            <input v-else-if="draft.action === 'link'" v-model="draft.url" type="url" class="em-input" placeholder="https://maps.app.goo.gl/…" />
-            <input v-if="draft.action === 'wa'" v-model="draft.url" type="tel" class="em-input" placeholder="Nomor WhatsApp, mis. 0812xxxx" />
+            <ButtonTargetField :draft="draft" :locked="!!editBindUrl" />
             </div>
             <div v-show="tabOn('gaya')" class="em-grp">
               <ColorSwatches v-model="draft.bg" label="Warna tombol" title="Pilih Warna Tombol" default-value="#96483e" :swatches="BTN_SWATCHES" />

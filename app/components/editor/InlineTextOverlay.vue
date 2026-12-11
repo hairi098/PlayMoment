@@ -80,7 +80,11 @@ function onSheetClick(e) {
 }
 watch(() => props.el.id, () => { tool.value = ""; }); // pindah ke teks lain → hanya terpilih, keyboard belum muncul
 function keepFocus(e) { if (!e.target.closest?.("input, textarea, select")) e.preventDefault(); }
-function done() { document.activeElement?.blur?.(); emit("close"); }
+function done() {
+  if (typing.value) { tool.value = ""; closeKeyboard(); return; } // sedang mengetik: tutup keyboard dulu (nav muncul lagi)
+  document.activeElement?.blur?.();
+  emit("close");
+}
 
 // ── geser elemen: ditulis ke data sekali saat jari dilepas (lihat ElementHandles) ──
 function onMove({ dx, dy }) { props.el.dx = dx; props.el.dy = dy; }
@@ -101,7 +105,7 @@ const handleTick = computed(() => `${props.el.text}|${props.el.size}|${props.el.
         </div>
       </div>
 
-      <div class="tx-sheet" @mousedown="keepFocus" @click.capture="onSheetClick">
+      <div v-show="!typing" class="tx-sheet" @mousedown="keepFocus" @click.capture="onSheetClick"> <!-- keyboard muncul → nav disembunyikan; centang di kanan atas menutup keyboard -->
         <TextToolSheet v-model:tool="tool" :draft="el" :designer="designer" no-spacing inline />
       </div>
     </div>
@@ -110,9 +114,9 @@ const handleTick = computed(() => `${props.el.text}|${props.el.size}|${props.el.
 
 <style scoped>
 .tx-ov { position: fixed; left: 0; right: 0; z-index: 100005; display: flex; flex-direction: column; background: #eef0f4; overscroll-behavior: contain; }
-.tx-top { flex: 0 0 auto; display: flex; align-items: center; justify-content: flex-end; padding: 6px 10px; background: #fff; border-bottom: 1px solid #e2e8f0; }
+.tx-top { flex: 0 0 auto; display: flex; align-items: center; justify-content: flex-end; padding: 3px 10px; background: #fff; border-bottom: 1px solid #e2e8f0; }
 .tx-canvas { flex: 1 1 auto; min-height: 0; display: flex; overflow: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .tx-stagewrap { position: relative; flex-shrink: 0; margin: auto; box-shadow: 0 6px 24px rgba(15, 23, 42, .22); background: #fff; }
 .tx-sheet { flex: 0 0 auto; background: #fff; border-top: 1px solid #e2e8f0; padding: 4px 10px calc(4px + env(safe-area-inset-bottom, 0px)); max-height: 42dvh; overflow-y: auto; }
-.tx-done { flex: 0 0 auto; width: 42px; height: 42px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: #1a2e45; border: 0; color: #fff; font-size: 22px; box-shadow: 0 2px 8px rgba(15, 23, 42, .18); }
+.tx-done { flex: 0 0 auto; width: 36px; height: 36px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: #1a2e45; border: 0; color: #fff; font-size: 20px; box-shadow: 0 2px 8px rgba(15, 23, 42, .18); }
 </style>

@@ -4375,13 +4375,13 @@ const bottomNavItems = computed(() => [
   { key: "pengaturan", label: "Pengaturan", icon: "i-lucide-settings" },
   { key: "rsvp", label: "RSVP", icon: "i-lucide-mail-check" },
   isPageType.value
-    ? { key: "tambah", label: "Tambah Halaman", icon: "i-lucide-plus", center: true }
+    ? { key: "tambah", label: "Tambah", icon: "i-lucide-plus", center: true }
     : { key: "preview", label: "Preview", icon: "i-lucide-eye", center: true },
   { key: "musik", label: "Musik", icon: "i-lucide-music", dot: !!store.undangan?.musik && store.musikAktif !== false },
   { key: "kirim", label: "Kirim", icon: "i-lucide-send" },
 ]);
 function onBottomNav(key) {
-  if (key === "tambah") return pageEditorRef.value?.openAddPage?.();
+  if (key === "tambah") return pageEditorRef.value?.openAddMenu?.();
   shortcutMenus.value.find((m) => m.key === key)?.action?.();
 }
 
@@ -8430,6 +8430,10 @@ async function simpanPengaturan() {
 
 <!-- FIX DARK MODE: tidak scoped, biar berlaku ke :root/html juga -->
 <style>
+/* mode edit elemen (HP): header atas mengecil supaya ruang halaman lebih besar */
+html.pe-editing .ep-topbar { padding: 3px 12px; gap: 6px; transition: padding .2s ease; }
+html.pe-editing .ep-topbar-title { font-size: 12px; }
+html.pe-editing .ep-back-btn svg, html.pe-editing .ep-share-btn svg { width: 18px; height: 18px; }
 :root {
   color-scheme: light only;
 }

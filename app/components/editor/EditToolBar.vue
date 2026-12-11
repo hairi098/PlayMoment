@@ -2,7 +2,7 @@
 // components/editor/EditToolBar.vue
 // Deretan alat di bawah panel edit (HP/tablet), dipakai SEMUA jenis elemen: teks, foto, tombol, RSVP, peta, dll.
 // Rata kiri; saat alat diklik bar bergeser secukupnya supaya tombol di sebelahnya ikut kelihatan.
-import { ref, watch, onMounted, nextTick } from "vue";
+import { ref, watch, onMounted, onBeforeUnmount, nextTick } from "vue";
 
 const props = defineProps({
   tools: { type: Array, default: () => [] }, // [{ k, label, icon }]
@@ -12,6 +12,11 @@ const props = defineProps({
 const tool = defineModel({ type: String, default: "" });
 
 const barEl = ref(null);
+// keyboard HP muncul → deretan alat disembunyikan dulu (muncul lagi saat keyboard ditutup)
+const kbOpen = ref(false);
+const syncKb = () => { const v = window.visualViewport; kbOpen.value = !!v && window.innerHeight - v.height > 140; };
+onMounted(() => { syncKb(); window.visualViewport?.addEventListener("resize", syncKb); });
+onBeforeUnmount(() => window.visualViewport?.removeEventListener("resize", syncKb));
 function revealNeighbors(smooth = true) {
   const bar = barEl.value;
   const btn = bar?.querySelector(".etb-tool.on");
@@ -36,7 +41,7 @@ onMounted(() => nextTick(() => revealNeighbors(false)));
 </script>
 
 <template>
-  <div ref="barEl" class="etb" role="tablist" :aria-label="label">
+  <div v-show="!kbOpen" ref="barEl" class="etb" role="tablist" :aria-label="label">
     <button
       v-for="t in tools" :key="t.k" type="button" role="tab" class="etb-tool" :data-tool="t.k"
       :class="{ on: tool === t.k }" :aria-selected="tool === t.k" @click="pick(t.k)"

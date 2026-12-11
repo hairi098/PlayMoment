@@ -14,6 +14,7 @@ const BTN_SWATCHES = ["#96483e", "#b76b78", "#c9a24d", "#d4a373", "#2f6f5e", "#1
 import CurvedText from "~/components/themes/CurvedText.vue";
 import { fxStyle, isCurved, FX_KEYS } from "~/utils/text-fx";
 import InlineTextOverlay from "~/components/editor/InlineTextOverlay.vue";
+import ButtonTargetField from "~/components/editor/ButtonTargetField.vue";
 import ElementHandles from "~/components/editor/ElementHandles.vue";
 import { useSheetTop } from "~/composables/useSheetTop";
 import { ref, reactive, computed, watch, onMounted, onBeforeUnmount, nextTick } from "vue";
@@ -107,7 +108,7 @@ const MAX_STAGE_W = 480; // sama dengan tampilan tamu: di layar lebar kanvas tid
 // responsif: lebar kanvas mengikuti lebar layar (dikurangi sisi), maks 480px, selalu di tengah
 const baseStageW = computed(() => Math.min(MAX_STAGE_W, Math.max(0, rootW.value - SIDE * 2)));
 // Saat panel edit elemen (HP) terbuka, halaman MENGECIL UTUH sampai pas di atas panel — tidak terpotong, tampilan halaman tetap asli.
-const FIT_TOP = 72; // ruang di atas halaman (header)
+const FIT_TOP = 50; // ruang di atas halaman (header editor yang sudah mengecil saat mode edit)
 const stageW = computed(() => {
   const base = baseStageW.value;
   if (!fitOn.value || !sheetTop.value) return base;
@@ -307,7 +308,7 @@ const draft = reactive({
   text: "", font: PAGE_FONTS[3].value, size: 16, color: "#000000", bold: false, italic: false, align: "center", mt: 0,
   fx: "", fxI: 50, fxOff: 50, fxDir: 45, fxBlur: 50, fxTh: 50, fxR: 50, fxSp: 50, fxCol: "", curve: 0,
   src: "", shape: "oval", w: 190, h: 250, frame: "ornate", frameUrl: "",
-  label: "", action: "next", url: "", bg: "#96483e",
+  label: "", action: "next", url: "", bg: "#96483e", sdTitle: "", sdStart: "", sdEnd: "", sdPlace: "", sdNote: "",
   lh: "left", lv: "top", x: 0, y: 0, lw: 50, rot: 0, flip: false, front: true, loop: "",
   doneText: "", showWishes: true, rsvpDisplay: "form", rsvpOpenLabel: "",
   cdTarget: "", cdTz: "WIB",
@@ -364,7 +365,8 @@ function openEditModal(id, part = "") {
     editIg.value = !!el.ig;
     Object.assign(draft, {
       label: editBound.value ? String(store.undangan[editBound.value] ?? "") : el.label,
-      action: el.action || "next", font: el.font, size: el.size, color: el.color, bg: el.bg,
+      action: el.ig ? "ig" : (el.action || "next"), font: el.font, size: el.size, color: el.color, bg: el.bg,
+      sdTitle: el.sdTitle || "", sdStart: el.sdStart || "", sdEnd: el.sdEnd || "", sdPlace: el.sdPlace || "", sdNote: el.sdNote || "",
       url: (el.ig ? igUser : (v) => v)(el.bindUrl ? String(store.undangan[el.bindUrl] ?? "") : el.url || "")
     });
   } else if (el.type === "rsvp") {
@@ -427,19 +429,47 @@ function dupEl(id) {
   return copy.id;
 }
 function dupText() { const n = dupEl(tedit.value); if (n) tedit.value = n; }
-// penanda elemen terpilih (geser / duplikat / hapus) untuk elemen non-teks yang sedang dibuka di panel
-const handleId = computed(() => (modalOpen.value && !arrange.value && editingType.value && editingType.value !== "gallery-slot" ? editingId.value || "" : ""));
+// ── Elemen non-teks di HP: ketuk 1× = TERPILIH (bisa langsung digeser / duplikat / hapus), modal edit baru muncul lewat
+//    tombol "Edit" di bawah atau ketuk elemen yang sama sekali lagi. Teks punya alur sendiri (overlay edit teks). ──
+const SELECT_TYPES = ["image", "button", "map", "countdown", "giftcard", "gallery"];
+const SEL_NAMES = { image: "Foto", button: "Tombol", map: "Peta", countdown: "Hitung mundur", giftcard: "Kartu gift", gallery: "Galeri" };
+const selectedId = ref("");
+const selEl = computed(() => (selectedId.value ? page.value?.elements.find((e) => e.id === selectedId.value) || null : null));
+function onPick(id, part) {
+  const el = page.value?.elements.find((e) => e.id === id);
+  if (compactMq.value && !modalOpen.value && !arrange.value && el && SELECT_TYPES.includes(el.type) && selectedId.value !== id) { selectedId.value = id; return; }
+  openEdit(id, part);
+}
+const onAreaClick = (e) => { if (selectedId.value && !e.target.closest?.("[data-eid], .eh-root")) selectedId.value = ""; };
+watch(modalOpen, (o) => { // panel ditutup → elemennya tetap terpilih supaya bisa langsung digeser
+  if (o) return;
+  const el = page.value?.elements.find((x) => x.id === editingId.value);
+  selectedId.value = el && compactMq.value && SELECT_TYPES.includes(el.type) ? el.id : "";
+});
+watch(current, () => { selectedId.value = ""; });
+// penanda elemen terpilih (geser / duplikat / hapus): elemen yang panelnya terbuka, atau yang sedang terpilih
+const handleId = computed(() => {
+  if (arrange.value) return "";
+  if (modalOpen.value) return editingType.value && editingType.value !== "gallery-slot" ? editingId.value || "" : "";
+  return !tEl.value && selEl.value ? selEl.value.id : "";
+});
+const showSelBar = computed(() => compactMq.value && !modalOpen.value && !arrange.value && !tEl.value && !!selEl.value);
+const onHandleDelete = () => (modalOpen.value ? del() : delById(selectedId.value));
+const onHandleDup = () => { const n = dupEl(handleId.value); if (n && !modalOpen.value) selectedId.value = n; };
 const onHandleMove = ({ id, dx, dy }) => updateElement(current.value, id, { dx, dy });
-function delText() {
-  const pg = page.value, id = tedit.value;
+function delText() { delById(tedit.value); }
+function delById(id) {
+  const pg = page.value;
   const at = pg?.elements.findIndex((e) => e.id === id) ?? -1;
   if (at < 0) return;
   const gone = JSON.parse(JSON.stringify(pg.elements[at]));
-  endText();
+  const nm = SEL_NAMES[gone.type] || (gone.type === "text" ? "Teks" : "Elemen");
+  if (tedit.value === id) endText();
+  if (selectedId.value === id) selectedId.value = "";
   removeElement(current.value, id);
   clearTimeout(snackTimer);
   snack.value = {
-    text: "Teks dihapus",
+    text: `${nm} dihapus`,
     undo: () => { if (!pg.elements.some((e) => e.id === id)) pg.elements.splice(at, 0, gone); snack.value = null; }
   };
   snackTimer = setTimeout(() => { snack.value = null; }, 5000);
@@ -456,6 +486,9 @@ const fxPatch = () => (draft.fx ? Object.fromEntries(FX_KEYS.map((k) => [k, draf
 
 const clamp = (v, a, b, d) => Math.min(b, Math.max(a, Number(v) || d));
 // live = true: terapkan isi panel ke halaman TANPA menutup panel (tampil langsung, belum dianggap "disimpan")
+// tujuan tombol: "ig" disimpan sebagai action "link" + penanda ig; "Simpan tanggal" membawa data acaranya
+const btnKind = () => (draft.action === "ig" ? { action: "link", ig: true } : { action: draft.action, ig: false });
+const sdPatch = () => ({ sdTitle: draft.sdTitle, sdStart: draft.sdStart, sdEnd: draft.sdEnd, sdPlace: draft.sdPlace, sdNote: draft.sdNote });
 function applyEdit(live) {
   if (!live) committed = true; // sudah disimpan → jangan dikembalikan saat modal menutup
   const t = editingType.value;
@@ -567,8 +600,9 @@ function applyEdit(live) {
     } else if (t === "button") {
       const patch = { bg: draft.bg, color: draft.color, ...animPatch };
       if (editBound.value) D[editBound.value] = draft.label; else patch.label = draft.label || "Tombol";
-      const tujuan = editIg.value ? igUser(draft.url) : draft.url;
-      if (draft.action !== "next") { if (editBindUrl.value) D[editBindUrl.value] = tujuan; else patch.url = tujuan; }
+      const tujuan = draft.action === "ig" ? igUser(draft.url) : draft.url;
+      if (!editBindUrl.value) Object.assign(patch, btnKind(), sdPatch()); // tujuan tombol terikat tema → jenisnya tidak diubah
+      if (draft.action !== "next" && draft.action !== "savedate") { if (editBindUrl.value) D[editBindUrl.value] = tujuan; else patch.url = tujuan; }
       updateElement(current.value, editingId.value, patch);
     }
     if (!live) modalOpen.value = false;
@@ -582,9 +616,9 @@ function applyEdit(live) {
     if (editBindImg.value) D[editBindImg.value] = goodUrl(draft.src);
     patch = { ...(editBindImg.value ? {} : { src: goodUrl(draft.src) }), shape: draft.shape, w: clamp(draft.w, 60, 300, 190), h: clamp(draft.h, 60, 400, 250), frame: draft.frame, frameUrl: goodUrl(draft.frameUrl), look: draft.look, ...common };
   } else if (t === "button") {
-    const tujuan = editIg.value ? igUser(draft.url) : draft.url;
+    const tujuan = draft.action === "ig" ? igUser(draft.url) : draft.url;
     if (editBindUrl.value) D[editBindUrl.value] = tujuan;
-    patch = { label: draft.label || "Tombol", action: draft.action, ...(editBindUrl.value ? {} : { url: tujuan }), font: draft.font, size: clamp(draft.size, 10, 30, 14), color: draft.color, bg: draft.bg, ...common };
+    patch = { label: draft.label || "Tombol", ...btnKind(), ...sdPatch(), ...(editBindUrl.value ? {} : { url: tujuan }), font: draft.font, size: clamp(draft.size, 10, 30, 14), color: draft.color, bg: draft.bg, ...common };
   } else if (t === "layer") {
     patch = {
       src: goodUrl(draft.src), h: draft.lh, v: draft.lv, x: Number(draft.x) || 0, y: Number(draft.y) || 0, w: clamp(draft.lw, 5, 200, 50),
@@ -1146,7 +1180,11 @@ onMounted(() => { _mq = window.matchMedia("(max-width: 1023px)"); _syncMq(); _mq
 onBeforeUnmount(() => _mq?.removeEventListener("change", _syncMq));
 const compactText = computed(() => compact.value && editingType.value === "text");
 const sheetTop = useSheetTop(computed(() => modalOpen.value && compact.value));
-const fitOn = computed(() => modalOpen.value && compact.value && !arrange.value && !!editingType.value && !/^gallery/.test(editingType.value));
+// mode edit elemen (HP): header atas editor mengecil supaya ruang halaman lebih besar
+const editSpace = computed(() => (modalOpen.value && compact.value) || !!arrange.value);
+watch(editSpace, (v) => { if (typeof document !== "undefined") document.documentElement.classList.toggle("pe-editing", !!v); });
+onBeforeUnmount(() => { if (typeof document !== "undefined") document.documentElement.classList.remove("pe-editing"); });
+const fitOn = computed(() => modalOpen.value && compact.value && !arrange.value && !!editingType.value && editingType.value !== "gallery-slot");
 // ── LIVE: setiap perubahan di panel langsung tampil di halaman (tanpa klik Simpan).
 // "Simpan" = simpan ke database. Panel ditutup tanpa Simpan (Batal / X) → halaman dikembalikan seperti semula. ──
 let editSnap = null; // { id, pageIdx, el, D } = keadaan elemen (& data terhubung) sebelum diedit
@@ -1260,7 +1298,14 @@ const modalUi = computed(() => (sheetMode.value ? {
 // lalu langsung dibuka & digulir ke layar. Salin halaman (onDup) tetap diletakkan tepat setelah halaman yang disalin.
 const layoutOpen = ref(false);
 // dipakai bottom nav editor mobile → buka pemilih layout "Tambah Halaman"
-defineExpose({ openAddPage: () => { layoutOpen.value = true; } });
+// menu "Tambah" di nav bawah (HP): Halaman baru · Teks · Foto · Tombol
+const addMenu = ref(false);
+function pickAdd(what) {
+  addMenu.value = false;
+  if (what === "page") { layoutOpen.value = true; return; }
+  onAdd(what);
+}
+defineExpose({ openAddPage: () => { layoutOpen.value = true; }, openAddMenu: () => { addMenu.value = true; } });
 function onPickLayout(newPage) {
   const at = addPage(null, newPage);
   openId.value = pages.value[at]?.id ?? openId.value;
@@ -1345,17 +1390,17 @@ function togglePanel() {
           <button type="button" class="pe-ico" title="Hapus halaman" aria-label="Hapus halaman" :disabled="pages.length <= 1" @click="onDel"><UIcon name="i-lucide-trash-2" /></button>
         </div>
 
-        <div class="pe-stage-area">
-          <ElementHandles v-if="handleId" :id="handleId" :scale="scale" :tick="`${measuredH}|${stageW}`" @move="onHandleMove" @duplicate="dupEl(handleId)" @delete="del" />
+        <div class="pe-stage-area" @click="onAreaClick">
+          <ElementHandles v-if="handleId" :id="handleId" :scale="scale" :tick="`${measuredH}|${stageW}`" @move="onHandleMove" @duplicate="onHandleDup" @delete="onHandleDelete" />
           <div class="pe-stage-wrap" :style="{ width: stageW + 'px', height: stageHpx + 'px' }">
             <PageStage
               :key="`${p.id}-${replay}`" :page="p" :scale="scale" :height="stageH" :data="store.undangan" :designer="designer" editable
-              :arrange="arrange" @edit="openEdit" @edit-slot="onSlot" @gallery-rects="onRects" @gallery-crop="onCrop" @gallery-cropmode="onCropOpen" @measure="measuredH = $event" @layer-move="onLayerMove"
+              :arrange="arrange" @edit="onPick" @edit-slot="onSlot" @gallery-rects="onRects" @gallery-crop="onCrop" @gallery-cropmode="onCropOpen" @measure="measuredH = $event" @layer-move="onLayerMove"
             />
           </div>
         </div>
 
-        <div v-if="!designer" class="pe-bar" role="group" aria-label="Tambah elemen">
+        <div v-if="!designer" class="pe-bar pe-bar-desk" role="group" aria-label="Tambah elemen">
           <button type="button" class="pe-btn" @click="onAdd(addElement)"><UIcon name="i-lucide-type" /> Teks</button>
           <button type="button" class="pe-btn" @click="onAdd(addImage)"><UIcon name="i-lucide-image-plus" /> Foto</button>
           <button type="button" class="pe-btn" @click="onAdd(addButton)"><UIcon name="i-lucide-mouse-pointer-click" /> Tombol</button>
@@ -1401,6 +1446,24 @@ function togglePanel() {
     </div>
 
     <button type="button" class="pe-addpage" @click="layoutOpen = true"><UIcon name="i-lucide-plus" /> Tambah Halaman</button>
+    <Teleport to="body">
+      <div v-if="showSelBar" class="pe-selbar" role="toolbar" aria-label="Elemen terpilih">
+        <button type="button" class="pe-selbar-edit" @click="openEdit(selectedId)"><UIcon name="i-lucide-pencil-line" /><span>Edit {{ SEL_NAMES[selEl.type] || "elemen" }}</span></button>
+        <button type="button" class="pe-selbar-x" aria-label="Batal pilih" @click="selectedId = ''"><UIcon name="i-lucide-x" /></button>
+      </div>
+    </Teleport>
+    <Teleport to="body">
+      <Transition name="pe-addm">
+        <div v-if="addMenu" class="pe-addm-bg" @click.self="addMenu = false">
+          <div class="pe-addm" role="menu" aria-label="Tambah">
+            <button type="button" role="menuitem" @click="pickAdd('page')"><UIcon name="i-lucide-file-plus" /><span>Halaman</span></button>
+            <button type="button" role="menuitem" @click="pickAdd(addElement)"><UIcon name="i-lucide-type" /><span>Teks</span></button>
+            <button type="button" role="menuitem" @click="pickAdd(addImage)"><UIcon name="i-lucide-image-plus" /><span>Foto</span></button>
+            <button type="button" role="menuitem" @click="pickAdd(addButton)"><UIcon name="i-lucide-mouse-pointer-click" /><span>Tombol</span></button>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
 
     <MediaPicker v-model:open="pickerOpen" :multiple="pickerMulti" :max="pickerMax" @select="onPicked" @select-many="onPickedMany" />
     <PageLayoutPicker v-model:open="layoutOpen" :data="store.undangan" @select="onPickLayout" />
@@ -1737,8 +1800,7 @@ function togglePanel() {
             <template v-else-if="editingType === 'button'">
               <div v-show="tabOn('isi')" class="em-grp">
               <input v-model="draft.label" class="em-input" placeholder="Teks tombol" maxlength="40" />
-              <input v-if="draft.action === 'link'" v-model="draft.url" type="url" class="em-input" placeholder="Link, mis. https://maps.app.goo.gl/…" />
-              <input v-if="draft.action === 'wa'" v-model="draft.url" type="tel" class="em-input" placeholder="Nomor WhatsApp, mis. 0812xxxx" />
+              <ButtonTargetField :draft="draft" :locked="!!editBindUrl" />
               </div>
               <div v-show="tabOn('gaya')" class="em-grp">
                 <ColorSwatches v-model="draft.bg" label="Warna tombol" title="Pilih Warna Tombol" default-value="#96483e" :swatches="BTN_SWATCHES" />
@@ -1810,10 +1872,7 @@ function togglePanel() {
           <template v-else-if="editingType === 'button'">
             <div v-show="tabOn('isi')" class="em-grp">
             <input v-model="draft.label" class="em-input" placeholder="Teks tombol" maxlength="40" />
-            <select v-if="!editIg" v-model="draft.action" class="em-select"><option v-for="a in BTN_ACTIONS" :key="a.value" :value="a.value">{{ a.label }}</option></select>
-            <input v-if="editIg" v-model="draft.url" type="text" class="em-input" placeholder="Username Instagram, mis. @namakamu" maxlength="60" />
-            <input v-else-if="draft.action === 'link'" v-model="draft.url" type="url" class="em-input" placeholder="https://maps.app.goo.gl/…" />
-            <input v-if="draft.action === 'wa'" v-model="draft.url" type="tel" class="em-input" placeholder="Nomor WhatsApp, mis. 0812xxxx" />
+            <ButtonTargetField :draft="draft" :locked="!!editBindUrl" />
             </div>
             <div v-show="tabOn('gaya')" class="em-grp">
               <ColorSwatches v-model="draft.bg" label="Warna tombol" title="Pilih Warna Tombol" default-value="#96483e" :swatches="BTN_SWATCHES" />
@@ -2019,9 +2078,23 @@ function togglePanel() {
 .pe-ico:disabled { opacity: .35; }
 .pe-name { flex: 1; min-width: 0; height: 38px; border: 1px solid #cbd5e1; border-radius: 10px; padding: 0 12px; font-size: 14px; color: #1a2e45; background: #fff; }
 .pe-stage-area { position: relative; display: flex; justify-content: center; padding: 0 12px; width: 100%; box-sizing: border-box; }
-.pe-stage-wrap { position: relative; overflow: hidden; border-radius: 22px; scroll-margin-top: 64px; }
+.pe-stage-wrap { position: relative; overflow: hidden; border-radius: 22px; scroll-margin-top: 44px; }
 .pe-bar { display: flex; align-items: center; gap: 8px; padding: 12px 12px 0; overflow-x: auto; }
 .pe-bar2 { padding-top: 8px; }
+@media (max-width: 767px) { .pe-bar-desk { display: none; } } /* di HP tambah elemen lewat tombol "Tambah" di nav bawah */
+.pe-selbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 100008; max-width: 480px; margin: 0 auto; display: flex; gap: 8px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px)); background: #fff; border-radius: 18px 18px 0 0; box-shadow: 0 -8px 30px rgba(15, 23, 42, .14); }
+.pe-selbar-edit { flex: 1; min-height: 48px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 14px; background: #7ecec4; color: #1a2e45; font-size: 15px; font-weight: 700; -webkit-tap-highlight-color: transparent; }
+.pe-selbar-edit:active { background: #5fb8ad; }
+.pe-selbar-x { flex: 0 0 48px; min-height: 48px; display: inline-flex; align-items: center; justify-content: center; border-radius: 14px; border: 1px solid #e2e8f0; color: #64748b; font-size: 20px; }
+.pe-addm-bg { position: fixed; inset: 0; z-index: 100012; background: rgba(15, 23, 42, .35); display: flex; align-items: flex-end; justify-content: center; }
+.pe-addm { width: 100%; max-width: 480px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 16px 12px calc(16px + env(safe-area-inset-bottom, 0px)); background: #fff; border-radius: 20px 20px 0 0; box-shadow: 0 -8px 30px rgba(15, 23, 42, .18); }
+.pe-addm button { min-height: 76px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border-radius: 16px; border: 1px solid #e2e8f0; background: #f8fafc; color: #1a2e45; font-size: 12px; font-weight: 700; -webkit-tap-highlight-color: transparent; }
+.pe-addm button:active { background: #ccfbf1; color: #0f766e; }
+.pe-addm button :deep(svg), .pe-addm button .iconify { font-size: 24px; }
+.pe-addm-enter-active, .pe-addm-leave-active { transition: opacity .18s; }
+.pe-addm-enter-active .pe-addm, .pe-addm-leave-active .pe-addm { transition: transform .22s ease; }
+.pe-addm-enter-from, .pe-addm-leave-to { opacity: 0; }
+.pe-addm-enter-from .pe-addm, .pe-addm-leave-to .pe-addm { transform: translateY(40px); }
 .pe-btn { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 8px; background: #7ecec4; color: #1a2e45; font-size: 13px; font-weight: 600; flex-shrink: 0; white-space: nowrap; }
 .pe-btn.ghost { background: #fff; color: #1a2e45; border: 1px solid #cbd5e1; }
 .pe-clr { display: inline-flex; align-items: center; gap: 4px; color: #1a2e45; flex-shrink: 0; }

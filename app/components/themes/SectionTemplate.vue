@@ -8,7 +8,7 @@
 // dengan editor "Tambah Halaman" (font, ukuran, warna, bold, italic, posisi/jarak, animasi, dst).
 // Tampilan tamu: kalau halaman belum pernah tersimpan, dibuat sementara dari template bawaan + data undangan (tidak menulis ke store).
 import { ref, computed, watch, nextTick } from "vue";
-import { useElementSize } from "@vueuse/core";
+import { useElementSize, useElementVisibility } from "@vueuse/core";
 import { useUndanganStore } from "~/stores/useUndanganStore";
 import { PAGE_STAGE, PAGE_FONT_URL, galleryN, galleryCount, galleryFreeRects, freeNextRect, gridToFree, galleryRatio, safeUrl, GALLERY_MAX, newElId, newTextElement, newImageElement, newButtonElement } from "~/utils/page-defaults";
 import { isCurved } from "~/utils/text-fx";
@@ -16,6 +16,7 @@ import { templatesFor, plainPage, effectiveLayout } from "~/utils/section-templa
 import PageStage from "~/components/themes/PageStage.vue";
 import InlineTextOverlay from "~/components/editor/InlineTextOverlay.vue";
 import ElementHandles from "~/components/editor/ElementHandles.vue";
+import EditToolBar from "~/components/editor/EditToolBar.vue";
 import { useSheetTop } from "~/composables/useSheetTop";
 import PageElementEditModal from "~/components/editor/PageElementEditModal.vue";
 
@@ -109,7 +110,7 @@ function undoReset() {
 
 // ── Atur susunan galeri langsung di halaman (sama dengan editor Tema 2): geser/ubah ukuran/putar/crop frame, urungkan, duplikat, lapisan, rapikan ──
 const arrange = ref(null); // { id, sel, crop? }
-const sheetOpen = computed(() => !!props.editable && !!editor.value?.modalOpen && editor.value?.editingType !== "rsvp" && !/^gallery/.test(editor.value?.editingType || "") && !arrange.value);
+const sheetOpen = computed(() => !!props.editable && !!editor.value?.modalOpen && editor.value?.editingType !== "rsvp" && editor.value?.editingType !== "gallery-slot" && !arrange.value);
 const sheetTop = useSheetTop(sheetOpen);
 const modalOpen = computed(() => !!editor.value?.modalOpen);
 const padTo = (a, n, v) => Array.from({ length: n }, (_, i) => (a || [])[i] ?? v);
@@ -147,8 +148,16 @@ function onSlot(ev) {
 }
 // Teks diketik langsung di halaman (tanpa modal) ala Canva; elemen lain tetap lewat modal
 const NON_TEXT = ["image", "countdown", "giftcard", "map", "gallery", "rsvp", "button"];
+// Elemen non-teks di HP: ketuk 1× = terpilih (bisa digeser), "Edit" / ketuk lagi = modal edit
+const SELECT_TYPES = ["image", "button", "map", "countdown", "giftcard", "gallery"];
+const SEL_NAMES = { image: "Foto", button: "Tombol", map: "Peta", countdown: "Hitung mundur", giftcard: "Kartu gift", gallery: "Galeri" };
+const sel = ref("");
+const selEl = computed(() => (sel.value ? page.value?.elements?.find((e) => e.id === sel.value) || null : null));
+const isMobile = () => typeof window !== "undefined" && window.innerWidth < 1024;
+const onAreaClick = (e) => { if (sel.value && !e.target.closest?.("[data-eid], .eh-root")) sel.value = ""; };
 function onEdit(id, part) {
   const el = elById(id);
+  if (props.editable && el && isMobile() && SELECT_TYPES.includes(el.type) && !editor.value?.modalOpen && !arrange.value && sel.value !== id) { sel.value = id; return; }
   if (props.editable && el && !NON_TEXT.includes(el.type) && !isCurved(el)) { startText(id); return; }
   tedit.value = null;
   arrange.value = null;
@@ -162,6 +171,20 @@ function addEl(make) {
   pg.elements.push(el);
   nextTick(() => onEdit(el.id));
 }
+// nav bawah "Tambah": Teks · Foto · Tombol (tampil saat section ini terbuka di mode edit & tidak ada elemen yang sedang diedit)
+const ADD_TOOLS = [
+  { k: "teks", label: "Teks", icon: "i-lucide-type" },
+  { k: "foto", label: "Foto", icon: "i-lucide-image-plus" },
+  { k: "tombol", label: "Tombol", icon: "i-lucide-mouse-pointer-click" }
+];
+const addTool = ref("");
+const boxVisible = useElementVisibility(box);
+const showAddNav = computed(() => !!props.editable && boxVisible.value && !sheetOpen.value && !tEl.value && !arrange.value && !sel.value);
+watch(addTool, (k) => {
+  if (!k) return;
+  addEl(k === "teks" ? () => newTextElement({ mt: 12 }) : k === "foto" ? () => newImageElement({ mt: 12 }) : () => newButtonElement());
+  addTool.value = "";
+});
 function onRects({ id, rects }) { patchEl(id, { pos: rects }); }
 // crop foto langsung di frame (non-destruktif: fokus + zoom per foto)
 function onCrop({ id, i, focus, zoom, start }) {
@@ -290,7 +313,18 @@ function dupEl(id) {
 }
 function dupText() { const n = dupEl(tedit.value); if (n) tedit.value = n; }
 // penanda elemen terpilih (geser / duplikat / hapus) untuk elemen non-teks yang sedang dibuka di panel
-const handleId = computed(() => (props.editable && !arrange.value && editor.value?.modalOpen && editor.value?.editingType !== "gallery-slot" ? editor.value?.editingId || "" : ""));
+const handleId = computed(() => {
+  if (!props.editable || arrange.value) return "";
+  if (editor.value?.modalOpen) return editor.value?.editingType !== "gallery-slot" ? editor.value?.editingId || "" : "";
+  return !tEl.value && selEl.value ? selEl.value.id : "";
+});
+watch(() => editor.value?.modalOpen, (o) => { // panel ditutup → elemennya tetap terpilih
+  if (o) return;
+  const el = elById(editor.value?.editingId);
+  sel.value = el && isMobile() && SELECT_TYPES.includes(el.type) ? el.id : "";
+});
+const onHandleDup = () => { const n = dupEl(handleId.value); if (n && !editor.value?.modalOpen) sel.value = n; };
+const showSelBar = computed(() => !!props.editable && isMobile() && !editor.value?.modalOpen && !arrange.value && !tEl.value && !!selEl.value && boxVisible.value);
 const onHandleMove = ({ id, dx, dy }) => patchEl(id, { dx, dy });
 // hapus elemen dengan notifikasi "Urungkan" (sama seperti editor Tema 2), tanpa dialog konfirmasi
 const snack = ref(null); // { text, undo }
@@ -302,6 +336,7 @@ function delEl(id) {
   const gone = JSON.parse(JSON.stringify(pg.elements[at]));
   const nm = ({ text: "Teks", image: "Foto", button: "Tombol", rsvp: "RSVP", countdown: "Hitung mundur", giftcard: "Kartu gift", gallery: "Galeri", map: "Peta", layer: "Dekorasi" })[gone.type] || "Elemen";
   if (tedit.value === id) endText();
+  if (sel.value === id) sel.value = "";
   if (editor.value?.modalOpen) editor.value.modalOpen = false;
   pg.elements = pg.elements.filter((e) => e.id !== id);
   clearTimeout(snackT);
@@ -315,9 +350,9 @@ watch(() => props.editable, (v) => { if (!v) endText(); });
 </script>
 
 <template>
-  <div v-if="page" ref="box" class="sec-tpl">
+  <div v-if="page" ref="box" class="sec-tpl" @click="onAreaClick">
     <div class="sec-tpl-wrap" :style="{ height: wrapH + 'px', width: scale < baseScale ? PAGE_STAGE.width * scale + 'px' : null, margin: scale < baseScale ? '0 auto' : null }">
-      <ElementHandles v-if="handleId" :id="handleId" :scale="scale" :tick="`${measured}|${scale}`" @move="onHandleMove" @duplicate="dupEl(handleId)" @delete="delEl(handleId)" />
+      <ElementHandles v-if="handleId" :id="handleId" :scale="scale" :tick="`${measured}|${scale}`" @move="onHandleMove" @duplicate="onHandleDup" @delete="delEl(handleId)" />
       <PageStage
         :page="page" :scale="scale" :height="1" :data="store.undangan" :guest="store.undangan.namaTamu || ''"
         :editable="editable" :grow="!editable" active
@@ -381,11 +416,16 @@ watch(() => props.editable, (v) => { if (!v) endText(); });
         </template>
       </div>
     </Teleport>
-    <div v-if="editable && !sheetOpen && !tEl && !arrange" class="st-add" role="group" aria-label="Tambah elemen">
-      <button type="button" @click="addEl(() => newTextElement({ mt: 12 }))"><UIcon name="i-lucide-type" /> Teks</button>
-      <button type="button" @click="addEl(() => newImageElement({ mt: 12 }))"><UIcon name="i-lucide-image-plus" /> Foto</button>
-      <button type="button" @click="addEl(() => newButtonElement())"><UIcon name="i-lucide-mouse-pointer-click" /> Tombol</button>
-    </div>
+    <div v-if="showAddNav || showSelBar" class="st-addspace" aria-hidden="true" />
+    <Teleport to="body">
+      <div v-if="showSelBar" class="st-addnav st-selbar" role="toolbar" aria-label="Elemen terpilih">
+        <button type="button" class="st-selbar-edit" @click="editor?.openEdit(sel)"><UIcon name="i-lucide-pencil-line" /><span>Edit {{ SEL_NAMES[selEl.type] || "elemen" }}</span></button>
+        <button type="button" class="st-selbar-x" aria-label="Batal pilih" @click="sel = ''"><UIcon name="i-lucide-x" /></button>
+      </div>
+    </Teleport>
+    <Teleport to="body">
+      <div v-if="showAddNav" class="st-addnav"><EditToolBar v-model="addTool" :tools="ADD_TOOLS" label="Tambah elemen" /></div>
+    </Teleport>
     <Teleport to="body">
       <Transition name="st-snack">
         <div v-if="snack" class="st-snack" role="status"><span>{{ snack.text }}</span><button type="button" @click="snack.undo">Urungkan</button></div>
@@ -398,9 +438,11 @@ watch(() => props.editable, (v) => { if (!v) endText(); });
 <style scoped>
 .sec-tpl { width: 100%; }
 .sec-tpl-wrap { position: relative; width: 100%; scroll-margin-top: 64px; }
-.st-add { display: flex; justify-content: center; gap: 8px; padding: 12px 8px 4px; flex-wrap: wrap; }
-.st-add button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid #cbd5e1; background: #fff; color: #1a2e45; font-size: 14px; font-weight: 600; -webkit-tap-highlight-color: transparent; }
-.st-add button:active { background: #ccfbf1; color: #0f766e; }
+.st-addspace { height: 84px; }
+.st-selbar { display: flex; gap: 8px; padding-top: 10px; }
+.st-selbar-edit { flex: 1; min-height: 48px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 14px; background: #7ecec4; color: #1a2e45; font-size: 15px; font-weight: 700; -webkit-tap-highlight-color: transparent; }
+.st-selbar-x { flex: 0 0 48px; min-height: 48px; display: inline-flex; align-items: center; justify-content: center; border-radius: 14px; border: 1px solid #e2e8f0; color: #64748b; font-size: 20px; }
+.st-addnav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 100009; max-width: 640px; margin: 0 auto; padding: 0 10px calc(6px + env(safe-area-inset-bottom, 0px)); background: #fff; border-radius: 18px 18px 0 0; box-shadow: 0 -8px 30px rgba(15, 23, 42, .12); }
 .st-snack { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 100020; display: flex; align-items: center; gap: 8px; width: max-content; max-width: calc(100vw - 32px); padding: 0 6px 0 16px; border-radius: 12px; background: #1f2937; color: #fff; font-size: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.22); }
 .st-snack button { min-height: 44px; padding: 0 10px; color: #67e8f9; font-weight: 700; }
 .st-snack-enter-active, .st-snack-leave-active { transition: opacity .2s, translate .2s; }
