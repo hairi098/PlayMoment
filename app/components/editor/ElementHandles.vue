@@ -10,6 +10,7 @@ const props = defineProps({
   id: { type: String, required: true },
   scale: { type: Number, default: 1 },
   actions: { type: Boolean, default: true }, // false = hanya tombol geser
+  bodyDrag: { type: Boolean, default: true }, // true = elemen terpilih juga bisa diseret langsung (tidak hanya lewat tombol ✥)
   tick: { type: [Number, String], default: 0 } // ubah nilainya untuk memaksa hitung ulang posisi
 });
 const emit = defineEmits(["move", "duplicate", "delete"]);
@@ -80,11 +81,9 @@ function parseTranslate(el) {
   const [a, b] = v.split(" ");
   return [parseFloat(a) || 0, parseFloat(b) || 0];
 }
-function down(e) {
+function begin(cx, cy) {
   const t = targets();
-  if (!t) return;
-  e.preventDefault();
-  e.stopPropagation();
+  if (!t) return false;
   const stage = cont.querySelector(".ps-stage");
   const sr = (stage || cont).getBoundingClientRect();
   const r = t.inner.getBoundingClientRect();
@@ -92,16 +91,17 @@ function down(e) {
   const [x0, y0] = parseTranslate(t.w);
   // elemen boleh digeser sampai tersisa 40px di dalam halaman (tidak bisa hilang dari layar)
   drag = {
-    t, s, x0, y0, cx0: (r.left + r.right) / 2, scx: sr.left + sr.width / 2, cl: cont.getBoundingClientRect().left, snapped: false, sx: e.clientX, sy: e.clientY, moved: false, x: x0, y: y0,
+    t, s, x0, y0, cx0: (r.left + r.right) / 2, scx: sr.left + sr.width / 2, cl: cont.getBoundingClientRect().left, snapped: false,
+    sx: cx, sy: cy, moved: false, x: x0, y: y0,
     minX: x0 + (sr.left + 40 - r.right) / s, maxX: x0 + (sr.right - 40 - r.left) / s,
     minY: y0 + (sr.top + 40 - r.bottom) / s, maxY: y0 + (sr.bottom - 40 - r.top) / s
   };
-  e.currentTarget.setPointerCapture?.(e.pointerId);
+  return true;
 }
-function moveEv(e) {
+function step(cx, cy, threshold = 2) {
   if (!drag) return;
-  const dx = (e.clientX - drag.sx) / drag.s, dy = (e.clientY - drag.sy) / drag.s;
-  if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 2) return;
+  const dx = (cx - drag.sx) / drag.s, dy = (cy - drag.sy) / drag.s;
+  if (!drag.moved && Math.abs(dx) + Math.abs(dy) < threshold / drag.s) return;
   drag.moved = true;
   let nx = clamp(drag.x0 + dx, drag.minX, drag.maxX);
   // snap ke tengah halaman (garis bantu) bila titik tengah elemen dalam 6px dari tengah
@@ -116,17 +116,72 @@ function moveEv(e) {
   drag.t.w.style.translate = `${drag.x}px ${drag.y}px`;
   measureSoon();
 }
+function finish() {
+  const d = drag;
+  drag = null;
+  guide.value = null;
+  if (d?.moved) emit("move", { id: props.id, dx: d.x, dy: d.y });
+  return !!d?.moved;
+}
+// tombol ✥
+function down(e) {
+  if (!begin(e.clientX, e.clientY)) return;
+  e.preventDefault();
+  e.stopPropagation();
+  e.currentTarget.setPointerCapture?.(e.pointerId);
+}
+function moveEv(e) { step(e.clientX, e.clientY); }
+function up() { finish(); }
+
+// seret elemennya langsung (ketuk biasa tetap berfungsi; baru dianggap menyeret setelah bergeser > 6px)
+let pending = null;
+function suppressClick() {
+  const stop = (ev) => { ev.stopPropagation(); ev.preventDefault(); };
+  window.addEventListener("click", stop, { capture: true, once: true });
+  setTimeout(() => window.removeEventListener("click", stop, true), 350);
+}
+function bodyDown(e) {
+  if (!props.bodyDrag || (e.pointerType === "mouse" && e.button !== 0)) return;
+  const t = targets();
+  if (!t || !t.w.contains(e.target)) return;
+  pending = { x: e.clientX, y: e.clientY, id: e.pointerId, started: false };
+  window.addEventListener("pointermove", bodyMove, { passive: false });
+  window.addEventListener("pointerup", bodyUp);
+  window.addEventListener("pointercancel", bodyUp);
+}
+function bodyMove(e) {
+  if (!pending || e.pointerId !== pending.id) return;
+  if (!pending.started) {
+    if (Math.abs(e.clientX - pending.x) + Math.abs(e.clientY - pending.y) < 6) return;
+    if (!begin(pending.x, pending.y)) { bodyUp(); return; }
+    pending.started = true;
+    document.activeElement?.blur?.(); // jangan memilih teks / membuka keyboard saat menyeret
+  }
+  e.preventDefault();
+  step(e.clientX, e.clientY, 0);
+}
+function bodyUp() {
+  window.removeEventListener("pointermove", bodyMove);
+  window.removeEventListener("pointerup", bodyUp);
+  window.removeEventListener("pointercancel", bodyUp);
+  const was = pending?.started;
+  pending = null;
+  if (was && finish()) suppressClick();
+}
+// elemen terpilih tidak boleh ikut menggulir halaman saat disentuh-seret
+function lockTouch(on) {
+  const t = targets();
+  if (t) t.w.style.touchAction = on ? "none" : "";
+}
+watch(() => [props.id, props.bodyDrag, box.value ? 1 : 0], () => lockTouch(props.bodyDrag), { flush: "post" });
+onMounted(() => cont?.addEventListener("pointerdown", bodyDown, true));
+onBeforeUnmount(() => { cont?.removeEventListener("pointerdown", bodyDown, true); lockTouch(false); bodyUp(); });
+
 function resetPos() {
   const t = targets();
   if (t) t.w.style.translate = "";
   emit("move", { id: props.id, dx: 0, dy: 0 });
   measureSoon();
-}
-function up() {
-  const d = drag;
-  drag = null;
-  guide.value = null;
-  if (d?.moved) emit("move", { id: props.id, dx: d.x, dy: d.y });
 }
 </script>
 

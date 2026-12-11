@@ -1355,6 +1355,11 @@ function togglePanel() {
           </div>
         </div>
 
+        <div v-if="!designer" class="pe-bar" role="group" aria-label="Tambah elemen">
+          <button type="button" class="pe-btn" @click="onAdd(addElement)"><UIcon name="i-lucide-type" /> Teks</button>
+          <button type="button" class="pe-btn" @click="onAdd(addImage)"><UIcon name="i-lucide-image-plus" /> Foto</button>
+          <button type="button" class="pe-btn" @click="onAdd(addButton)"><UIcon name="i-lucide-mouse-pointer-click" /> Tombol</button>
+        </div>
         <div v-if="designer" class="pe-bar">
           <button type="button" class="pe-btn" @click="onAdd(addElement)"><UIcon name="i-lucide-type" /> Teks</button>
           <button type="button" class="pe-btn" @click="onAdd(addImage)"><UIcon name="i-lucide-image-plus" /> Foto</button>
@@ -1417,7 +1422,7 @@ function togglePanel() {
     <SectionHtmlViewer v-if="isAdmin" v-model:open="htmlViewOpen" :pages="pages" :current-id="htmlViewId" @apply="onApplyHtml" />
 
     <!-- EDIT TEKS LANGSUNG (ala Canva) -->
-    <InlineTextOverlay v-if="tEl" :page="page" :el="tEl" :data="store.undangan" :designer="designer" @close="endText" @delete="delText" @duplicate="dupText" @edit="openEdit" />
+    <InlineTextOverlay v-if="tEl" :page="page" :el="tEl" :data="store.undangan" :designer="designer" :stage-height="stageH" @close="endText" @delete="delText" @duplicate="dupText" @edit="openEdit" />
 
     <!-- MODAL EDIT ELEMEN -->
     <Transition name="pe-snack">

@@ -759,7 +759,7 @@ onBeforeUnmount(() => {
 const nodeOf = (id) => (typeof document === "undefined" || !id ? null : document.querySelector(`[data-eid="${id}"]`));
 function focusEl(id) {
   if (!sheetMode.value) return;
-  nextTick(() => setTimeout(() => nodeOf(id)?.scrollIntoView({ block: "start", behavior: "smooth", inline: "nearest" }), 120));
+  nextTick(() => setTimeout(() => { const n = nodeOf(id); (n?.closest(".sec-tpl-wrap") || n)?.scrollIntoView({ block: "start", behavior: "smooth", inline: "nearest" }); }, 220));
 }
 watch(modalOpen, (o) => { if (o && sheetMode.value && !returnToModal.value) focusEl(editingId.value); });
 

@@ -10,7 +10,7 @@
 import { ref, computed, watch, nextTick } from "vue";
 import { useElementSize } from "@vueuse/core";
 import { useUndanganStore } from "~/stores/useUndanganStore";
-import { PAGE_STAGE, PAGE_FONT_URL, galleryN, galleryCount, galleryFreeRects, freeNextRect, gridToFree, galleryRatio, safeUrl, GALLERY_MAX, newElId } from "~/utils/page-defaults";
+import { PAGE_STAGE, PAGE_FONT_URL, galleryN, galleryCount, galleryFreeRects, freeNextRect, gridToFree, galleryRatio, safeUrl, GALLERY_MAX, newElId, newTextElement, newImageElement, newButtonElement } from "~/utils/page-defaults";
 import { isCurved } from "~/utils/text-fx";
 import { templatesFor, plainPage, effectiveLayout } from "~/utils/section-templates";
 import PageStage from "~/components/themes/PageStage.vue";
@@ -153,6 +153,14 @@ function onEdit(id, part) {
   tedit.value = null;
   arrange.value = null;
   editor.value?.openEdit(id, part);
+}
+// tambah elemen (Teks / Foto / Tombol) langsung ke halaman ini — sama seperti di editor halaman
+function addEl(make) {
+  const pg = page.value;
+  if (!pg?.elements) return;
+  const el = make();
+  pg.elements.push(el);
+  nextTick(() => onEdit(el.id));
 }
 function onRects({ id, rects }) { patchEl(id, { pos: rects }); }
 // crop foto langsung di frame (non-destruktif: fokus + zoom per foto)
@@ -329,7 +337,7 @@ watch(() => props.editable, (v) => { if (!v) endText(); });
       <button v-else type="button" class="str-btn" @click="confirmReset = true"><UIcon name="i-lucide-rotate-ccw" /> Reset layout</button>
     </div>
     <!-- EDIT TEKS LANGSUNG (ala Canva) -->
-    <InlineTextOverlay v-if="editable && tEl" :page="page" :el="tEl" :data="store.undangan" @close="endText" @delete="delText" @duplicate="dupText" @edit="onEdit" />
+    <InlineTextOverlay v-if="editable && tEl" :page="page" :el="tEl" :data="store.undangan" :stage-height="1" @close="endText" @delete="delText" @duplicate="dupText" @edit="onEdit" />
     <!-- ATUR SUSUNAN GALERI: toolbar ala Canva (sama dengan editor Tema 2) -->
     <Teleport to="body">
       <div v-if="editable && arrEl && !modalOpen" class="pe-arr" role="toolbar" aria-label="Atur susunan galeri">
@@ -373,6 +381,11 @@ watch(() => props.editable, (v) => { if (!v) endText(); });
         </template>
       </div>
     </Teleport>
+    <div v-if="editable && !sheetOpen && !tEl && !arrange" class="st-add" role="group" aria-label="Tambah elemen">
+      <button type="button" @click="addEl(() => newTextElement({ mt: 12 }))"><UIcon name="i-lucide-type" /> Teks</button>
+      <button type="button" @click="addEl(() => newImageElement({ mt: 12 }))"><UIcon name="i-lucide-image-plus" /> Foto</button>
+      <button type="button" @click="addEl(() => newButtonElement())"><UIcon name="i-lucide-mouse-pointer-click" /> Tombol</button>
+    </div>
     <Teleport to="body">
       <Transition name="st-snack">
         <div v-if="snack" class="st-snack" role="status"><span>{{ snack.text }}</span><button type="button" @click="snack.undo">Urungkan</button></div>
@@ -384,7 +397,10 @@ watch(() => props.editable, (v) => { if (!v) endText(); });
 
 <style scoped>
 .sec-tpl { width: 100%; }
-.sec-tpl-wrap { position: relative; width: 100%; }
+.sec-tpl-wrap { position: relative; width: 100%; scroll-margin-top: 64px; }
+.st-add { display: flex; justify-content: center; gap: 8px; padding: 12px 8px 4px; flex-wrap: wrap; }
+.st-add button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid #cbd5e1; background: #fff; color: #1a2e45; font-size: 14px; font-weight: 600; -webkit-tap-highlight-color: transparent; }
+.st-add button:active { background: #ccfbf1; color: #0f766e; }
 .st-snack { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 100020; display: flex; align-items: center; gap: 8px; width: max-content; max-width: calc(100vw - 32px); padding: 0 6px 0 16px; border-radius: 12px; background: #1f2937; color: #fff; font-size: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.22); }
 .st-snack button { min-height: 44px; padding: 0 10px; color: #67e8f9; font-weight: 700; }
 .st-snack-enter-active, .st-snack-leave-active { transition: opacity .2s, translate .2s; }

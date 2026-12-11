@@ -19,7 +19,8 @@ const props = defineProps({
   page: { type: Object, required: true },
   el: { type: Object, required: true }, // elemen teks yang sedang diketik (objek reaktif di store)
   data: { type: Object, default: () => ({}) },
-  designer: { type: Boolean, default: false }
+  designer: { type: Boolean, default: false },
+  stageHeight: { type: Number, default: PAGE_STAGE.height } // tinggi acuan halaman: samakan dengan tampilan normalnya supaya panel lengkung tidak berubah jadi kotak
 });
 const emit = defineEmits(["close", "edit", "delete", "duplicate"]);
 
@@ -48,10 +49,9 @@ const ovStyle = computed(() => ({ top: `${vv.value.top}px`, height: `${vv.value.
 const canvasBox = ref(null);
 const { width: cw, height: ch } = useElementSize(canvasBox);
 const mT = ref(0);
-const MIN_SCALE = 0.6;
-const fitScale = computed(() => (!cw.value || !ch.value ? 0.5 : Math.min((cw.value - 24) / PAGE_STAGE.width, (ch.value - 24) / Math.max(mT.value, 1))));
-const widthScale = computed(() => (cw.value ? (cw.value - 24) / PAGE_STAGE.width : 0.5));
-const scale = computed(() => Math.max(0.25, Math.max(fitScale.value, Math.min(MIN_SCALE, widthScale.value))));
+const pageH = computed(() => Math.max(mT.value, props.stageHeight, 1));
+// selalu muat UTUH di area atas (tidak terpotong, tidak perlu digulir)
+const scale = computed(() => (!cw.value || !ch.value ? 0.5 : Math.max(0.2, Math.min((cw.value - 24) / PAGE_STAGE.width, (ch.value - 24) / pageH.value))));
 
 // gulir ke teks yang sedang diketik (di dalam kanvas saja)
 let revealT = null;
@@ -95,9 +95,9 @@ const handleTick = computed(() => `${props.el.text}|${props.el.size}|${props.el.
       </div>
 
       <div ref="canvasBox" class="tx-canvas" @click.self="done">
-        <div class="tx-stagewrap" :style="{ width: PAGE_STAGE.width * scale + 'px', height: Math.max(mT, 1) * scale + 'px' }">
-          <PageStage :page="page" :scale="scale" :height="1" :data="data" :designer="designer" editable still active :inline="el.id" :typing="typing" @inline-activate="startTyping" @edit="(id, part) => emit('edit', id, part)" @measure="mT = $event" />
-          <ElementHandles :id="el.id" :scale="scale" :tick="handleTick" @move="onMove" @duplicate="emit('duplicate')" @delete="emit('delete')" />
+        <div class="tx-stagewrap" :style="{ width: PAGE_STAGE.width * scale + 'px', height: pageH * scale + 'px' }">
+          <PageStage :page="page" :scale="scale" :height="stageHeight" :data="data" :designer="designer" editable still active :inline="el.id" :typing="typing" @inline-activate="startTyping" @edit="(id, part) => emit('edit', id, part)" @measure="mT = $event" />
+          <ElementHandles :id="el.id" :scale="scale" :tick="handleTick" :body-drag="!typing" @move="onMove" @duplicate="emit('duplicate')" @delete="emit('delete')" />
         </div>
       </div>
 
