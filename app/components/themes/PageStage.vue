@@ -23,6 +23,7 @@ const props = defineProps({
   data: { type: Object, default: () => ({}) }, // data undangan (store.undangan) → untuk token & foto/link terikat
   editable: { type: Boolean, default: false },
   arrange: { type: Object, default: null },
+  still: { type: Boolean, default: false }, // true = semua animasi dihentikan (dipakai saat mengetik teks langsung: tidak perlu menunggu animasi/delay)
   inline: { type: String, default: "" }, // id elemen teks yang sedang diketik langsung di halaman (tanpa modal)
   thumb: { type: Boolean, default: false }, // true = tampilan mini (pemilih layout): peta digambar tiruan, tanpa iframe
   designer: { type: Boolean, default: false }, // true = dekorasi bisa diklik/digeser (mode desainer tema)
@@ -285,7 +286,7 @@ const showBtn = (el) => props.editable || el.action === "next" || !!buttonHref(e
 </script>
 
 <template>
-  <div ref="rootEl" class="ps-stage" :class="{ auto, hint }" :style="stageStyle">
+  <div ref="rootEl" class="ps-stage" :class="{ auto, hint, still }" :style="stageStyle">
     <!-- LATAR: slideshow foto otomatis + overlay gelap/terang (di belakang dekorasi) -->
     <PageBgSlides v-if="bgSlides.length" :slides="bgSlides" :fx="page.bg?.slideFx" :seconds="page.bg?.slideSec" :active="active" />
     <div v-if="bgOverlay" class="ps-bgov" :style="bgOverlay" aria-hidden="true" />
@@ -396,4 +397,5 @@ const showBtn = (el) => props.editable || el.action === "next" || !!buttonHref(e
 .ps-stage .animate__zoomIn { animation-name: ps-in-zoom; }
 .ps-stage .animate__fadeIn, .ps-stage .animate__fadeInLeft, .ps-stage .animate__fadeInRight, .ps-stage .animate__fadeInDown, .ps-stage .animate__fadeInUp, .ps-stage .animate__zoomIn { animation-timing-function: cubic-bezier(0.22, 0.61, 0.36, 1); }
 @media (prefers-reduced-motion: reduce) { .ps-stage * { animation: none !important; } }
+.ps-stage.still, .ps-stage.still * { animation: none !important; }
 </style>

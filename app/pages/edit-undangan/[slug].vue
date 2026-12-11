@@ -1224,7 +1224,7 @@
     ══════════════════════════════════════════════ -->
 
     <!-- ── MODAL: RSVP Settings ── -->
-    <UModal v-model:open="rsvpOpen" title="RSVP Settings" :ui="modalUi">
+    <UModal v-model:open="rsvpOpen" title="RSVP Settings" :ui="modalUiCenter">
       <template #body>
         <div class="modal-body-pad">
           <!-- Toggle Fitur RSVP -->
@@ -1585,7 +1585,7 @@
     </UModal>
 
     <!-- ── MODAL: Music ── -->
-    <UModal v-model:open="musikOpen" title="Musik Undangan" :ui="modalUi">
+    <UModal v-model:open="musikOpen" title="Musik Undangan" :ui="modalUiCenter">
       <template #body>
         <div class="mz">
           <!-- Status & saklar musik -->
@@ -2283,6 +2283,7 @@
 </template>
 
 <script setup>
+import { saveStatus } from "~/composables/useSaveStatus";
 import {
   ref,
   computed,
@@ -2504,6 +2505,7 @@ watch(
   (snapshot) => {
     if (!snapshot.editorId) return;
     // Debounce 1.5 detik agar tidak flood Supabase setiap keystroke
+    saveStatus.value = "pending";
     clearTimeout(_saveTimer);
     _saveTimer = setTimeout(() => {
       accountStore.saveEditorSnapshot(String(snapshot.editorId), snapshot);
@@ -2550,6 +2552,16 @@ const temaComponent = computed(
 // ── Modal UI config (Nuxt UI)
 // HP (<768px): modal naik dari bawah sebagai bottom sheet (jempol mudah jangkau, keyboard tidak menutupi tombol).
 // Desktop/tablet: tetap dialog di tengah. Tinggi pakai dvh supaya pas dengan toolbar browser HP yang naik-turun.
+// Modal melayang di tengah (RSVP & Musik): di HP TIDAK menempel ke bawah
+const modalUiCenter = {
+  overlay: "!z-[100000]",
+  content: "!z-[100001] w-[calc(100vw-32px)] max-w-[450px] mx-auto my-auto max-h-[85dvh] rounded-2xl !bg-white !text-slate-900 ring-1 ring-slate-200",
+  header: "max-md:!px-4 max-md:!py-3",
+  body: "overflow-y-auto overscroll-contain",
+  footer: "max-md:!pb-[calc(12px+env(safe-area-inset-bottom,0px))]",
+  title: "!text-[#1a2e45] dark:!text-[#1a2e45]",
+  description: "!text-slate-500 dark:!text-slate-500",
+};
 const modalUi = {
   overlay: "!z-[100000]",
   content:
@@ -4476,8 +4488,23 @@ const bgcPage = computed(() => {
   const b = store.sectionContents.bgCustom || {};
   const main = store.undangan.fotoCouple || "";
   const custom = b.custom || "";
+  // Isi cover SEBENARNYA (teks dari data undangan) supaya pratinjau modal Background = tampilan cover asli
+  const sc = store.sectionContents || {};
+  const op = sc.opening || {};
+  const bride = sc.bride?.namaLengkap || "Hawa Putri Pertiwi";
+  const groom = sc.groom?.namaLengkap || "Adam Putra Santosa";
+  const txt = (id, text, size, extra = {}) => ({ id, type: "text", text, font: "'Cormorant Garamond', serif", size, color: "#ffffff", bold: false, italic: false, align: "center", mt: 0, ...extra });
+  const elements = [
+    txt("bgc-badge", op.badge || "Wedding Invitation", 13, { font: "'Lato', sans-serif" }),
+    txt("bgc-judul", store.undangan.judul || "The Wedding Of", 18, { mt: 6 }),
+    txt("bgc-nama", op.namaMempelai || `${bride} & ${groom}`, 26, { font: "'Great Vibes', cursive", mt: 6 }),
+    txt("bgc-kepada", op.kepadaYth || "Kepada Yth.", 13, { font: "'Lato', sans-serif", mt: 150 }),
+    txt("bgc-tamu", store.undangan.namaTamu || "Nama Tamu", 18, { bold: true, mt: 4 }),
+    { id: "bgc-btn", type: "button", label: op.btnText || "▶ Play Invitation", action: "next", font: "'Lato', sans-serif", size: 14, color: "#ffffff", bg: "rgba(255,255,255,.22)", mt: 18 }
+  ];
   return {
     name: "Cover",
+    elements,
     bg: {
       main, custom, image: b.active && custom ? custom : main,
       overlayColor: b.overlayColor, overlayAlpha: b.overlayAlpha,

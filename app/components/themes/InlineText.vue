@@ -7,6 +7,14 @@ import { ref, onMounted } from "vue";
 const props = defineProps({ el: { type: Object, required: true } });
 const root = ref(null);
 
+// "plaintext-only" belum didukung semua browser (mis. Firefox lama) → cadangan: contenteditable biasa + tempel sebagai teks polos
+const PLAIN = (() => {
+  if (typeof document === "undefined") return true;
+  const d = document.createElement("div");
+  try { d.contentEditable = "plaintext-only"; } catch { return false; }
+  return d.contentEditable === "plaintext-only";
+})();
+
 onMounted(() => {
   const r = root.value;
   if (!r) return;
@@ -24,10 +32,16 @@ onMounted(() => {
 function onInput(e) {
   props.el.text = e.target.innerText.replace(/\u00A0/g, " ");
 }
+function onPaste(e) {
+  if (PLAIN) return;
+  e.preventDefault();
+  const t = e.clipboardData?.getData("text/plain") || "";
+  document.execCommand("insertText", false, t);
+}
 </script>
 
 <template>
-  <div ref="root" class="ps-inline" contenteditable="plaintext-only" spellcheck="false" role="textbox" aria-multiline="true" aria-label="Edit teks" @input="onInput" @click.stop />
+  <div ref="root" class="ps-inline" :contenteditable="PLAIN ? 'plaintext-only' : 'true'" spellcheck="false" role="textbox" aria-multiline="true" aria-label="Edit teks" @input="onInput" @paste="onPaste" @click.stop />
 </template>
 
 <style scoped>

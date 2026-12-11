@@ -31,7 +31,7 @@ const BTN_SWATCHES = ["#96483e", "#b76b78", "#c9a24d", "#d4a373", "#2f6f5e", "#1
 const props = defineProps({
   page: { type: Object, required: true },
   designer: { type: Boolean, default: true }, // true = kontrol lengkap (posisi/jarak, ukuran, bentuk foto, warna, animasi)
-  centerOthers: { type: Boolean, default: false } // true (editor Tema 1) = di HP hanya galeri yang memakai sheet bawah; RSVP, countdown, gift, peta, foto, tombol, dll tetap modal tengah
+  centerRsvp: { type: Boolean, default: false } // true = di HP pengaturan RSVP memakai modal melayang di tengah (tidak menempel ke bawah); elemen lain tetap seperti semula
 });
 const store = useUndanganStore();
 const page = computed(() => props.page);
@@ -628,7 +628,7 @@ const modalUiBase = {
 
 // ── toolbar bawah ala Canva (HP & tablet < 1024px): alat edit teks di bawah layar, perubahan langsung tampil di kanvas ──
 const compactMq = ref(false);
-const compact = computed(() => compactMq.value && (!props.centerOthers || editingType.value === "gallery" || editingType.value === "gallery-slot"));
+const compact = computed(() => compactMq.value && !(props.centerRsvp && editingType.value === "rsvp"));
 const tool = ref("font");
 let _mq = null;
 const _syncMq = () => { compactMq.value = !!_mq?.matches; };

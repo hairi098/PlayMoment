@@ -1,7 +1,9 @@
 <script setup>
 // components/editor/PageBgModal.vue
 // Modal "Background RSVP": Bg Utama (bawaan halaman) + Bg Custom (upload/pilih dari Media). Tiap halaman bisa beda.
-import { safeUrl } from "~/utils/page-defaults";
+import { safeUrl, PAGE_STAGE } from "~/utils/page-defaults";
+import { useUndanganStore } from "~/stores/useUndanganStore";
+import PageStage from "~/components/themes/PageStage.vue";
 import PageBgSlides from "~/components/themes/PageBgSlides.vue";
 
 const open = defineModel("open", { type: Boolean, default: false });
@@ -9,6 +11,12 @@ const applyAll = defineModel("applyAll", { type: Boolean, default: false });
 // fx = true → tampilkan overlay gelap/terang + slideshow (khusus editor tipe page). Editor lain: hanya Bg Utama/Custom + centang semua halaman.
 const props = defineProps({ page: { type: Object, default: null }, fx: { type: Boolean, default: false }, hideApplyAll: { type: Boolean, default: false }, showSave: { type: Boolean, default: false } });
 const emit = defineEmits(["pick-custom", "use-main", "use-custom", "remove-custom", "set-fx", "pick-slide", "remove-slide", "save"]);
+
+// Pratinjau = render HALAMAN ASLI (teks & foto sebenarnya + bg, overlay, slideshow), bukan tiruan. Halaman tanpa elemen → tiruan sederhana.
+const store = useUndanganStore();
+const PV_W = 180;
+const realPage = computed(() => (Array.isArray(props.page?.elements) && props.page.elements.length ? props.page : null));
+const pvScale = PV_W / PAGE_STAGE.width;
 
 const FX_OPTIONS = [
   { v: "fade", label: "Memudar" },
@@ -55,7 +63,11 @@ const modalUi = {
         <p class="bgm-info">Kreasikan background undanganmu, setiap halaman bisa berbeda beda loh 🥰<template v-if="!hideApplyAll"> Centang “Terapkan ke semua halaman” kalau mau satu background untuk semuanya.</template></p>
         <div v-if="fx" class="bgm-pv-wrap">
           <div class="bgm-pv-lbl">Pratinjau</div>
-          <div class="bgm-pv" :style="previewStyle">
+          <div v-if="realPage" class="bgm-pv bgm-pv-real" :style="{ width: PV_W + 'px' }">
+            <PageStage :key="previewKey + '|' + (bg.image || '')" :page="realPage" :scale="pvScale" :height="PAGE_STAGE.height" :data="store.undangan" :guest="store.undangan.namaTamu || ''" thumb still active />
+            <span v-if="previewSlides.length > 1" class="bgm-pv-tag">Slideshow · {{ (FX_OPTIONS.find((o) => o.v === slideFx) || {}).label }}</span>
+          </div>
+          <div v-else class="bgm-pv" :style="previewStyle">
             <PageBgSlides v-if="previewSlides.length" :key="previewKey" :slides="previewSlides" :fx="slideFx" :seconds="slideSec" />
             <span v-if="ovStyle" class="bgm-ov" :style="ovStyle" />
             <div class="bgm-pv-txt">
@@ -185,6 +197,7 @@ const modalUi = {
 .bgm-pv-wrap { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .bgm-pv-lbl { font-size: 12px; font-weight: 700; color: #475569; align-self: flex-start; }
 .bgm-pv { position: relative; width: 150px; aspect-ratio: 9 / 16; border-radius: 16px; overflow: hidden; background-size: cover; background-position: center; box-shadow: 0 6px 18px rgba(15, 23, 42, .25); border: 3px solid #1e293b; }
+.bgm-pv-real { background: #fff; box-sizing: content-box; }
 .bgm-pv-txt { position: absolute; left: 0; right: 0; bottom: 14%; z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 2px; color: #fff; text-shadow: 0 1px 6px rgba(0, 0, 0, .55); pointer-events: none; }
 .bgm-pv-txt small { font-size: 9px; letter-spacing: .08em; text-transform: uppercase; }
 .bgm-pv-txt b { font-size: 15px; font-weight: 700; font-family: Georgia, serif; }

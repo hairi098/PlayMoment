@@ -1,5 +1,6 @@
 // stores/useAccountStore.js
 // Versi Supabase — menggantikan versi localStorage
+import { saveStatus } from "~/composables/useSaveStatus";
 import { defineStore } from "pinia";
 import { supabase } from "../lib/supabase";
 import { createEditorId } from "~/utils/invitation-id";
@@ -1096,6 +1097,7 @@ export const useAccountStore = defineStore("account", {
     async saveEditorSnapshot(editorId, snapshot, attempt = 0) {
       clearTimeout(retryTimer);
       const seq = ++saveSeq;
+      saveStatus.value = "saving";
       let ok = false;
       try {
         ok = await this.writeEditorSnapshot(editorId, snapshot);
@@ -1103,6 +1105,7 @@ export const useAccountStore = defineStore("account", {
         console.error("saveEditorSnapshot:", err);
       }
       if (seq !== saveSeq) return;
+      saveStatus.value = ok ? "saved" : "error";
       if (!ok && import.meta.client) {
         const wait = [3000, 6000, 12000][attempt] || 30000;
         retryTimer = setTimeout(() => this.saveEditorSnapshot(editorId, snapshot, attempt + 1), wait);
