@@ -15,13 +15,13 @@ const props = defineProps({
   locked: { type: Boolean, default: false }, // teks gabungan beberapa data → isi tidak bisa diubah di sini
   bound: { type: Boolean, default: false },
   withBg: { type: Boolean, default: false }, // tombol peta: tambah pilihan warna latar tombol
-  noSpacing: { type: Boolean, default: false } // editor 1: tanpa "Jarak atas" & "Urutan elemen"
+  noSpacing: { type: Boolean, default: false }, // editor 1: tanpa "Jarak atas" & "Urutan elemen"
+  inline: { type: Boolean, default: false } // dipakai edit teks langsung di halaman: alat "Teks" diganti "Edit" (memunculkan keyboard), panel hanya tampil untuk alat lain
 });
 const emit = defineEmits(["move"]);
 const tool = defineModel("tool", { type: String, default: "font" });
 
-const TOOLS = [
-  { k: "teks", label: "Teks", icon: "i-lucide-type" },
+const BASE_TOOLS = [
   { k: "font", label: "Font", icon: "i-lucide-case-sensitive" },
   { k: "ukuran", label: "Ukuran", icon: "i-lucide-ruler" },
   { k: "warna", label: "Warna", icon: "i-lucide-palette" },
@@ -29,6 +29,7 @@ const TOOLS = [
   { k: "efek", label: "Efek", icon: "i-lucide-sparkles" },
   { k: "anim", label: "Animasi", icon: "i-lucide-play" }
 ];
+const tools = computed(() => [props.inline ? { k: "edit", label: "Edit", icon: "i-lucide-keyboard" } : { k: "teks", label: "Teks", icon: "i-lucide-type" }, ...BASE_TOOLS]);
 const ALIGNS = [
   { v: "left", icon: "i-lucide-align-left" },
   { v: "center", icon: "i-lucide-align-center" },
@@ -49,7 +50,7 @@ const mt = computed({
 
 <template>
   <div class="ts">
-    <div class="ts-panel">
+    <div v-if="!inline || (tool && tool !== 'edit')" class="ts-panel">
       <!-- TEKS -->
       <template v-if="tool === 'teks'">
         <p v-if="locked" class="ts-hint">Isi teks ini gabungan beberapa data (mis. nama &amp; tanggal), ubah isinya lewat form Data undangan. Tampilan tetap bisa diatur lewat alat lain.</p>
@@ -119,7 +120,7 @@ const mt = computed({
       </template>
     </div>
 
-    <EditToolBar v-model="tool" :tools="TOOLS" label="Alat edit teks" />
+    <EditToolBar v-model="tool" :toggle="inline" :tools="tools" label="Alat edit teks" />
   </div>
 </template>
 

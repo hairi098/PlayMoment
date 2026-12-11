@@ -138,7 +138,7 @@ function restoreSnap(s) {
   if (!s.whole) { updateElement(current.value, s.id, s.patch); return; }
   const cur = page.value?.elements.find((e) => e.id === s.id);
   if (!cur) return;
-  const patch = { ...s.whole };
+  const patch = { ...s.whole, dx: cur.dx, dy: cur.dy }; // posisi geser tidak ikut dibatalkan
   for (const k of Object.keys(cur)) if (!(k in patch)) patch[k] = undefined;
   updateElement(current.value, s.id, patch);
 }
@@ -771,7 +771,7 @@ function replayLive() {
 }
 watch(() => [draft.anim, draft.delay, draft.dur].join("|"), () => { if (modalOpen.value) replayLive(); });
 
-defineExpose({ openEdit, openSlotEdit, modalOpen });
+defineExpose({ openEdit, openSlotEdit, modalOpen, editingId, editingType, del });
 </script>
 
 <template>

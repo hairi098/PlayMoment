@@ -163,6 +163,7 @@ function textStyle(el) {
     fontStyle: el.italic ? "italic" : "normal",
     textAlign: el.align || "center",
     marginTop: `${el.mt || 0}px`,
+    ...posStyle(el),
     ...(isCurved(el) ? {} : fxStyle(el)), // efek teks (Bersinar, Neon, Kerangka, …); teks lengkung memakai efek SVG di CurvedText
     ...animStyle(el)
   };
@@ -179,7 +180,7 @@ function imgBox(el) {
   const w = Number(el.w) || 190;
   return { w, h: el.shape === "circle" ? w : Number(el.h) || 250 };
 }
-const imageWrapStyle = (el) => ({ marginTop: `${el.mt || 0}px`, display: "flex", justifyContent: "center", ...animStyle(el) });
+const imageWrapStyle = (el) => ({ marginTop: `${el.mt || 0}px`, display: "flex", justifyContent: "center", ...posStyle(el), ...animStyle(el) });
 function frameStyle(el) {
   const { w, h } = imgBox(el);
   const ornate = el.frame === "ornate" && !safeUrl(el.frameUrl) && !el.look;
@@ -200,8 +201,10 @@ const photoStyle = (el) => ({ width: "100%", height: "100%", borderRadius: radiu
 // ── tombol ──
 // kartu gift boleh lebih sempit dari lebar penuh (el.w = persen) supaya tidak keluar dari lengkung panel
 const giftWrapStyle = (el) => ({ ...rsvpWrapStyle(el), ...(Number(el.w) > 0 && Number(el.w) < 100 ? { width: `${el.w}%`, marginLeft: "auto", marginRight: "auto" } : {}) });
-const rsvpWrapStyle = (el) => ({ marginTop: `${el.mt || 0}px`, ...animStyle(el) });
-const btnWrapStyle = (el) => ({ marginTop: `${el.mt || 0}px`, display: "flex", justifyContent: "center", ...animStyle(el) });
+// posisi geser (ElementHandles): offset dx/dy dalam px koordinat halaman. Pakai properti `translate` (terpisah dari `transform` milik animasi masuk)
+const posStyle = (el) => (Number(el.dx) || Number(el.dy) ? { translate: `${Number(el.dx) || 0}px ${Number(el.dy) || 0}px` } : {});
+const rsvpWrapStyle = (el) => ({ marginTop: `${el.mt || 0}px`, ...posStyle(el), ...animStyle(el) });
+const btnWrapStyle = (el) => ({ marginTop: `${el.mt || 0}px`, display: "flex", justifyContent: "center", ...posStyle(el), ...animStyle(el) });
 const btnStyle = (el) => ({
   ...(el.ig ? { display: "inline-flex", alignItems: "center", gap: "8px" } : {}),
   fontFamily: el.font,
@@ -330,7 +333,7 @@ const showBtn = (el) => props.editable || el.action === "next" || !!buttonHref(e
             @click="editable && emit('edit', el.id, ($event.target.closest?.('[data-part]')?.dataset?.part) || '')">
             <PageMap :el="el" :editable="editable" :thumb="thumb" />
           </div>
-          <div v-else-if="el.type === 'gallery'" class="ps-box" :data-eid="el.id" :class="[{ editable }]" :style="{ marginTop: `${el.mt || 0}px` }"
+          <div v-else-if="el.type === 'gallery'" class="ps-box" :data-eid="el.id" :class="[{ editable }]" :style="{ marginTop: `${el.mt || 0}px`, ...posStyle(el) }"
             @click="editable && emit('edit', el.id)">
             <PageGallery :el="el" :editable="editable" :pick="editable" :demo="demo" :animate="animate" :running="running" :samples="data?.galeri" :arrange="arrange?.id === el.id ? arrange.sel : -1" :crop="arrange?.id === el.id && arrange.crop ? arrange.sel : -1" @rects="emit('gallery-rects', { id: el.id, rects: $event })" @slot="emit('edit-slot', { id: el.id, slot: $event })" @crop="emit('gallery-crop', { id: el.id, ...$event })" @crop-open="emit('gallery-cropmode', { id: el.id, slot: $event })" />
           </div>

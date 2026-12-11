@@ -14,6 +14,7 @@ const BTN_SWATCHES = ["#96483e", "#b76b78", "#c9a24d", "#d4a373", "#2f6f5e", "#1
 import CurvedText from "~/components/themes/CurvedText.vue";
 import { fxStyle, isCurved, FX_KEYS } from "~/utils/text-fx";
 import InlineTextOverlay from "~/components/editor/InlineTextOverlay.vue";
+import ElementHandles from "~/components/editor/ElementHandles.vue";
 import { ref, reactive, computed, watch, onMounted, onBeforeUnmount, nextTick } from "vue";
 import { useElementSize } from "@vueuse/core";
 import { usePageEditor } from "~/composables/usePageEditor";
@@ -31,7 +32,7 @@ import PageGallery from "~/components/themes/PageGallery.vue";
 import SectionHtmlViewer from "~/components/admin/SectionHtmlViewer.vue";
 import { useAuth } from "~/composables/useAuth";
 import {
-  PAGE_STAGE, PAGE_FONTS, PAGE_FONT_URL, ANIMATE_CSS_URL, IMAGE_SHAPES, ENTRANCES, LOOPS, BTN_ACTIONS, COUNTDOWN_ZONES, GIFT_STYLES, GALLERY_PRESETS, GALLERY_FRAMES, galleryCount, galleryN, GALLERY_MAX, galleryFreeRects, galleryFreeHeight, freeNextRect, gridToFree, fillGallerySlots, gallerySlotRoom, GALLERY_ALIGNS, galleryRatio, safeUrl, igUser, tokenKey, hasToken, pageIconName, parseLatLng
+  newElId, PAGE_STAGE, PAGE_FONTS, PAGE_FONT_URL, ANIMATE_CSS_URL, IMAGE_SHAPES, ENTRANCES, LOOPS, BTN_ACTIONS, COUNTDOWN_ZONES, GIFT_STYLES, GALLERY_PRESETS, GALLERY_FRAMES, galleryCount, galleryN, GALLERY_MAX, galleryFreeRects, galleryFreeHeight, freeNextRect, gridToFree, fillGallerySlots, gallerySlotRoom, GALLERY_ALIGNS, galleryRatio, safeUrl, igUser, tokenKey, hasToken, pageIconName, parseLatLng
 } from "~/utils/page-defaults";
 
 useHead({ link: [{ rel: "stylesheet", href: PAGE_FONT_URL }, ...(ANIMATE_CSS_URL ? [{ rel: "stylesheet", href: ANIMATE_CSS_URL }] : [])] });
@@ -325,7 +326,7 @@ function restoreSnap(s) {
   if (!s.whole) { updateElement(current.value, s.id, s.patch); return; }
   const cur = page.value?.elements.find((e) => e.id === s.id);
   if (!cur) return;
-  const patch = { ...s.whole };
+  const patch = { ...s.whole, dx: cur.dx, dy: cur.dy }; // posisi geser tidak ikut dibatalkan
   for (const k of Object.keys(cur)) if (!(k in patch)) patch[k] = undefined;
   updateElement(current.value, s.id, patch);
 }
@@ -405,6 +406,19 @@ function openEdit(id, part = "") {
   openEditModal(id, part);
 }
 function endText() { tedit.value = null; }
+function dupEl(id) {
+  const pg = page.value;
+  const at = pg?.elements.findIndex((e) => e.id === id) ?? -1;
+  if (at < 0) return "";
+  const copy = JSON.parse(JSON.stringify(pg.elements[at]));
+  copy.id = newElId();
+  pg.elements.splice(at + 1, 0, copy);
+  return copy.id;
+}
+function dupText() { const n = dupEl(tedit.value); if (n) tedit.value = n; }
+// penanda elemen terpilih (geser / duplikat / hapus) untuk elemen non-teks yang sedang dibuka di panel
+const handleId = computed(() => (modalOpen.value && !arrange.value && editingType.value && editingType.value !== "gallery-slot" ? editingId.value || "" : ""));
+const onHandleMove = ({ id, dx, dy }) => updateElement(current.value, id, { dx, dy });
 function delText() {
   const pg = page.value, id = tedit.value;
   const at = pg?.elements.findIndex((e) => e.id === id) ?? -1;
@@ -1315,6 +1329,7 @@ function togglePanel() {
         </div>
 
         <div class="pe-stage-area">
+          <ElementHandles v-if="handleId" :id="handleId" :scale="scale" :tick="`${measuredH}|${stageW}`" @move="onHandleMove" @duplicate="dupEl(handleId)" @delete="del" />
           <div class="pe-stage-wrap" :style="{ width: stageW + 'px', height: stageHpx + 'px' }">
             <PageStage
               :key="`${p.id}-${replay}`" :page="p" :scale="scale" :height="stageH" :data="store.undangan" :designer="designer" editable
@@ -1385,7 +1400,7 @@ function togglePanel() {
     <SectionHtmlViewer v-if="isAdmin" v-model:open="htmlViewOpen" :pages="pages" :current-id="htmlViewId" @apply="onApplyHtml" />
 
     <!-- EDIT TEKS LANGSUNG (ala Canva) -->
-    <InlineTextOverlay v-if="tEl" :page="page" :el="tEl" :data="store.undangan" :designer="designer" @close="endText" @more="moreText" @delete="delText" @edit="openEdit" />
+    <InlineTextOverlay v-if="tEl" :page="page" :el="tEl" :data="store.undangan" :designer="designer" @close="endText" @delete="delText" @duplicate="dupText" @edit="openEdit" />
 
     <!-- MODAL EDIT ELEMEN -->
     <Transition name="pe-snack">
@@ -1981,7 +1996,7 @@ function togglePanel() {
 .pe-ico.on { background: #e6f4f1; border-color: #7ecec4; color: #1a2e45; }
 .pe-ico:disabled { opacity: .35; }
 .pe-name { flex: 1; min-width: 0; height: 38px; border: 1px solid #cbd5e1; border-radius: 10px; padding: 0 12px; font-size: 14px; color: #1a2e45; background: #fff; }
-.pe-stage-area { display: flex; justify-content: center; padding: 0 12px; width: 100%; box-sizing: border-box; }
+.pe-stage-area { position: relative; display: flex; justify-content: center; padding: 0 12px; width: 100%; box-sizing: border-box; }
 .pe-stage-wrap { position: relative; overflow: hidden; border-radius: 22px; }
 .pe-bar { display: flex; align-items: center; gap: 8px; padding: 12px 12px 0; overflow-x: auto; }
 .pe-bar2 { padding-top: 8px; }

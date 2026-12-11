@@ -6,7 +6,8 @@ import { ref, watch, onMounted, nextTick } from "vue";
 
 const props = defineProps({
   tools: { type: Array, default: () => [] }, // [{ k, label, icon }]
-  label: { type: String, default: "Alat edit" }
+  label: { type: String, default: "Alat edit" },
+  toggle: { type: Boolean, default: false } // true = ketuk alat yang sedang aktif lagi → tidak ada alat aktif (panel menutup)
 });
 const tool = defineModel({ type: String, default: "" });
 
@@ -26,7 +27,7 @@ function revealNeighbors(smooth = true) {
   if (left !== null) bar.scrollTo({ left: Math.max(0, left), behavior: smooth ? "smooth" : "auto" });
 }
 function pick(k) {
-  tool.value = k;
+  tool.value = props.toggle && tool.value === k && k !== "edit" ? "" : k;
   if (navigator.vibrate) navigator.vibrate(8);
 }
 watch(tool, () => nextTick(() => revealNeighbors(true)));
@@ -37,7 +38,7 @@ onMounted(() => nextTick(() => revealNeighbors(false)));
 <template>
   <div ref="barEl" class="etb" role="tablist" :aria-label="label">
     <button
-      v-for="t in tools" :key="t.k" type="button" role="tab" class="etb-tool"
+      v-for="t in tools" :key="t.k" type="button" role="tab" class="etb-tool" :data-tool="t.k"
       :class="{ on: tool === t.k }" :aria-selected="tool === t.k" @click="pick(t.k)"
     >
       <UIcon :name="t.icon" class="etb-ic" />

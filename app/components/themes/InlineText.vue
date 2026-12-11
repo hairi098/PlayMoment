@@ -38,9 +38,10 @@ onMounted(() => {
   if (props.typing) focusEnd();
 });
 // tombol "Edit" / ketuk 2× → typing true → baru fokus (keyboard muncul); typing false → tutup keyboard
+// cadangan: normalnya fokus/keyboard diatur langsung di handler ketukan lewat utils/inline-kb.js (wajib untuk iOS)
 watch(() => props.typing, (v) => {
-  if (v) nextTick(focusEnd);
-  else root.value?.blur();
+  if (v && document.activeElement !== root.value) nextTick(focusEnd);
+  else if (!v) root.value?.blur();
 }, { flush: "post" });
 
 // ketuk saat belum mengetik = ketukan ke-2 pada teks yang sudah terpilih → mulai mengetik
@@ -60,10 +61,10 @@ function onPaste(e) {
 </script>
 
 <template>
-  <div ref="root" class="ps-inline" :contenteditable="typing ? (PLAIN ? 'plaintext-only' : 'true') : 'false'" :class="{ idle: !typing }" spellcheck="false" role="textbox" aria-multiline="true" aria-label="Edit teks" @input="onInput" @paste="onPaste" @click.stop="onTap" />
+  <div ref="root" class="ps-inline" :contenteditable="PLAIN ? 'plaintext-only' : 'true'" :inputmode="typing ? 'text' : 'none'" :class="{ idle: !typing }" spellcheck="false" role="textbox" aria-multiline="true" aria-label="Edit teks" @input="onInput" @paste="onPaste" @click.stop="onTap" />
 </template>
 
 <style scoped>
 .ps-inline { min-height: 1.5em; white-space: pre-wrap; word-break: break-word; outline: 2px solid #7c3aed; outline-offset: 4px; border-radius: 4px; caret-color: #7c3aed; cursor: text; -webkit-user-select: text; user-select: text; }
-.ps-inline.idle { cursor: pointer; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+.ps-inline.idle { cursor: pointer; caret-color: transparent; -webkit-tap-highlight-color: transparent; }
 </style>

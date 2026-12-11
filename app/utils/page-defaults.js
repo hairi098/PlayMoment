@@ -133,6 +133,7 @@ function uid(prefix) {
   return `${prefix}_${Date.now().toString(36)}_${_n}_${rand}`;
 }
 export const newPageId = () => uid("pg");
+export const newElId = () => uid("el");
 
 // Animasi masuk BAWAAN: setiap elemen sudah beranimasi, jadi pengguna tidak perlu mengatur satu per satu.
 // Dibuat bervariasi sesuai peran supaya terasa profesional (bukan satu animasi untuk semua):

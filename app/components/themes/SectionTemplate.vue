@@ -10,11 +10,12 @@
 import { ref, computed, watch, nextTick } from "vue";
 import { useElementSize } from "@vueuse/core";
 import { useUndanganStore } from "~/stores/useUndanganStore";
-import { PAGE_STAGE, PAGE_FONT_URL, galleryN, galleryCount, galleryFreeRects, freeNextRect, gridToFree, galleryRatio, safeUrl, GALLERY_MAX } from "~/utils/page-defaults";
+import { PAGE_STAGE, PAGE_FONT_URL, galleryN, galleryCount, galleryFreeRects, freeNextRect, gridToFree, galleryRatio, safeUrl, GALLERY_MAX, newElId } from "~/utils/page-defaults";
 import { isCurved } from "~/utils/text-fx";
 import { templatesFor, plainPage, effectiveLayout } from "~/utils/section-templates";
 import PageStage from "~/components/themes/PageStage.vue";
 import InlineTextOverlay from "~/components/editor/InlineTextOverlay.vue";
+import ElementHandles from "~/components/editor/ElementHandles.vue";
 import PageElementEditModal from "~/components/editor/PageElementEditModal.vue";
 
 const props = defineProps({ section: { type: String, required: true }, editable: { type: Boolean, default: false } });
@@ -258,13 +259,36 @@ const tedit = ref(null); // id elemen teks yang sedang diketik
 const tEl = computed(() => (tedit.value ? elById(tedit.value) : null));
 function startText(id) { arrange.value = null; tedit.value = id; }
 function endText() { tedit.value = null; }
-function delText() {
-  const pg = page.value, id = tedit.value;
-  if (!pg?.elements?.some((e) => e.id === id)) return;
-  if (!confirm("Hapus teks ini? Yang sudah dihapus tidak bisa dikembalikan.")) return;
-  endText();
-  pg.elements = pg.elements.filter((e) => e.id !== id);
+function dupEl(id) {
+  const pg = page.value;
+  const at = pg?.elements?.findIndex((e) => e.id === id) ?? -1;
+  if (at < 0) return "";
+  const copy = JSON.parse(JSON.stringify(pg.elements[at]));
+  copy.id = newElId();
+  pg.elements.splice(at + 1, 0, copy);
+  return copy.id;
 }
+function dupText() { const n = dupEl(tedit.value); if (n) tedit.value = n; }
+// penanda elemen terpilih (geser / duplikat / hapus) untuk elemen non-teks yang sedang dibuka di panel
+const handleId = computed(() => (props.editable && !arrange.value && editor.value?.modalOpen && editor.value?.editingType !== "gallery-slot" ? editor.value?.editingId || "" : ""));
+const onHandleMove = ({ id, dx, dy }) => patchEl(id, { dx, dy });
+// hapus elemen dengan notifikasi "Urungkan" (sama seperti editor Tema 2), tanpa dialog konfirmasi
+const snack = ref(null); // { text, undo }
+let snackT = null;
+function delEl(id) {
+  const pg = page.value;
+  const at = pg?.elements?.findIndex((e) => e.id === id) ?? -1;
+  if (at < 0) return;
+  const gone = JSON.parse(JSON.stringify(pg.elements[at]));
+  const nm = ({ text: "Teks", image: "Foto", button: "Tombol", rsvp: "RSVP", countdown: "Hitung mundur", giftcard: "Kartu gift", gallery: "Galeri", map: "Peta", layer: "Dekorasi" })[gone.type] || "Elemen";
+  if (tedit.value === id) endText();
+  if (editor.value?.modalOpen) editor.value.modalOpen = false;
+  pg.elements = pg.elements.filter((e) => e.id !== id);
+  clearTimeout(snackT);
+  snack.value = { text: `${nm} dihapus`, undo: () => { if (!pg.elements.some((e) => e.id === id)) pg.elements.splice(Math.min(at, pg.elements.length), 0, gone); snack.value = null; } };
+  snackT = setTimeout(() => { snack.value = null; }, 5000);
+}
+function delText() { delEl(tedit.value); }
 function moreText() { const id = tedit.value; endText(); nextTick(() => editor.value?.openEdit(id)); }
 watch(layoutKey, endText);
 watch(() => props.editable, (v) => { if (!v) endText(); });
@@ -273,6 +297,7 @@ watch(() => props.editable, (v) => { if (!v) endText(); });
 <template>
   <div v-if="page" ref="box" class="sec-tpl">
     <div class="sec-tpl-wrap" :style="{ height: wrapH + 'px' }">
+      <ElementHandles v-if="handleId" :id="handleId" :scale="scale" :tick="`${measured}|${scale}`" @move="onHandleMove" @duplicate="dupEl(handleId)" @delete="delEl(handleId)" />
       <PageStage
         :page="page" :scale="scale" :height="1" :data="store.undangan" :guest="store.undangan.namaTamu || ''"
         :editable="editable" :grow="!editable" active
@@ -292,7 +317,7 @@ watch(() => props.editable, (v) => { if (!v) endText(); });
       <button v-else type="button" class="str-btn" @click="confirmReset = true"><UIcon name="i-lucide-rotate-ccw" /> Reset layout</button>
     </div>
     <!-- EDIT TEKS LANGSUNG (ala Canva) -->
-    <InlineTextOverlay v-if="editable && tEl" :page="page" :el="tEl" :data="store.undangan" @close="endText" @more="moreText" @delete="delText" @edit="onEdit" />
+    <InlineTextOverlay v-if="editable && tEl" :page="page" :el="tEl" :data="store.undangan" @close="endText" @delete="delText" @duplicate="dupText" @edit="onEdit" />
     <!-- ATUR SUSUNAN GALERI: toolbar ala Canva (sama dengan editor Tema 2) -->
     <Teleport to="body">
       <div v-if="editable && arrEl && !modalOpen" class="pe-arr" role="toolbar" aria-label="Atur susunan galeri">
@@ -336,6 +361,11 @@ watch(() => props.editable, (v) => { if (!v) endText(); });
         </template>
       </div>
     </Teleport>
+    <Teleport to="body">
+      <Transition name="st-snack">
+        <div v-if="snack" class="st-snack" role="status"><span>{{ snack.text }}</span><button type="button" @click="snack.undo">Urungkan</button></div>
+      </Transition>
+    </Teleport>
     <PageElementEditModal v-if="editable" ref="editor" :page="page" designer center-rsvp />
   </div>
 </template>
@@ -343,6 +373,10 @@ watch(() => props.editable, (v) => { if (!v) endText(); });
 <style scoped>
 .sec-tpl { width: 100%; }
 .sec-tpl-wrap { position: relative; width: 100%; }
+.st-snack { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 100020; display: flex; align-items: center; gap: 8px; width: max-content; max-width: calc(100vw - 32px); padding: 0 6px 0 16px; border-radius: 12px; background: #1f2937; color: #fff; font-size: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.22); }
+.st-snack button { min-height: 44px; padding: 0 10px; color: #67e8f9; font-weight: 700; }
+.st-snack-enter-active, .st-snack-leave-active { transition: opacity .2s, translate .2s; }
+.st-snack-enter-from, .st-snack-leave-to { opacity: 0; translate: 0 12px; }
 .sec-tpl-reset { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin-top: 10px; font-size: 12px; color: #475569; }
 .str-btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #cfe9e5; background: #fff; color: #1a2e45; border-radius: 999px; padding: 7px 14px; font-size: 12px; font-weight: 700; cursor: pointer; }
 .str-btn:hover { background: #f0faf9; border-color: #7ecec4; }
