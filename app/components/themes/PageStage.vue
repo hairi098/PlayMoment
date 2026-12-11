@@ -24,6 +24,7 @@ const props = defineProps({
   editable: { type: Boolean, default: false },
   arrange: { type: Object, default: null },
   still: { type: Boolean, default: false }, // true = semua animasi dihentikan (dipakai saat mengetik teks langsung: tidak perlu menunggu animasi/delay)
+  typing: { type: Boolean, default: true }, // dipakai bersama `inline`: false = teks terpilih tapi keyboard belum muncul
   inline: { type: String, default: "" }, // id elemen teks yang sedang diketik langsung di halaman (tanpa modal)
   thumb: { type: Boolean, default: false }, // true = tampilan mini (pemilih layout): peta digambar tiruan, tanpa iframe
   designer: { type: Boolean, default: false }, // true = dekorasi bisa diklik/digeser (mode desainer tema)
@@ -31,7 +32,7 @@ const props = defineProps({
   active: { type: Boolean, default: true }, // false = animasi masuk ditahan (mulai saat halaman terlihat di layar)
   demo: { type: Boolean, default: false } // true = preview tema → galeri kosong memakai foto contoh
 });
-const emit = defineEmits(["edit", "edit-slot", "gallery-rects", "gallery-crop", "gallery-cropmode", "measure", "action", "layer-move"]);
+const emit = defineEmits(["edit", "edit-slot", "gallery-rects", "gallery-crop", "gallery-cropmode", "measure", "action", "layer-move", "inline-activate"]);
 
 // Mode editor & mode scroll tamu (grow): tinggi halaman mengikuti isi (otomatis memanjang), minimal = `height`.
 // Dengan begitu isi tidak pernah terpotong dan tidak ada scroll di dalam scroll.
@@ -341,7 +342,7 @@ const showBtn = (el) => props.editable || el.action === "next" || !!buttonHref(e
             <button type="button" :style="btnStyle(el)" @click="onBtn(el)"><svg v-if="el.ig" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.5" cy="6.5" r="0.6" fill="currentColor" /></svg>{{ labelOf(el) }}</button>
           </div>
           <div v-else-if="el.type !== 'button'" class="ps-el" :data-eid="el.id" :class="[{ editable }, animCls(el)]" :style="textStyle(el)" @click="editable && emit('edit', el.id)">
-            <InlineText v-if="editable && inline === el.id" :el="el" />
+            <InlineText v-if="editable && inline === el.id" :el="el" :typing="typing" @activate="emit('inline-activate')" />
             <CurvedText v-else-if="isCurved(el)" :el="el" :text="shown(el) || ' '" />
             <template v-else>{{ shown(el) || "\u00A0" }}</template>
           </div>

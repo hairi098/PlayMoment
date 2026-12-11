@@ -2,9 +2,13 @@
 // components/themes/InlineText.vue
 // Teks yang diketik langsung di halaman (tanpa modal), seperti Canva: ketuk teks → keyboard muncul → ketik.
 // Langsung mengubah el.text di store (ikut simpan otomatis). Dipakai PageStage saat prop `inline` = id elemen ini.
-import { ref, onMounted } from "vue";
+import { ref, watch, nextTick, onMounted } from "vue";
 
-const props = defineProps({ el: { type: Object, required: true } });
+const props = defineProps({
+  el: { type: Object, required: true },
+  typing: { type: Boolean, default: true } // false = teks hanya terpilih (keyboard belum muncul); true = mode mengetik
+});
+const emit = defineEmits(["activate"]);
 const root = ref(null);
 
 // "plaintext-only" belum didukung semua browser (mis. Firefox lama) → cadangan: contenteditable biasa + tempel sebagai teks polos
@@ -15,10 +19,9 @@ const PLAIN = (() => {
   return d.contentEditable === "plaintext-only";
 })();
 
-onMounted(() => {
+function focusEnd() {
   const r = root.value;
   if (!r) return;
-  r.textContent = props.el.text || "";
   r.focus({ preventScroll: true });
   const sel = window.getSelection?.();
   if (!sel) return;
@@ -27,7 +30,23 @@ onMounted(() => {
   range.collapse(false); // kursor di akhir teks
   sel.removeAllRanges();
   sel.addRange(range);
+}
+
+onMounted(() => {
+  if (!root.value) return;
+  root.value.textContent = props.el.text || "";
+  if (props.typing) focusEnd();
 });
+// tombol "Edit" / ketuk 2× → typing true → baru fokus (keyboard muncul); typing false → tutup keyboard
+watch(() => props.typing, (v) => {
+  if (v) nextTick(focusEnd);
+  else root.value?.blur();
+}, { flush: "post" });
+
+// ketuk saat belum mengetik = ketukan ke-2 pada teks yang sudah terpilih → mulai mengetik
+function onTap() {
+  if (!props.typing) emit("activate");
+}
 
 function onInput(e) {
   props.el.text = e.target.innerText.replace(/\u00A0/g, " ");
@@ -41,9 +60,10 @@ function onPaste(e) {
 </script>
 
 <template>
-  <div ref="root" class="ps-inline" :contenteditable="PLAIN ? 'plaintext-only' : 'true'" spellcheck="false" role="textbox" aria-multiline="true" aria-label="Edit teks" @input="onInput" @paste="onPaste" @click.stop />
+  <div ref="root" class="ps-inline" :contenteditable="typing ? (PLAIN ? 'plaintext-only' : 'true') : 'false'" :class="{ idle: !typing }" spellcheck="false" role="textbox" aria-multiline="true" aria-label="Edit teks" @input="onInput" @paste="onPaste" @click.stop="onTap" />
 </template>
 
 <style scoped>
 .ps-inline { min-height: 1.5em; white-space: pre-wrap; word-break: break-word; outline: 2px solid #7c3aed; outline-offset: 4px; border-radius: 4px; caret-color: #7c3aed; cursor: text; -webkit-user-select: text; user-select: text; }
+.ps-inline.idle { cursor: pointer; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
 </style>

@@ -64,10 +64,16 @@ function reveal() {
 const revealSoon = () => { clearTimeout(revealT); revealT = setTimeout(reveal, 60); };
 watch([ch, scale, mT], revealSoon);
 
+// ── mode: ketuk 1× = teks terpilih + bar bawah (tanpa keyboard); tombol "Edit" / ketuk teks lagi = keyboard muncul ──
+const typing = ref(false);
+function startTyping() { typing.value = true; fontOpen.value = false; colorOpen.value = false; }
+function toggleTyping() { typing.value = !typing.value; if (typing.value) { fontOpen.value = false; colorOpen.value = false; } }
+watch(() => props.el.id, () => { typing.value = false; }); // pindah ke teks lain → hanya terpilih, keyboard belum muncul
+
 // ── kontrol ──
 const fontOpen = ref(false);
 const colorOpen = ref(false);
-const refocus = () => nextTick(() => document.querySelector(".ps-inline")?.focus({ preventScroll: true }));
+const refocus = () => nextTick(() => { if (typing.value) document.querySelector(".ps-inline")?.focus({ preventScroll: true }); });
 const fontLabel = computed(() => PAGE_FONTS.find((f) => f.value === props.el.font)?.label || "Font");
 function setFont(v) { props.el.font = v; refocus(); }
 function bumpSize(d) { props.el.size = Math.min(120, Math.max(8, (Number(props.el.size) || 16) + d)); }
@@ -78,7 +84,7 @@ function cycleAlign() { props.el.align = ALIGNS[(ALIGNS.indexOf(props.el.align |
 const SWATCHES = ["#000000", "#ffffff", "#1a2e45", "#96483e", "#b76b78", "#c9a24a", "#0f766e", "#2563eb", "#7c3aed", "#dc2626"];
 function setColor(c) { props.el.color = c; }
 const colorHex = computed(() => (/^#[0-9a-f]{6}$/i.test(props.el.color || "") ? props.el.color : "#000000"));
-function undo() { document.execCommand("undo"); }
+function undo() { if (typing.value) document.execCommand("undo"); }
 function togglePanel(which) {
   fontOpen.value = which === "font" ? !fontOpen.value : false;
   colorOpen.value = which === "color" ? !colorOpen.value : false;
@@ -103,7 +109,7 @@ const savingLabel = computed(() => ({
 
       <div ref="canvasBox" class="tx-canvas" @click.self="done">
         <div class="tx-stagewrap" :style="{ width: PAGE_STAGE.width * scale + 'px', height: Math.max(mT, 1) * scale + 'px' }">
-          <PageStage :page="page" :scale="scale" :height="1" :data="data" :designer="designer" editable still active :inline="el.id" @edit="(id, part) => emit('edit', id, part)" @measure="mT = $event" />
+          <PageStage :page="page" :scale="scale" :height="1" :data="data" :designer="designer" editable still active :inline="el.id" :typing="typing" @inline-activate="startTyping" @edit="(id, part) => emit('edit', id, part)" @measure="mT = $event" />
         </div>
       </div>
 
@@ -120,6 +126,7 @@ const savingLabel = computed(() => ({
 
       <div class="tx-navrow" @mousedown.prevent>
         <div class="tx-nav" role="toolbar" aria-label="Pengaturan teks">
+          <button type="button" class="tx-btn tx-edit" :class="{ on: typing }" aria-label="Edit teks (tampilkan keyboard)" @click="toggleTyping"><UIcon name="i-lucide-keyboard" /><span>Edit</span></button>
           <button type="button" class="tx-btn" :class="{ on: fontOpen }" @click="togglePanel('font')"><span class="tx-font">{{ fontLabel }}</span></button>
           <div class="tx-size">
             <button type="button" aria-label="Kecilkan" :disabled="(el.size || 16) <= 8" @click="bumpSize(-1)"><UIcon name="i-lucide-minus" /></button>
@@ -166,6 +173,8 @@ const savingLabel = computed(() => ({
 .tx-btn { position: relative; flex: 0 0 auto; min-width: 44px; height: 44px; padding: 0 10px; display: inline-flex; align-items: center; justify-content: center; border-radius: 12px; background: transparent; color: #1a2e45; font-size: 18px; -webkit-tap-highlight-color: transparent; }
 .tx-btn.on { background: #ede9fe; color: #6d28d9; }
 .tx-btn:active { background: #e2e8f0; }
+.tx-edit { gap: 6px; font-size: 18px; }
+.tx-edit span { font-size: 14px; font-weight: 700; }
 .tx-font { font-size: 14px; font-weight: 600; max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tx-b { font-weight: 800; font-size: 20px; }
 .tx-i { font-style: italic; font-family: Georgia, serif; font-size: 20px; }
