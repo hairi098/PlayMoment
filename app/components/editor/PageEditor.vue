@@ -329,7 +329,7 @@ function restoreSnap(s) {
   updateElement(current.value, s.id, patch);
 }
 
-function openEdit(id, part = "") {
+function openEditModal(id, part = "") {
   const el = page.value?.elements.find((e) => e.id === id);
   if (!el) return;
   mapPart.value = el.type === "map" && (part === "cap" || part === "btn") ? part : "";
@@ -383,6 +383,55 @@ function openEdit(id, part = "") {
   }
   modalOpen.value = true;
 }
+
+// ── Edit teks langsung (ala Canva): ketuk teks → keyboard muncul, halaman mengecil di atas keyboard, bar pengaturan menempel di atas keyboard ──
+const NON_TEXT = ["image", "countdown", "giftcard", "map", "gallery", "rsvp", "button", "layer"];
+const tedit = ref(null);
+const tEl = computed(() => (tedit.value ? page.value?.elements.find((e) => e.id === tedit.value) : null));
+const fontOpen = ref(false);
+const vv = ref({ top: 0, height: 0 });
+const canvasBox = ref(null);
+const { width: cw, height: ch } = useElementSize(canvasBox);
+const mT = ref(0);
+const tScale = computed(() => (!cw.value || !ch.value ? 0.5 : Math.max(0.3, Math.min((cw.value - 24) / PAGE_STAGE.width, (ch.value - 24) / Math.max(mT.value, 1)))));
+const ovStyle = computed(() => ({ top: `${vv.value.top}px`, height: `${vv.value.height}px` }));
+function syncVV() {
+  const v = window.visualViewport;
+  vv.value = v ? { top: v.offsetTop, height: v.height } : { top: 0, height: window.innerHeight };
+}
+function inlineOk(el) {
+  if (!el || NON_TEXT.includes(el.type) || isCurved(el)) return false;
+  const k = tokenKey(el.text);
+  return props.designer || !(k || hasToken(el.text)); // teks terhubung data (token) tetap lewat modal
+}
+function openEdit(id, part = "") {
+  const el = page.value?.elements.find((e) => e.id === id);
+  if (!part && inlineOk(el)) {
+    arrange.value = null;
+    fontOpen.value = false;
+    syncVV();
+    tedit.value = id;
+    return;
+  }
+  tedit.value = null;
+  openEditModal(id, part);
+}
+function endText() { tedit.value = null; fontOpen.value = false; }
+watch(tedit, (id, old) => {
+  if (id && !old) { window.visualViewport?.addEventListener("resize", syncVV); window.visualViewport?.addEventListener("scroll", syncVV); }
+  else if (!id && old) { window.visualViewport?.removeEventListener("resize", syncVV); window.visualViewport?.removeEventListener("scroll", syncVV); }
+});
+onBeforeUnmount(() => { window.visualViewport?.removeEventListener("resize", syncVV); window.visualViewport?.removeEventListener("scroll", syncVV); });
+const refocus = () => nextTick(() => document.querySelector(".ps-inline")?.focus({ preventScroll: true }));
+const fontLabel = computed(() => PAGE_FONTS.find((f) => f.value === tEl.value?.font)?.label || "Font");
+function setFont(v) { if (tEl.value) tEl.value.font = v; refocus(); }
+function bumpSize(d) { if (tEl.value) tEl.value.size = Math.min(120, Math.max(8, (Number(tEl.value.size) || 16) + d)); }
+function toggleT(k) { if (tEl.value) tEl.value[k] = !tEl.value[k]; }
+const T_ALIGNS = ["left", "center", "right"];
+const T_ALIGN_ICON = { left: "i-lucide-align-left", center: "i-lucide-align-center", right: "i-lucide-align-right" };
+function cycleAlign() { if (tEl.value) tEl.value.align = T_ALIGNS[(T_ALIGNS.indexOf(tEl.value.align || "center") + 1) % 3]; }
+function moreText() { const id = tedit.value; endText(); nextTick(() => openEditModal(id, "more")); }
+watch(openId, endText);
 const onAdd = (fn) => { const id = fn(current.value); if (id) openEdit(id); };
 
 
@@ -1069,10 +1118,12 @@ const modalUiBase = {
 };
 
 // ── toolbar bawah ala Canva (HP & tablet < 1024px): alat edit teks di bawah layar, perubahan langsung tampil di kanvas ──
-const compact = ref(false);
+const compactMq = ref(false);
+// HP: hanya galeri yang memakai sheet bawah; teks diketik langsung (lihat edit teks langsung), elemen lain modal tengah
+const compact = computed(() => compactMq.value && (editingType.value === "gallery" || editingType.value === "gallery-slot"));
 const tool = ref("font");
 let _mq = null;
-const _syncMq = () => { compact.value = !!_mq?.matches; };
+const _syncMq = () => { compactMq.value = !!_mq?.matches; };
 onMounted(() => { _mq = window.matchMedia("(max-width: 1023px)"); _syncMq(); _mq.addEventListener("change", _syncMq); });
 onBeforeUnmount(() => _mq?.removeEventListener("change", _syncMq));
 const compactText = computed(() => compact.value && editingType.value === "text");
@@ -1342,6 +1393,37 @@ function togglePanel() {
       @remove-custom="removePageCustomBg(current)"
     />
     <SectionHtmlViewer v-if="isAdmin" v-model:open="htmlViewOpen" :pages="pages" :current-id="htmlViewId" @apply="onApplyHtml" />
+
+    <!-- EDIT TEKS LANGSUNG (ala Canva): halaman mengecil di atas keyboard, bar pengaturan menempel di atas keyboard -->
+    <Teleport to="body">
+      <div v-if="tEl" class="tx-ov" :style="ovStyle">
+        <div ref="canvasBox" class="tx-canvas" @click.self="endText">
+          <div class="tx-stagewrap" :style="{ width: PAGE_STAGE.width * tScale + 'px', height: Math.max(mT, 1) * tScale + 'px' }">
+            <PageStage :page="page" :scale="tScale" :height="1" :data="store.undangan" :designer="designer" editable active :inline="tedit" @edit="openEdit" @measure="mT = $event" />
+          </div>
+        </div>
+        <div v-if="fontOpen" class="tx-fonts" @mousedown.prevent>
+          <button v-for="f in PAGE_FONTS" :key="f.value" type="button" :class="{ on: tEl.font === f.value }" :style="{ fontFamily: f.value }" @click="setFont(f.value)">{{ f.label }}</button>
+        </div>
+        <div class="tx-nav" role="toolbar" aria-label="Pengaturan teks" @mousedown.prevent>
+          <button type="button" class="tx-btn" :class="{ on: fontOpen }" @click="fontOpen = !fontOpen"><span class="tx-font">{{ fontLabel }}</span></button>
+          <div class="tx-size">
+            <button type="button" aria-label="Kecilkan" :disabled="(tEl.size || 16) <= 8" @click="bumpSize(-1)"><UIcon name="i-lucide-minus" /></button>
+            <span>{{ Math.round(tEl.size || 16) }} pt</span>
+            <button type="button" aria-label="Besarkan" :disabled="(tEl.size || 16) >= 120" @click="bumpSize(1)"><UIcon name="i-lucide-plus" /></button>
+          </div>
+          <button type="button" class="tx-btn tx-b" :class="{ on: tEl.bold }" aria-label="Tebal" @click="toggleT('bold')">B</button>
+          <button type="button" class="tx-btn tx-i" :class="{ on: tEl.italic }" aria-label="Miring" @click="toggleT('italic')">I</button>
+          <button type="button" class="tx-btn" aria-label="Rata teks" @click="cycleAlign"><UIcon :name="T_ALIGN_ICON[tEl.align || 'center']" /></button>
+          <label class="tx-btn tx-color" aria-label="Warna teks">
+            <span>A</span><i :style="{ background: tEl.color || '#000000' }" />
+            <input type="color" :value="/^#[0-9a-f]{6}$/i.test(tEl.color || '') ? tEl.color : '#000000'" @input="tEl.color = $event.target.value" @change="refocus" />
+          </label>
+          <button type="button" class="tx-btn" aria-label="Pengaturan lainnya (efek, animasi, jarak)" @click="moreText"><UIcon name="i-lucide-sliders-horizontal" /></button>
+          <button type="button" class="tx-done" aria-label="Selesai" @click="endText"><UIcon name="i-lucide-check" /></button>
+        </div>
+      </div>
+    </Teleport>
 
     <!-- MODAL EDIT ELEMEN -->
     <Transition name="pe-snack">
@@ -2098,4 +2180,29 @@ function togglePanel() {
   .em-del, .em-save { height: 44px; }
   .em-save { min-width: 96px; }
 }
+/* Edit teks langsung (ala Canva) */
+.tx-ov { position: fixed; left: 0; right: 0; z-index: 100005; display: flex; flex-direction: column; background: #eef0f4; overscroll-behavior: contain; }
+.tx-canvas { flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.tx-stagewrap { position: relative; flex-shrink: 0; box-shadow: 0 6px 24px rgba(15, 23, 42, .22); background: #fff; }
+.tx-fonts { display: flex; gap: 6px; overflow-x: auto; padding: 8px 10px; background: #fff; border-top: 1px solid #e2e8f0; scrollbar-width: none; }
+.tx-fonts::-webkit-scrollbar { display: none; }
+.tx-fonts button { flex: 0 0 auto; height: 38px; padding: 0 14px; border-radius: 999px; border: 1px solid #e2e8f0; background: #fff; color: #1a2e45; font-size: 16px; white-space: nowrap; }
+.tx-fonts button.on { background: #1a2e45; color: #fff; border-color: #1a2e45; }
+.tx-nav { display: flex; align-items: center; gap: 2px; padding: 8px 8px calc(8px + env(safe-area-inset-bottom, 0px)); background: #fff; border-top: 1px solid #e2e8f0; overflow-x: auto; scrollbar-width: none; }
+.tx-nav::-webkit-scrollbar { display: none; }
+.tx-btn { position: relative; flex: 0 0 auto; min-width: 42px; height: 42px; padding: 0 10px; display: inline-flex; align-items: center; justify-content: center; border-radius: 12px; background: transparent; color: #1a2e45; font-size: 18px; -webkit-tap-highlight-color: transparent; }
+.tx-btn.on { background: #ede9fe; color: #6d28d9; }
+.tx-btn:active { background: #e2e8f0; }
+.tx-font { font-size: 14px; font-weight: 600; max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tx-b { font-weight: 800; font-size: 20px; }
+.tx-i { font-style: italic; font-family: Georgia, serif; font-size: 20px; }
+.tx-size { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 2px; margin: 0 2px; background: #f1f5f9; border-radius: 12px; }
+.tx-size span { min-width: 46px; text-align: center; font-size: 13px; font-weight: 700; color: #1a2e45; }
+.tx-size button { width: 34px; height: 42px; display: inline-flex; align-items: center; justify-content: center; color: #1a2e45; font-size: 16px; }
+.tx-size button:disabled { opacity: .3; }
+.tx-color { flex-direction: column; gap: 2px; cursor: pointer; }
+.tx-color span { font-weight: 800; font-size: 18px; line-height: 1; }
+.tx-color i { display: block; width: 20px; height: 4px; border-radius: 2px; border: 1px solid rgba(0, 0, 0, .15); }
+.tx-color input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+.tx-done { flex: 0 0 auto; margin-left: auto; width: 46px; height: 46px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: #fff; border: 1px solid #cbd5e1; color: #1a2e45; font-size: 22px; box-shadow: 0 2px 8px rgba(15, 23, 42, .12); }
 </style>
