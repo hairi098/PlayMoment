@@ -16,6 +16,7 @@ import { templatesFor, plainPage, effectiveLayout } from "~/utils/section-templa
 import PageStage from "~/components/themes/PageStage.vue";
 import InlineTextOverlay from "~/components/editor/InlineTextOverlay.vue";
 import ElementHandles from "~/components/editor/ElementHandles.vue";
+import { useSheetTop } from "~/composables/useSheetTop";
 import PageElementEditModal from "~/components/editor/PageElementEditModal.vue";
 
 const props = defineProps({ section: { type: String, required: true }, editable: { type: Boolean, default: false } });
@@ -53,8 +54,17 @@ const page = computed(() => stored.value || fallback.value);
 
 const box = ref(null);
 const { width } = useElementSize(box);
-const scale = computed(() => (width.value ? width.value / PAGE_STAGE.width : 1));
+const baseScale = computed(() => (width.value ? width.value / PAGE_STAGE.width : 1));
 const measured = ref(0);
+// panel edit elemen terbuka (HP): halaman mengecil utuh di atas panel (tidak terpotong)
+const scale = computed(() => {
+  const base = baseScale.value;
+  if (!sheetOpen.value || !sheetTop.value || typeof window === "undefined" || window.innerWidth >= 1024) return base;
+  const avail = sheetTop.value - 72;
+  if (avail < 140) return base;
+  const H = Math.max(measured.value, PAGE_STAGE.height) || 1;
+  return Math.max(0.3, Math.min(base, avail / H));
+});
 const wrapH = computed(() => Math.max(measured.value, 1) * scale.value);
 
 const editor = ref(null);
@@ -99,6 +109,8 @@ function undoReset() {
 
 // ── Atur susunan galeri langsung di halaman (sama dengan editor Tema 2): geser/ubah ukuran/putar/crop frame, urungkan, duplikat, lapisan, rapikan ──
 const arrange = ref(null); // { id, sel, crop? }
+const sheetOpen = computed(() => !!props.editable && !!editor.value?.modalOpen && editor.value?.editingType !== "rsvp" && !/^gallery/.test(editor.value?.editingType || "") && !arrange.value);
+const sheetTop = useSheetTop(sheetOpen);
 const modalOpen = computed(() => !!editor.value?.modalOpen);
 const padTo = (a, n, v) => Array.from({ length: n }, (_, i) => (a || [])[i] ?? v);
 const elById = (id) => page.value?.elements?.find((e) => e.id === id);
@@ -296,7 +308,7 @@ watch(() => props.editable, (v) => { if (!v) endText(); });
 
 <template>
   <div v-if="page" ref="box" class="sec-tpl">
-    <div class="sec-tpl-wrap" :style="{ height: wrapH + 'px' }">
+    <div class="sec-tpl-wrap" :style="{ height: wrapH + 'px', width: scale < baseScale ? PAGE_STAGE.width * scale + 'px' : null, margin: scale < baseScale ? '0 auto' : null }">
       <ElementHandles v-if="handleId" :id="handleId" :scale="scale" :tick="`${measured}|${scale}`" @move="onHandleMove" @duplicate="dupEl(handleId)" @delete="delEl(handleId)" />
       <PageStage
         :page="page" :scale="scale" :height="1" :data="store.undangan" :guest="store.undangan.namaTamu || ''"

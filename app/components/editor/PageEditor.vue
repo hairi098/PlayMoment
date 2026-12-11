@@ -15,6 +15,7 @@ import CurvedText from "~/components/themes/CurvedText.vue";
 import { fxStyle, isCurved, FX_KEYS } from "~/utils/text-fx";
 import InlineTextOverlay from "~/components/editor/InlineTextOverlay.vue";
 import ElementHandles from "~/components/editor/ElementHandles.vue";
+import { useSheetTop } from "~/composables/useSheetTop";
 import { ref, reactive, computed, watch, onMounted, onBeforeUnmount, nextTick } from "vue";
 import { useElementSize } from "@vueuse/core";
 import { usePageEditor } from "~/composables/usePageEditor";
@@ -104,7 +105,17 @@ const { width: rootW } = useElementSize(rootRef);
 const SIDE = 12;
 const MAX_STAGE_W = 480; // sama dengan tampilan tamu: di layar lebar kanvas tidak melebar tanpa batas
 // responsif: lebar kanvas mengikuti lebar layar (dikurangi sisi), maks 480px, selalu di tengah
-const stageW = computed(() => Math.min(MAX_STAGE_W, Math.max(0, rootW.value - SIDE * 2)));
+const baseStageW = computed(() => Math.min(MAX_STAGE_W, Math.max(0, rootW.value - SIDE * 2)));
+// Saat panel edit elemen (HP) terbuka, halaman MENGECIL UTUH sampai pas di atas panel — tidak terpotong, tampilan halaman tetap asli.
+const FIT_TOP = 72; // ruang di atas halaman (header)
+const stageW = computed(() => {
+  const base = baseStageW.value;
+  if (!fitOn.value || !sheetTop.value) return base;
+  const avail = sheetTop.value - FIT_TOP;
+  if (avail < 140) return base;
+  const H = Math.max(PAGE_STAGE.height, measuredH.value) || 1;
+  return Math.max(120, Math.min(base, Math.floor((avail / H) * PAGE_STAGE.width)));
+});
 const scale = computed(() => (stageW.value ? stageW.value / PAGE_STAGE.width : 1));
 // tinggi minimal logis sama persis dengan tampilan tamu (PAGE_STAGE.height) → posisi dekorasi konsisten
 const stageH = computed(() => PAGE_STAGE.height);
@@ -892,6 +903,10 @@ const nodeOf = (id) => rootRef.value?.querySelectorAll(".pe-item")[current.value
 // gulir sampai elemen berada di tengah area yang TIDAK tertutup panel bawah
 function focusEl(id) {
   setTimeout(() => {
+    if (fitOn.value) { // halaman sudah dikecilkan utuh → cukup bawa halaman ke bagian atas layar
+      rootRef.value?.querySelectorAll(".pe-item")[current.value]?.querySelector(".pe-stage-wrap")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
     const n = nodeOf(id);
     if (!n) return;
     let box = n.parentElement;
@@ -1130,6 +1145,8 @@ const _syncMq = () => { compactMq.value = !!_mq?.matches; };
 onMounted(() => { _mq = window.matchMedia("(max-width: 1023px)"); _syncMq(); _mq.addEventListener("change", _syncMq); });
 onBeforeUnmount(() => _mq?.removeEventListener("change", _syncMq));
 const compactText = computed(() => compact.value && editingType.value === "text");
+const sheetTop = useSheetTop(computed(() => modalOpen.value && compact.value));
+const fitOn = computed(() => modalOpen.value && compact.value && !arrange.value && !!editingType.value && !/^gallery/.test(editingType.value));
 // ── LIVE: setiap perubahan di panel langsung tampil di halaman (tanpa klik Simpan).
 // "Simpan" = simpan ke database. Panel ditutup tanpa Simpan (Batal / X) → halaman dikembalikan seperti semula. ──
 let editSnap = null; // { id, pageIdx, el, D } = keadaan elemen (& data terhubung) sebelum diedit
@@ -1997,7 +2014,7 @@ function togglePanel() {
 .pe-ico:disabled { opacity: .35; }
 .pe-name { flex: 1; min-width: 0; height: 38px; border: 1px solid #cbd5e1; border-radius: 10px; padding: 0 12px; font-size: 14px; color: #1a2e45; background: #fff; }
 .pe-stage-area { position: relative; display: flex; justify-content: center; padding: 0 12px; width: 100%; box-sizing: border-box; }
-.pe-stage-wrap { position: relative; overflow: hidden; border-radius: 22px; }
+.pe-stage-wrap { position: relative; overflow: hidden; border-radius: 22px; scroll-margin-top: 64px; }
 .pe-bar { display: flex; align-items: center; gap: 8px; padding: 12px 12px 0; overflow-x: auto; }
 .pe-bar2 { padding-top: 8px; }
 .pe-btn { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 8px; background: #7ecec4; color: #1a2e45; font-size: 13px; font-weight: 600; flex-shrink: 0; white-space: nowrap; }

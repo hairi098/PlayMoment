@@ -16,6 +16,7 @@ const emit = defineEmits(["move", "duplicate", "delete"]);
 
 const root = ref(null);
 const box = ref(null);
+const radius = ref("6px"); // bentuk bingkai pilihan = bentuk elemen (lengkung/oval/lingkaran tidak berubah jadi kotak)
 const offset = ref(false); // elemen sedang bergeser dari posisi aslinya → tampilkan tombol "Kembalikan posisi"
 const guide = ref(null); // garis bantu tengah halaman saat menyeret (px di dalam pembungkus)
 let cont = null;
@@ -36,6 +37,9 @@ function measure() {
   const r = t.inner.getBoundingClientRect();
   const [ox, oy] = parseTranslate(t.w);
   offset.value = Math.abs(ox) + Math.abs(oy) > 0.5;
+  const br = getComputedStyle(t.inner).borderRadius || "0px";
+  const sc = props.scale || 1;
+  radius.value = br.replace(/(-?\d*\.?\d+)px/g, (_, n) => `${(parseFloat(n) * sc + 3).toFixed(1)}px`) || "6px";
   const next = { x: r.left - cr.left, y: r.top - cr.top, w: r.width, h: r.height, cw: cr.width, ch: cr.height };
   const o = box.value;
   if (!o || Math.abs(o.x - next.x) > 0.5 || Math.abs(o.y - next.y) > 0.5 || Math.abs(o.w - next.w) > 0.5 || Math.abs(o.h - next.h) > 0.5 || o.cw !== next.cw || o.ch !== next.ch) box.value = next;
@@ -67,7 +71,7 @@ const moveStyle = computed(() => {
   const y = above.value ? clamp(b.y + b.h + 8, 4, b.ch - MS - 4) : clamp(b.y - MS - 8, 4, b.ch - MS - 4);
   return { left: `${Math.round(x)}px`, top: `${Math.round(y)}px` };
 });
-const frameStyle = computed(() => (box.value ? { left: `${box.value.x - 3}px`, top: `${box.value.y - 3}px`, width: `${box.value.w + 6}px`, height: `${box.value.h + 6}px` } : {}));
+const frameStyle = computed(() => (box.value ? { left: `${box.value.x - 3}px`, top: `${box.value.y - 3}px`, width: `${box.value.w + 6}px`, height: `${box.value.h + 6}px`, borderRadius: radius.value } : {}));
 
 // ── geser ──
 function parseTranslate(el) {
@@ -143,7 +147,7 @@ function up() {
 
 <style scoped>
 .eh-root { position: absolute; inset: 0; z-index: 20; pointer-events: none; }
-.eh-frame { position: absolute; border: 1.5px solid #7c3aed; border-radius: 4px; pointer-events: none; }
+.eh-frame { position: absolute; border: 1.5px solid #7c3aed; pointer-events: none; }
 .eh-guide { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1.5px dashed #7c3aed; pointer-events: none; }
 .eh-bar { position: absolute; display: flex; gap: 2px; padding: 4px; height: 48px; box-sizing: border-box; border-radius: 14px; background: #fff; box-shadow: 0 4px 16px rgba(15, 23, 42, .28); pointer-events: auto; }
 .eh-bar button { flex: 1 1 0; height: 40px; display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; color: #1a2e45; font-size: 19px; -webkit-tap-highlight-color: transparent; }
