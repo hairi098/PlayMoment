@@ -1,8 +1,10 @@
 <script setup>
 // components/editor/ElementToolOverlay.vue
-// Edit TOMBOL & FOTO langsung di halaman, tampilannya sama dengan edit teks (InlineTextOverlay) di HP & tablet:
+// Edit TOMBOL, FOTO, COUNTDOWN, PETA & RSVP langsung di halaman, tampilannya sama dengan edit teks (InlineTextOverlay) di HP & tablet:
 //  • halaman asli ditampilkan UTUH di atas bar alat (tidak terpotong), elemen terpilih diberi bingkai + Duplikat · Hapus · ✥ Geser
-//  • bar alat di bawah (ElementToolSheet): Tombol = Teks · Tujuan · Font · Ukuran · Warna · Animasi, Foto = Foto · Bentuk · Animasi
+//  • bar alat di bawah (ElementToolSheet): Tombol = Teks · Tujuan · Font · Ukuran · Warna · Animasi, Foto = Foto · Bentuk · Animasi,
+//    Countdown = Waktu · Font · Ukuran · Warna · Animasi, Peta = Lokasi · Tampilan · Animasi, RSVP = Teks · Tampilan · Opsi · Animasi
+//  • modal hanya untuk fitur berat: Media (foto) dan pemilih titik peta
 //  • semua perubahan langsung ke data (simpan otomatis) — tidak ada tombol Simpan / Batal; centang di kanan atas = selesai
 //  • tombol Back HP menutup mode ini; Media dibuka dari sini (di atas halaman), foto terpilih langsung tampil
 import { ref, computed, watch, onMounted, onBeforeUnmount } from "vue";
@@ -15,10 +17,11 @@ import ElementToolSheet from "~/components/editor/ElementToolSheet.vue";
 import ElementHandles from "~/components/editor/ElementHandles.vue";
 import MediaPicker from "~/components/editor/MediaPicker.vue";
 import PhotoCropModal from "~/components/editor/PhotoCropModal.vue";
+import MapPickModal from "~/components/editor/MapPickModal.vue";
 
 const props = defineProps({
   page: { type: Object, required: true },
-  el: { type: Object, required: true }, // tombol / foto yang sedang diedit (objek reaktif di store)
+  el: { type: Object, required: true }, // tombol / foto / countdown / peta / RSVP yang sedang diedit (objek reaktif di store)
   data: { type: Object, default: () => ({}) }, // store.undangan
   designer: { type: Boolean, default: false },
   stageHeight: { type: Number, default: PAGE_STAGE.height } // samakan dengan tampilan normal supaya panel lengkung tidak berubah jadi kotak
@@ -27,8 +30,9 @@ const emit = defineEmits(["close", "edit", "delete", "duplicate"]);
 
 useBackClose(computed(() => true), () => emit("close"));
 
-const kind = computed(() => (props.el.type === "image" ? "image" : "button"));
-const NAMES = { button: "Tombol", image: "Foto" };
+const KINDS = ["image", "button", "countdown", "map", "rsvp"];
+const kind = computed(() => (KINDS.includes(props.el.type) ? props.el.type : "button"));
+const NAMES = { button: "Tombol", image: "Foto", countdown: "Hitung Mundur", map: "Peta Lokasi", rsvp: "RSVP" };
 
 // ── ruang yang tersedia di atas keyboard (kolom teks tombol / link bisa memunculkan keyboard) ──
 const vv = ref({ top: 0, height: 0 });
@@ -57,7 +61,15 @@ const scale = computed(() => (!cw.value || !ch.value ? 0.5 : Math.max(0.2, Math.
 
 // ── alat: ketuk alat = buka panel, ketuk lagi = tutup panel (halaman jadi lebih besar). Foto kosong → langsung ke alat Foto ──
 const hasPhoto = () => !!safeUrl(props.el.bind ? props.data[props.el.bind] : props.el.src);
-const firstTool = () => (props.el.type === "image" && !hasPhoto() ? "foto" : "");
+const hasMapPoint = (e) => e.lat !== "" && e.lng !== "" && e.lat != null && e.lng != null && Number.isFinite(Number(e.lat)) && Number.isFinite(Number(e.lng));
+// panel langsung terbuka hanya kalau ada yang wajib diisi: foto kosong → Foto, tanggal countdown kosong → Waktu, peta tanpa titik & alamat → Lokasi
+const firstTool = () => {
+  const e = props.el;
+  if (e.type === "image" && !hasPhoto()) return "foto";
+  if (e.type === "countdown" && !String(e.target || "").trim()) return "waktu";
+  if (e.type === "map" && !hasMapPoint(e) && !String(e.address || "").trim()) return "lokasi";
+  return "";
+};
 const tool = ref(firstTool());
 watch(() => props.el, (_n, old) => { finish(old); tool.value = firstTool(); }); // pindah ke elemen lain (ketuk di halaman) → rapikan yang lama, mulai dari awal
 
@@ -71,6 +83,9 @@ function onPicked(url) {
   else if (props.el.bind) props.data[props.el.bind] = u;
   else props.el.src = u;
 }
+
+// ── Peta: pemilih titik dibuka dari sini (modal, karena butuh layar luas) ──
+const mapOpen = ref(false);
 
 // ── Crop foto (modal): hasil crop menggantikan foto elemen ini; rasio awal = rasio kotak foto ──
 const cropOpen = ref(false);
@@ -95,6 +110,12 @@ function finish(e = props.el) {
   if (!e) return;
   normalizeIg(e);
   if (e.type === "button" && !String(e.label ?? "").trim()) e.label = "Tombol";
+  if (e.type === "rsvp") {
+    if (!String(e.label ?? "").trim()) e.label = "Kirim RSVP";
+    if (e.display === "button" && !String(e.openLabel ?? "").trim()) e.openLabel = "Konfirmasi Kehadiran";
+  }
+  if (e.type === "countdown" && !String(e.tz || "").trim()) e.tz = "WIB";
+  if (e.type === "map" && !String(e.linkLabel ?? "").trim()) e.linkLabel = "Petunjuk Arah";
 }
 function done() {
   document.activeElement?.blur?.();
@@ -110,7 +131,10 @@ function onMove({ id, dx, dy }) {
   const t = !id || id === props.el.id ? props.el : props.page.elements?.find((e) => e.id === id);
   if (t) { t.dx = dx; t.dy = dy; }
 }
-const handleTick = computed(() => `${props.el.label}|${props.el.size}|${props.el.font}|${props.el.src}|${props.el.look}|${props.el.shape}|${props.el.w}|${props.el.h}|${props.el.frame}|${tool.value}|${scale.value}`);
+const handleTick = computed(() => {
+  const e = props.el;
+  return `${e.label}|${e.size}|${e.font}|${e.src}|${e.look}|${e.shape}|${e.w}|${e.h}|${e.frame}|${e.display}|${e.openLabel}|${e.showWishes}|${e.target}|${e.zoom}|${e.caption}|${e.link}|${e.lat}|${e.lng}|${tool.value}|${scale.value}`;
+});
 </script>
 
 <template>
@@ -129,11 +153,12 @@ const handleTick = computed(() => `${props.el.label}|${props.el.size}|${props.el
       </div>
 
       <div class="eo-sheet">
-        <ElementToolSheet v-model:tool="tool" :el="el" :data="data" :kind="kind" :designer="designer" @pick="onPick" @crop="cropOpen = true" />
+        <ElementToolSheet v-model:tool="tool" :el="el" :data="data" :kind="kind" :designer="designer" @pick="onPick" @crop="cropOpen = true" @map="mapOpen = true" />
       </div>
     </div>
     <MediaPicker v-model:open="pickerOpen" @select="onPicked" />
     <PhotoCropModal v-model:open="cropOpen" :src="cropSrc" :ratio="cropRatio" @done="onCropped" />
+    <MapPickModal v-if="kind === 'map'" v-model:open="mapOpen" :el="el" />
   </Teleport>
 </template>
 

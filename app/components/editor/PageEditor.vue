@@ -445,15 +445,16 @@ function inlineOk(el) {
   const k = tokenKey(el.text);
   return props.designer || isGuestText(el.text) || !(k || hasToken(el.text)); // nama tamu = teks biasa (variabel tetap); teks terhubung data lain (token) tetap lewat modal
 }
-// Tombol & foto di HP/tablet: dibuka di overlay yang sama gayanya dengan edit teks (halaman di atas, bar alat di bawah, langsung tersimpan).
-// Desktop tetap memakai modal.
+// Tombol, foto, countdown, peta & RSVP di HP/tablet: dibuka di overlay yang sama gayanya dengan edit teks (halaman di atas, bar alat di bawah, langsung tersimpan).
+// Modal hanya dipakai untuk fitur berat (Media, pemilih titik peta). Desktop tetap memakai modal.
 const gedit = ref(null); // { id, slot } galeri yang dibuka di overlay
 const gEl = computed(() => (gedit.value ? page.value?.elements.find((e) => e.id === gedit.value.id) || null : null));
 function endGo() { gedit.value = null; arrange.value = null; selectedId.value = ""; emit("persist"); }
 function delGo() { delById(gedit.value?.id); }
 const oedit = ref(null);
 const oEl = computed(() => (oedit.value ? page.value?.elements.find((e) => e.id === oedit.value) || null : null));
-const overlayOk = (el, part) => !part && compactMq.value && !!el && (el.type === "image" || el.type === "button");
+const OVERLAY_TYPES = ["image", "button", "countdown", "map", "rsvp"];
+const overlayOk = (el, part) => !part && compactMq.value && !!el && OVERLAY_TYPES.includes(el.type);
 function openEdit(id, part = "") {
   const el = page.value?.elements.find((e) => e.id === id);
   if (!part && inlineOk(el)) {
@@ -1406,10 +1407,11 @@ function togglePanel() {
 
 <template>
   <div :style="(modalOpen && compact) || arrange ? { paddingBottom: 'calc(60dvh + var(--kb, 0px))' } : null" ref="rootRef" class="pe-root">
-    <!-- MUSIK: pilih lagu di editor → tombol musik muncul di preview & undangan -->
+    <!-- MUSIK: saklar aktif/nonaktif langsung di sini; modal hanya untuk memilih lagu (daftar panjang + preview) → tombol musik muncul di preview & undangan -->
     <div class="pe-music">
       <UIcon name="i-lucide-music" class="pe-music-ico" />
       <span class="pe-music-name">{{ store.musikAktif === false ? "Musik nonaktif" : store.undangan.musik || "Belum ada lagu dipilih" }}</span>
+      <button type="button" class="pe-music-sw" :class="{ on: store.musikAktif !== false }" role="switch" :aria-checked="store.musikAktif !== false" aria-label="Musik latar aktif" @click="store.musikAktif = store.musikAktif === false"><i /></button>
       <button type="button" class="pe-edit" @click="emit('musik')">Pilih Musik</button>
     </div>
 
@@ -2157,6 +2159,11 @@ function togglePanel() {
 .pe-music { margin: 0 12px; display: flex; align-items: center; gap: 10px; background: #fff; border-radius: 12px; padding: 8px 12px; box-shadow: 0 1px 6px rgba(26, 46, 69, .1); }
 .pe-music-ico { color: #b76b78; flex-shrink: 0; }
 .pe-music-name { flex: 1; min-width: 0; font-size: 13px; color: #1a2e45; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pe-music-sw { flex: none; width: 46px; height: 28px; border-radius: 999px; border: 0; background: #cbd5e1; padding: 3px; display: inline-flex; align-items: center; cursor: pointer; transition: background-color .2s; -webkit-tap-highlight-color: transparent; }
+.pe-music-sw i { width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(15, 23, 42, .3); transition: transform .2s; }
+.pe-music-sw.on { background: #0f766e; }
+.pe-music-sw.on i { transform: translateX(18px); }
+@media (prefers-reduced-motion: reduce) { .pe-music-sw, .pe-music-sw i { transition: none; } }
 .pe-code { width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; border: 1px solid #cbd5e1; background: #fff; color: #7c3aed; font-size: 18px; flex-shrink: 0; cursor: pointer; }
 .pe-edit { height: 34px; min-width: 58px; padding: 0 12px; border-radius: 8px; background: #cbd1d9; color: #1a2e45; font-size: 14px; flex-shrink: 0; }
 .pe-edit.on { box-shadow: 0 0 0 2px #aab3be; }

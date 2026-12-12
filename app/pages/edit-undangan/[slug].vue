@@ -1673,8 +1673,7 @@
       </template>
       <template #footer>
         <div class="modal-footer-btns">
-          <UButton class="btn-footer-cancel" @click="musikOpen = false">Batal</UButton>
-          <UButton class="btn-footer-primary" @click="musikOpen = false">Simpan Perubahan</UButton>
+          <UButton class="btn-footer-primary" @click="musikOpen = false">Selesai</UButton>
         </div>
       </template>
     </UModal>
@@ -4636,7 +4635,7 @@ const filteredLagu = computed(() => {
 function loadMoreMusik() {
   visibleCount.value = Math.min(visibleCount.value + 4, allLagu.value.length);
 }
-// Preview lagu otomatis berhenti begitu modal Musik ditutup (Batal / Simpan / klik luar)
+// Preview lagu otomatis berhenti begitu modal Musik ditutup (Selesai / klik luar). Pilihan lagu & saklar langsung tersimpan.
 watch(musikOpen, (v) => {
   if (v) return;
   if (_previewAudio) { _previewAudio.pause(); _previewAudio = null; }
