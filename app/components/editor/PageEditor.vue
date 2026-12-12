@@ -467,15 +467,15 @@ function dupEl(id) {
   return copy.id;
 }
 function dupText() { const n = dupEl(tedit.value); if (n) tedit.value = n; }
-// ── Elemen non-teks di HP: ketuk 1× = TERPILIH (bisa langsung digeser / duplikat / hapus), modal edit baru muncul lewat
-//    tombol "Edit" di bawah atau ketuk elemen yang sama sekali lagi. Teks punya alur sendiri (overlay edit teks). ──
+// ── Elemen non-teks di HP: foto, tombol, peta, countdown → ketuk 1× LANGSUNG membuka editornya (bar alat). Hanya kartu gift yang ketuk 1× = TERPILIH
+//    (digeser / duplikat / hapus) lalu ketuk lagi / tombol "Edit" untuk membuka editor. Teks punya alur sendiri (overlay edit teks). ──
 const SELECT_TYPES = ["image", "button", "map", "countdown", "giftcard", "gallery"];
 const SEL_NAMES = { image: "Foto", button: "Tombol", map: "Peta", countdown: "Hitung mundur", giftcard: "Kartu gift", gallery: "Galeri" };
 const selectedId = ref("");
 const selEl = computed(() => (selectedId.value ? page.value?.elements.find((e) => e.id === selectedId.value) || null : null));
 function onPick(id, part) {
   const el = page.value?.elements.find((e) => e.id === id);
-  if (compactMq.value && !modalOpen.value && !arrange.value && el && el.type !== "image" && el.type !== "button" && el.type !== "gallery" && SELECT_TYPES.includes(el.type) && selectedId.value !== id) { selectedId.value = id; return; } // foto & tombol: langsung buka bar alat (tanpa tombol "Edit")
+  if (compactMq.value && !modalOpen.value && !arrange.value && el && el.type === "giftcard" && selectedId.value !== id) { selectedId.value = id; return; } // foto, tombol, peta, countdown: langsung buka editor (tanpa tombol "Edit")
   openEdit(id, part);
 }
 const onAreaClick = (e) => { if (selectedId.value && !e.target.closest?.("[data-eid], .eh-root")) selectedId.value = ""; };
@@ -610,7 +610,7 @@ function applyEdit(live) {
     const point = !raw ? { lat: "", lng: "" } : pt || { lat: el0?.lat ?? "", lng: el0?.lng ?? "" };
     const patch = {
       name: String(draft.mapName || "").trim(), address: String(draft.mapAddress || "").trim(), ...point,
-      zoom: clamp(draft.mapZoom, 5, 19, 16), h: clamp(draft.mapH, 120, 420, 230),
+      zoom: clamp(draft.mapZoom, 5, 19, 16), h: clamp(draft.mapH, 60, 900, 230),
       caption: !!draft.mapCaption, link: !!draft.mapLink, linkLabel: String(draft.mapLinkLabel || "").trim() || "Petunjuk Arah",
       color: draft.color, bg: draft.bg, ...animPatch
     };
@@ -1343,7 +1343,7 @@ const modalUi = computed(() => (sheetMode.value ? {
 // lalu langsung dibuka & digulir ke layar. Salin halaman (onDup) tetap diletakkan tepat setelah halaman yang disalin.
 const layoutOpen = ref(false);
 // dipakai bottom nav editor mobile → buka pemilih layout "Tambah Halaman"
-// menu "Tambah" di nav bawah (HP): Halaman baru · Teks · Foto · Tombol
+// menu "Tambah" di nav bawah (HP): Halaman baru · Teks · Foto · Tombol · Peta · Countdown
 const addMenu = ref(false);
 function pickAdd(what) {
   addMenu.value = false;
@@ -1435,6 +1435,11 @@ function togglePanel() {
           <button type="button" class="pe-ico" title="Hapus halaman" aria-label="Hapus halaman" :disabled="pages.length <= 1" @click="onDel"><UIcon name="i-lucide-trash-2" /></button>
         </div>
 
+        <div v-if="!designer" class="pe-panelrow">
+          <span class="pe-panelrow-txt"><UIcon name="i-lucide-panel-top" /> Latar lengkung di belakang elemen</span>
+          <button type="button" class="pe-tog" :class="{ on: p.panel?.shape === 'arch' }" role="switch" :aria-checked="p.panel?.shape === 'arch'" aria-label="Latar lengkung di belakang elemen" @click="setPagePanel(i, { shape: p.panel?.shape === 'arch' ? 'none' : 'arch' })"><span /></button>
+        </div>
+
         <div class="pe-stage-area" @click="onAreaClick">
           <ElementHandles v-if="handleId" :id="handleId" :el="page?.elements.find((e) => e.id === handleId)" :scale="scale" :tick="`${measuredH}|${stageW}`" @move="onHandleMove" @duplicate="onHandleDup" @delete="onHandleDelete" />
           <div class="pe-stage-wrap" :style="{ width: stageW + 'px', height: stageHpx + 'px' }">
@@ -1449,6 +1454,8 @@ function togglePanel() {
           <button type="button" class="pe-btn" @click="onAdd(addElement)"><UIcon name="i-lucide-type" /> Teks</button>
           <button type="button" class="pe-btn" @click="onAdd(addImage)"><UIcon name="i-lucide-image-plus" /> Foto</button>
           <button type="button" class="pe-btn" @click="onAdd(addButton)"><UIcon name="i-lucide-mouse-pointer-click" /> Tombol</button>
+          <button type="button" class="pe-btn" @click="onAdd(addMap)"><UIcon name="i-lucide-map-pin" /> Peta</button>
+          <button type="button" class="pe-btn" @click="onAdd(addCountdown)"><UIcon name="i-lucide-timer" /> Countdown</button>
         </div>
         <div v-if="designer" class="pe-bar">
           <button type="button" class="pe-btn" @click="onAdd(addElement)"><UIcon name="i-lucide-type" /> Teks</button>
@@ -1505,6 +1512,8 @@ function togglePanel() {
             <button type="button" role="menuitem" @click="pickAdd(addElement)"><UIcon name="i-lucide-type" /><span>Teks</span></button>
             <button type="button" role="menuitem" @click="pickAdd(addImage)"><UIcon name="i-lucide-image-plus" /><span>Foto</span></button>
             <button type="button" role="menuitem" @click="pickAdd(addButton)"><UIcon name="i-lucide-mouse-pointer-click" /><span>Tombol</span></button>
+            <button type="button" role="menuitem" @click="pickAdd(addMap)"><UIcon name="i-lucide-map-pin" /><span>Peta</span></button>
+            <button type="button" role="menuitem" @click="pickAdd(addCountdown)"><UIcon name="i-lucide-timer" /><span>Countdown</span></button>
           </div>
         </div>
       </Transition>
@@ -1764,7 +1773,7 @@ function togglePanel() {
             <div v-show="tabOn('tampilan')" class="em-grp">
             <div class="em-row">
               <label class="em-lbl">Zoom <input v-model.number="draft.mapZoom" type="range" min="10" max="19" step="1" class="em-range" /> {{ draft.mapZoom }}</label>
-              <label class="em-lbl em-right">Tinggi peta <input v-model.number="draft.mapH" type="number" min="120" max="420" class="em-num" /> px</label>
+              <label class="em-lbl em-right">Tinggi peta <input v-model.number="draft.mapH" type="number" min="60" max="900" class="em-num" /> px</label>
             </div>
             <label class="em-lbl"><input v-model="draft.mapCaption" type="checkbox" /> Tampilkan nama tempat &amp; alamat di bawah peta (teksnya diedit dengan mengetuknya)</label>
             <label class="em-lbl"><input v-model="draft.mapLink" type="checkbox" /> Tampilkan tombol arah ke Google Maps (teksnya diedit dengan mengetuknya)</label>
@@ -2105,6 +2114,8 @@ function togglePanel() {
 .pe-handle { color: #f97316; font-size: 20px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 40px; height: 40px; margin: -8px -6px -8px -8px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .pe-handle.off { color: #64748b; }
 .pe-rname { flex: 1; min-width: 0; font-size: 14px; color: #1a2e45; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pe-panelrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 0 6px; padding: 8px 12px; border-radius: 10px; background: #f1f5f9; color: #1a2e45; font-size: 13px; font-weight: 600; }
+.pe-panelrow-txt { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
 .pe-tog { position: relative; width: 44px; height: 26px; border-radius: 999px; background: #94a3b8; flex-shrink: 0; transition: background .15s; }
 .pe-tog span { position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 999px; background: #fff; transition: transform .15s; }
 .pe-tog.on { background: #7ecec4; }
@@ -2136,7 +2147,7 @@ function togglePanel() {
 .pe-selbar-edit:active { background: #5fb8ad; }
 .pe-selbar-x { flex: 0 0 48px; min-height: 48px; display: inline-flex; align-items: center; justify-content: center; border-radius: 14px; border: 1px solid #e2e8f0; color: #64748b; font-size: 20px; }
 .pe-addm-bg { position: fixed; inset: 0; z-index: 100012; background: rgba(15, 23, 42, .35); display: flex; align-items: flex-end; justify-content: center; }
-.pe-addm { width: 100%; max-width: 480px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 16px 12px calc(16px + env(safe-area-inset-bottom, 0px)); background: #fff; border-radius: 20px 20px 0 0; box-shadow: 0 -8px 30px rgba(15, 23, 42, .18); }
+.pe-addm { width: 100%; max-width: 480px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 16px 12px calc(16px + env(safe-area-inset-bottom, 0px)); background: #fff; border-radius: 20px 20px 0 0; box-shadow: 0 -8px 30px rgba(15, 23, 42, .18); }
 .pe-addm button { min-height: 76px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border-radius: 16px; border: 1px solid #e2e8f0; background: #f8fafc; color: #1a2e45; font-size: 12px; font-weight: 700; -webkit-tap-highlight-color: transparent; }
 .pe-addm button:active { background: #ccfbf1; color: #0f766e; }
 .pe-addm button :deep(svg), .pe-addm button .iconify { font-size: 24px; }

@@ -152,6 +152,13 @@ function animStyle(el) {
   };
 }
 
+// ── ukuran kotak elemen (diatur lewat titik sudut & garis tepi di ElementHandles) ──
+// bw = lebar (px), bh = tinggi (px). Kosong / 0 = otomatis (ikut isi). Foto memakai w/h sendiri, peta memakai h sendiri untuk tinggi petanya.
+// Lebar dipusatkan lewat margin-left persen supaya tetap di tengah walau lebih lebar dari area isi (margin:auto akan merapat ke kiri).
+const bwOf = (el) => (Number(el.bw) > 0 ? Number(el.bw) : 0);
+const bhOf = (el) => (Number(el.bh) > 0 ? Number(el.bh) : 0);
+const widthStyle = (el) => (bwOf(el) ? { width: `${bwOf(el)}px`, maxWidth: "none", boxSizing: "border-box", marginLeft: `calc((100% - ${bwOf(el)}px) / 2)` } : {});
+
 // ── teks ──
 function textStyle(el) {
   ensureFontValue(el.font, !!el.bold); // muat Google Font pilihan (preview & tamu); aman dipanggil berulang / di server
@@ -164,6 +171,8 @@ function textStyle(el) {
     textAlign: el.align || "center",
     marginTop: `${el.mt || 0}px`,
     ...posStyle(el),
+    ...widthStyle(el),
+    ...(bhOf(el) ? { minHeight: `${bhOf(el)}px`, display: "flex", flexDirection: "column", justifyContent: "center" } : {}), // kotak lebih tinggi dari teks → teks di tengah
     ...(isCurved(el) ? {} : fxStyle(el)), // efek teks (Bersinar, Neon, Kerangka, …); teks lengkung memakai efek SVG di CurvedText
     ...animStyle(el)
   };
@@ -200,21 +209,24 @@ const photoStyle = (el) => ({ width: "100%", height: "100%", borderRadius: radiu
 
 // ── tombol ──
 // kartu gift boleh lebih sempit dari lebar penuh (el.w = persen) supaya tidak keluar dari lengkung panel
-const giftWrapStyle = (el) => ({ ...rsvpWrapStyle(el), ...(Number(el.w) > 0 && Number(el.w) < 100 ? { width: `${el.w}%`, marginLeft: "auto", marginRight: "auto" } : {}) });
+const giftWrapStyle = (el) => ({ ...rsvpWrapStyle(el), ...(!bwOf(el) && Number(el.w) > 0 && Number(el.w) < 100 ? { width: `${el.w}%`, marginLeft: "auto", marginRight: "auto" } : {}) });
 // posisi geser (ElementHandles): offset dx/dy dalam px koordinat halaman. Pakai properti `translate` (terpisah dari `transform` milik animasi masuk)
 const posStyle = (el) => ({
   ...(Number(el.dx) || Number(el.dy) ? { translate: `${Number(el.dx) || 0}px ${Number(el.dy) || 0}px` } : {}),
   ...(Number(el.rot) ? { rotate: `${Number(el.rot)}deg` } : {}) // diputar lewat ElementHandles (properti terpisah dari transform animasi)
 });
-const rsvpWrapStyle = (el) => ({ marginTop: `${el.mt || 0}px`, ...posStyle(el), ...animStyle(el) });
+const rsvpWrapStyle = (el) => ({ marginTop: `${el.mt || 0}px`, ...posStyle(el), ...widthStyle(el), ...animStyle(el) });
 const btnWrapStyle = (el) => ({ marginTop: `${el.mt || 0}px`, display: "flex", justifyContent: "center", ...posStyle(el), ...animStyle(el) });
 const btnStyle = (el) => ({
   ...(el.ig ? { display: "inline-flex", alignItems: "center", gap: "8px" } : {}),
+  ...(bwOf(el) || bhOf(el) ? { display: "inline-flex", alignItems: "center", justifyContent: "center", gap: el.ig ? "8px" : undefined, boxSizing: "border-box", maxWidth: "none", lineHeight: 1.2, textAlign: "center" } : {}),
+  ...(bwOf(el) ? { width: `${bwOf(el)}px` } : {}),
+  ...(bhOf(el) ? { height: `${bhOf(el)}px` } : {}),
   fontFamily: el.font,
   fontSize: `${el.size}px`,
   color: el.color,
   background: el.bg,
-  padding: "10px 26px",
+  padding: bhOf(el) ? "0 18px" : "10px 26px",
   borderRadius: "999px",
   fontWeight: 600,
   cursor: "pointer",
@@ -309,11 +321,17 @@ const showBtn = (el) => props.editable || el.action === "next" || !!buttonHref(e
     <!-- LAYER 2: panel lengkung -->
     <div v-if="hasPanel" class="ps-panel" :class="animCls(page.panel || {})" :style="{ ...panelStyle, ...animStyle(page.panel || {}) }" />
 
+    <!-- Halaman kosong (khusus editor): petunjuk supaya user tahu harus menambah elemen -->
+    <div v-if="editable && !thumb && !flowEls.length" class="ps-empty-hint" aria-hidden="true">
+      <span>Halaman masih kosong</span>
+      <small>Tambahkan teks, foto, peta, atau countdown lewat tombol Tambah.</small>
+    </div>
+
     <!-- LAYER 3 (paling depan): teks, foto, tombol -->
     <div class="ps-flow" :style="flowStyle">
       <div ref="innerEl" class="ps-inner">
         <template v-for="el in flowEls" :key="el.id">
-          <div v-if="el.type === 'image'" class="ps-img" :data-eid="el.id" :class="[{ editable }, animCls(el)]" :style="imageWrapStyle(el)"
+          <div v-if="el.type === 'image'" class="ps-img" :data-eid="el.id" :data-etype="el.type" :class="[{ editable }, animCls(el)]" :style="imageWrapStyle(el)"
             @click="editable && emit('edit', el.id)">
             <div v-if="hasSrc(el) || editable" :style="frameStyle(el)">
               <PageGallery v-if="el.look" :el="lookEl(el)" :editable="editable" fill />
@@ -324,30 +342,30 @@ const showBtn = (el) => props.editable || el.action === "next" || !!buttonHref(e
               <img v-if="safeUrl(el.frameUrl)" :src="safeUrl(el.frameUrl)" alt="" class="ps-frame-img" draggable="false" />
             </div>
           </div>
-          <div v-else-if="el.type === 'countdown'" class="ps-box" :data-eid="el.id" :class="[{ editable }, animCls(el)]" :style="rsvpWrapStyle(el)"
+          <div v-else-if="el.type === 'countdown'" class="ps-box" :data-eid="el.id" :data-etype="el.type" :class="[{ editable }, animCls(el)]" :style="rsvpWrapStyle(el)"
             @click="editable && emit('edit', el.id)">
             <PageCountdown :el="el" :editable="editable" />
           </div>
-          <div v-else-if="el.type === 'giftcard'" class="ps-box" :data-eid="el.id" :class="[{ editable }, animCls(el)]" :style="giftWrapStyle(el)"
+          <div v-else-if="el.type === 'giftcard'" class="ps-box" :data-eid="el.id" :data-etype="el.type" :class="[{ editable }, animCls(el)]" :style="giftWrapStyle(el)"
             @click="editable && emit('edit', el.id)">
             <PageGiftCard :el="el" :editable="editable" />
           </div>
-          <div v-else-if="el.type === 'map'" class="ps-box" :data-eid="el.id" :class="[{ editable }, animCls(el)]" :style="rsvpWrapStyle(el)"
+          <div v-else-if="el.type === 'map'" class="ps-box" :data-eid="el.id" :data-etype="el.type" :class="[{ editable }, animCls(el)]" :style="rsvpWrapStyle(el)"
             @click="editable && emit('edit', el.id, ($event.target.closest?.('[data-part]')?.dataset?.part) || '')">
             <PageMap :el="el" :editable="editable" :thumb="thumb" />
           </div>
-          <div v-else-if="el.type === 'gallery'" class="ps-box" :data-eid="el.id" :class="[{ editable }]" :style="{ marginTop: `${el.mt || 0}px`, ...posStyle(el) }"
+          <div v-else-if="el.type === 'gallery'" class="ps-box" :data-eid="el.id" :data-etype="el.type" :class="[{ editable }]" :style="{ marginTop: `${el.mt || 0}px`, ...posStyle(el) }"
             @click="editable && emit('edit', el.id)">
             <PageGallery :el="el" :editable="editable" :pick="editable" :demo="demo" :animate="animate" :running="running" :samples="data?.galeri" :arrange="arrange?.id === el.id ? arrange.sel : -1" :crop="arrange?.id === el.id && arrange.crop ? arrange.sel : -1" @rects="emit('gallery-rects', { id: el.id, rects: $event })" @slot="emit('edit-slot', { id: el.id, slot: $event })" @crop="emit('gallery-crop', { id: el.id, ...$event })" @crop-open="emit('gallery-cropmode', { id: el.id, slot: $event })" />
           </div>
-          <div v-else-if="el.type === 'rsvp'" class="ps-rsvp" :data-eid="el.id" :class="[{ editable }, animCls(el)]" :style="rsvpWrapStyle(el)"
+          <div v-else-if="el.type === 'rsvp'" class="ps-rsvp" :data-eid="el.id" :data-etype="el.type" :class="[{ editable }, animCls(el)]" :style="rsvpWrapStyle(el)"
             @click="editable && emit('edit', el.id)">
             <PageRsvp :el="el" :editable="editable" :guest="guest" />
           </div>
-          <div v-else-if="el.type === 'button' && showBtn(el)" class="ps-btnwrap" :data-eid="el.id" :class="[{ editable }, animCls(el)]" :style="btnWrapStyle(el)">
+          <div v-else-if="el.type === 'button' && showBtn(el)" class="ps-btnwrap" :data-eid="el.id" :data-etype="el.type" :class="[{ editable }, animCls(el)]" :style="btnWrapStyle(el)">
             <button type="button" :style="btnStyle(el)" @click="onBtn(el)"><svg v-if="el.ig" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.5" cy="6.5" r="0.6" fill="currentColor" /></svg>{{ labelOf(el) }}</button>
           </div>
-          <div v-else-if="el.type !== 'button'" class="ps-el" :data-eid="el.id" :class="[{ editable }, animCls(el)]" :style="textStyle(el)" @click="editable && emit('edit', el.id)">
+          <div v-else-if="el.type !== 'button'" class="ps-el" :data-eid="el.id" :data-etype="el.type" :class="[{ editable }, animCls(el)]" :style="textStyle(el)" @click="editable && emit('edit', el.id)">
             <InlineText v-if="editable && inline === el.id" :el="el" :typing="typing" @activate="emit('inline-activate')" />
             <CurvedText v-else-if="isCurved(el)" :el="el" :text="shown(el) || ' '" />
             <template v-else>{{ shown(el) || "\u00A0" }}</template>
@@ -379,6 +397,8 @@ const showBtn = (el) => props.editable || el.action === "next" || !!buttonHref(e
 .ps-photo { width: 100%; height: 100%; object-fit: cover; display: block; }
 .ps-empty { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; font: 600 13px sans-serif; color: rgba(0, 0, 0, .4); }
 .ps-frame-img { position: absolute; inset: -12%; width: 124%; height: 124%; max-width: none; object-fit: contain; pointer-events: none; }
+.ps-empty-hint { position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 0 44px; text-align: center; pointer-events: none; color: rgba(0, 0, 0, 0.4); font: 700 15px sans-serif; }
+.ps-empty-hint small { font-weight: 500; font-size: 12.5px; line-height: 1.4; }
 .ps-layer { pointer-events: none; }
 .ps-layer img { width: 100%; height: auto; display: block; }
 .ps-layer.editable { pointer-events: auto; cursor: grab; touch-action: pan-y; outline: 1px dashed transparent; outline-offset: 2px; }

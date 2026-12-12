@@ -309,7 +309,7 @@ export const COUNTDOWN_ZONES = [
   { label: "WIT (UTC+9)", value: "WIT", offset: 9 }
 ];
 const pad2 = (n) => String(n).padStart(2, "0");
-// Tanggal bawaan: `days` hari dari sekarang, jam 08.00 (pemilik undangan tinggal menggantinya lewat "Atur Countdown").
+// Tanggal bawaan: `days` hari dari sekarang, jam 08.00 (pemilik undangan tinggal menggantinya dengan mengetuk countdown).
 export function defaultCountdownTarget(days = 120) {
   const d = new Date();
   d.setDate(d.getDate() + days);
@@ -628,6 +628,18 @@ export function blankPage(name = "Halaman Baru") {
     bg: { color: "#fffaf7", image: "" },
     panel: { shape: "none", color: "#ffffff", alpha: 1, border: "", borderW: 2 },
     elements: [newTextElement({ size: 18 })]
+  };
+}
+
+// Halaman benar-benar kosong (tanpa elemen, tanpa panel lengkung): user menambah sendiri teks, foto, peta, countdown, dst.
+export function emptyPage(name = "Halaman Kosong") {
+  return {
+    id: newPageId(),
+    name,
+    visible: true,
+    bg: { color: "#fffaf7", image: "" },
+    panel: { shape: "none", color: "#ffffff", alpha: 1, border: "", borderW: 2 },
+    elements: []
   };
 }
 

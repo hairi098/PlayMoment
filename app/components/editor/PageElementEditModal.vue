@@ -295,7 +295,7 @@ function applyEdit(live) {
     const point = !raw ? { lat: "", lng: "" } : pt || { lat: el0?.lat ?? "", lng: el0?.lng ?? "" };
     const patch = {
       name: String(draft.mapName || "").trim(), address: String(draft.mapAddress || "").trim(), ...point,
-      zoom: clamp(draft.mapZoom, 5, 19, 16), h: clamp(draft.mapH, 120, 420, 230),
+      zoom: clamp(draft.mapZoom, 5, 19, 16), h: clamp(draft.mapH, 60, 900, 230),
       caption: !!draft.mapCaption, link: !!draft.mapLink, linkLabel: String(draft.mapLinkLabel || "").trim() || "Petunjuk Arah",
       ...animPatch
     };
@@ -940,7 +940,7 @@ defineExpose({ openEdit, openSlotEdit, modalOpen, editingId, editingType, del })
             <div v-show="tabOn('tampilan')" class="em-grp">
             <div class="em-row">
               <label class="em-lbl">Zoom <input v-model.number="draft.mapZoom" type="range" min="10" max="19" step="1" class="em-range" /> {{ draft.mapZoom }}</label>
-              <label class="em-lbl em-right">Tinggi peta <input v-model.number="draft.mapH" type="number" min="120" max="420" class="em-num" /> px</label>
+              <label class="em-lbl em-right">Tinggi peta <input v-model.number="draft.mapH" type="number" min="60" max="900" class="em-num" /> px</label>
             </div>
             <label class="em-lbl"><input v-model="draft.mapCaption" type="checkbox" /> Tampilkan nama tempat &amp; alamat di bawah peta (teksnya diedit dengan mengetuknya)</label>
             <label class="em-lbl"><input v-model="draft.mapLink" type="checkbox" /> Tampilkan tombol arah ke Google Maps (teksnya diedit dengan mengetuknya)</label>

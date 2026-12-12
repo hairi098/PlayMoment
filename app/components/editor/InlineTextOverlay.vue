@@ -87,7 +87,10 @@ function done() {
 }
 
 // ── geser elemen: ditulis ke data sekali saat jari dilepas (lihat ElementHandles) ──
-function onMove({ dx, dy }) { props.el.dx = dx; props.el.dy = dy; }
+function onMove({ id, dx, dy }) {
+  const t = !id || id === props.el.id ? props.el : props.page.elements?.find((e) => e.id === id);
+  if (t) { t.dx = dx; t.dy = dy; }
+}
 const handleTick = computed(() => `${props.el.text}|${props.el.size}|${props.el.font}|${props.el.bold}|${tool.value}|${scale.value}`);
 </script>
 
@@ -100,9 +103,9 @@ const handleTick = computed(() => `${props.el.text}|${props.el.size}|${props.el.
       </div>
 
       <div ref="canvasBox" class="tx-canvas" @click.self="done">
-        <div class="tx-stagewrap" :style="{ width: PAGE_STAGE.width * scale + 'px', height: pageH * scale + 'px' }">
+        <div class="tx-stagewrap" :style="{ width: PAGE_STAGE.width * scale + 'px', height: pageH * scale + 'px', touchAction: typing ? undefined : 'none' }">
           <div class="tx-clip"><PageStage :page="page" :scale="scale" :height="stageHeight" :data="data" :designer="designer" editable still active :inline="el.id" :typing="typing" @inline-activate="startTyping" @edit="(id, part) => emit('edit', id, part)" @measure="mT = $event" /></div>
-          <ElementHandles :id="el.id" :el="el" :transform="!typing" :scale="scale" :tick="handleTick" :body-drag="!typing" @move="onMove" @duplicate="emit('duplicate')" @delete="emit('delete')" />
+          <ElementHandles :id="el.id" :el="el" :transform="!typing" :scale="scale" :tick="handleTick" :body-drag="!typing" :any-drag="!typing" @select="(id) => emit('edit', id)" @move="onMove" @duplicate="emit('duplicate')" @delete="emit('delete')" />
         </div>
       </div>
 

@@ -130,11 +130,14 @@ const wishes = computed(() => {
 });
 
 const show = computed(() => props.editable || store.rsvpAktif !== false);
-const rootStyle = computed(() => ({ fontFamily: props.el.font, color: props.el.color || "#4a3a3a", "--pr-accent": props.el.bg || "#b76b78" }));
+const rootStyle = computed(() => ({ fontFamily: props.el.font, color: props.el.color || "#4a3a3a", "--pr-accent": props.el.bg || "#b76b78", ...(Number(props.el.bh) > 0 ? { "--pr-bh": `${Number(props.el.bh)}px` } : {}) }));
+// ukuran dari titik/garis tepi di editor: bw = lebar, bh = tinggi. Mode formulir → kartu memanjang; mode tombol → tombol mengisi kotak.
+const sizedW = computed(() => Number(props.el.bw) > 0);
+const sizedH = computed(() => Number(props.el.bh) > 0);
 </script>
 
 <template>
-  <div v-if="show" class="pr-root" :class="{ editable }" :style="rootStyle">
+  <div v-if="show" class="pr-root" :class="{ editable, tall: sizedH && !isButton, btnfill: isButton && sizedW, btntall: isButton && sizedH }" :style="rootStyle">
     <div v-if="isButton" class="pr-open-wrap">
       <p v-if="done" class="pr-msg pr-ok" role="status">{{ el.doneText || "Terima kasih! Konfirmasi Anda sudah kami terima." }}</p>
       <button type="button" class="pr-btn pr-open" @click="opened = true">{{ el.openLabel || "Konfirmasi Kehadiran" }}</button>
@@ -202,6 +205,11 @@ const rootStyle = computed(() => ({ fontFamily: props.el.font, color: props.el.c
 .pr-open-wrap { display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .pr-open-wrap .pr-msg { width: 100%; box-sizing: border-box; }
 .pr-inline { width: 100%; }
+.pr-root.tall { min-height: var(--pr-bh); display: flex; flex-direction: column; }
+.pr-root.tall .pr-inline { flex: 1 1 auto; display: flex; flex-direction: column; }
+.pr-root.tall .pr-card { flex: 1 1 auto; }
+.pr-root.btnfill .pr-open { width: 100%; }
+.pr-root.btntall .pr-open { height: var(--pr-bh); }
 /* modal */
 .pr-overlay { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; background: rgba(0, 0, 0, 0.5); text-align: left; overflow-y: auto; }
 .pr-modal { width: 100%; max-width: 420px; max-height: calc(100dvh - 32px); overflow-y: auto; background: #fff; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.3); animation: pr-pop 0.18s ease-out; }

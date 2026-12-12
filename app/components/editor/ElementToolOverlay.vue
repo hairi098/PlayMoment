@@ -89,7 +89,10 @@ function done() {
 onBeforeUnmount(finish);
 
 // ── geser elemen: ditulis ke data sekali saat jari dilepas (lihat ElementHandles) ──
-function onMove({ dx, dy }) { props.el.dx = dx; props.el.dy = dy; }
+function onMove({ id, dx, dy }) {
+  const t = !id || id === props.el.id ? props.el : props.page.elements?.find((e) => e.id === id);
+  if (t) { t.dx = dx; t.dy = dy; }
+}
 const handleTick = computed(() => `${props.el.label}|${props.el.size}|${props.el.font}|${props.el.src}|${props.el.look}|${props.el.shape}|${props.el.w}|${props.el.h}|${props.el.frame}|${tool.value}|${scale.value}`);
 </script>
 
@@ -104,7 +107,7 @@ const handleTick = computed(() => `${props.el.label}|${props.el.size}|${props.el
       <div ref="canvasBox" class="eo-canvas" @click.self="done">
         <div class="eo-stagewrap" :style="{ width: PAGE_STAGE.width * scale + 'px', height: pageH * scale + 'px' }">
           <div class="eo-clip"><PageStage :page="page" :scale="scale" :height="stageHeight" :data="data" :designer="designer" editable still active @edit="(id, part) => emit('edit', id, part)" @measure="mT = $event" /></div>
-          <ElementHandles :id="el.id" :el="el" :scale="scale" :tick="handleTick" body-drag @move="onMove" @duplicate="emit('duplicate')" @delete="emit('delete')" />
+          <ElementHandles :id="el.id" :el="el" :scale="scale" :tick="handleTick" body-drag any-drag @select="(id) => emit('edit', id)" @move="onMove" @duplicate="emit('duplicate')" @delete="emit('delete')" />
         </div>
       </div>
 
@@ -121,7 +124,7 @@ const handleTick = computed(() => `${props.el.label}|${props.el.size}|${props.el
 .eo-top { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; min-height: 48px; padding: 6px 14px; background: #fff; border-bottom: 1px solid #e2e8f0; }
 .eo-name { font-size: 15px; font-weight: 700; color: #1a2e45; letter-spacing: .01em; }
 .eo-canvas { flex: 1 1 auto; min-height: 0; display: flex; overflow: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
-.eo-stagewrap { position: relative; flex-shrink: 0; margin: auto; border-radius: 16px; box-shadow: 0 6px 24px rgba(15, 23, 42, .18); background: #fff; }
+.eo-stagewrap { touch-action: none; position: relative; flex-shrink: 0; margin: auto; border-radius: 16px; box-shadow: 0 6px 24px rgba(15, 23, 42, .18); background: #fff; }
 .eo-clip { position: absolute; inset: 0; border-radius: 16px; overflow: hidden; }
 .eo-sheet { flex: 0 1 auto; background: #fff; border-top: 1px solid #e2e8f0; padding: 4px 10px calc(4px + env(safe-area-inset-bottom, 0px)); max-height: 46%; overflow-y: auto; }
 .eo-done { flex: 0 0 auto; height: 38px; padding: 0 16px 0 12px; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; background: #0f766e; border: 0; color: #fff; font-size: 14px; font-weight: 700; -webkit-tap-highlight-color: transparent; }

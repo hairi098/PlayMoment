@@ -15,7 +15,7 @@ const props = defineProps({
 
 const src = computed(() => mapEmbedUrl(props.el));
 const href = computed(() => mapOpenUrl(props.el));
-const height = computed(() => Math.min(420, Math.max(120, Number(props.el.h) || 230)));
+const height = computed(() => Math.min(900, Math.max(60, Number(props.el.h) || 230)));
 const live = computed(() => !!src.value && !props.thumb);
 
 const unlocked = ref(false);
@@ -71,9 +71,6 @@ const addrStyle = computed(() => ({ fontSize: Math.round(capSize.value * 0.83 * 
       </button>
     </div>
 
-    <!-- Tombol "Atur Lokasi" tepat di bawah peta (khusus editor) -->
-    <div v-if="editable && !thumb" class="pm-set" data-part="loc">Atur Lokasi</div>
-
     <!-- Nama tempat & alamat: diedit lewat editor teks sendiri (data-part="cap") -->
     <div v-if="el.caption !== false && (el.name || el.address || (editable && !thumb))" class="pm-cap" data-part="cap" :style="capStyle">
       <template v-if="el.name || el.address">
@@ -99,7 +96,7 @@ const addrStyle = computed(() => ({ fontSize: Math.round(capSize.value * 0.83 * 
 <style scoped>
 .pm-root { width: 100%; text-align: center; }
 .pm-root.editable { pointer-events: none; }
-.pm-root.editable .pm-set, .pm-root.editable .pm-cap, .pm-root.editable .pm-link { pointer-events: auto; cursor: pointer; }
+.pm-root.editable .pm-cap, .pm-root.editable .pm-link { pointer-events: auto; cursor: pointer; }
 .pm-root.editable .pm-cap { outline: 1.5px dashed transparent; outline-offset: 3px; border-radius: 6px; }
 .pm-root.editable .pm-cap:hover { outline-color: #ff5a00; }
 .pm-frame { position: relative; width: 100%; border-radius: 14px; overflow: hidden; background: #e9eef0; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12); }
@@ -114,5 +111,4 @@ const addrStyle = computed(() => ({ fontSize: Math.round(capSize.value * 0.83 * 
 .pm-name { font-size: 15px; font-weight: 700; }
 .pm-addr { font-size: 12.5px; opacity: 0.9; white-space: pre-wrap; word-break: break-word; }
 .pm-link { display: inline-block; margin-top: 12px; padding: 9px 24px; border-radius: 999px; color: #fff; font-size: 13.5px; font-weight: 600; text-decoration: none; }
-.pm-set { margin: 10px 0 0; text-align: center; font: 600 12px sans-serif; color: #fff; background: #ff5a00; border-radius: 7px; padding: 9px 12px; }
 </style>

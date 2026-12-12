@@ -170,7 +170,7 @@ const oedit = ref(null); // id tombol / foto yang sedang dibuka di overlay
 const oEl = computed(() => (oedit.value ? elById(oedit.value) || null : null));
 function onEdit(id, part) {
   const el = elById(id);
-  if (props.editable && el && isMobile() && el.type !== "image" && el.type !== "button" && el.type !== "gallery" && SELECT_TYPES.includes(el.type) && !editor.value?.modalOpen && !arrange.value && !oedit.value && sel.value !== id) { sel.value = id; return; } // foto & tombol: langsung buka bar alat
+  if (props.editable && el && isMobile() && el.type === "giftcard" && !editor.value?.modalOpen && !arrange.value && !oedit.value && sel.value !== id) { sel.value = id; return; } // foto, tombol, peta, countdown: langsung buka editor; hanya kartu gift yang dipilih dulu
   if (props.editable && el && !NON_TEXT.includes(el.type) && !isCurved(el)) { startText(id); return; }
   if (props.editable && el && isMobile() && !part && (el.type === "image" || el.type === "button")) {
     tedit.value = null;

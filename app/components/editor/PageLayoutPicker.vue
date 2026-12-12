@@ -7,7 +7,7 @@
 import { ref, computed, watch, nextTick } from "vue";
 import { useElementSize, useIntersectionObserver } from "@vueuse/core";
 import { LAYOUTS, LAYOUT_CATEGORIES, NO_IMAGE } from "~/utils/page-layouts";
-import { PAGE_STAGE } from "~/utils/page-defaults";
+import { PAGE_STAGE, emptyPage } from "~/utils/page-defaults";
 import PageStage from "~/components/themes/PageStage.vue";
 
 const open = defineModel("open", { type: Boolean, default: false });
@@ -68,6 +68,11 @@ function choose(layout) {
   emit("select", layout.build());
   open.value = false;
 }
+// Halaman Kosong: tanpa elemen & tanpa panel lengkung; isinya ditambah sendiri lewat tombol Tambah (teks, foto, peta, countdown, dst.)
+function chooseBlank() {
+  emit("select", emptyPage("Halaman Kosong"));
+  open.value = false;
+}
 
 const modalUi = {
   content: "w-[calc(100vw-24px)] max-w-[440px] mx-auto my-auto max-h-[90vh] rounded-2xl !bg-white !text-slate-900 ring-1 ring-slate-200 shadow-2xl overflow-hidden",
@@ -90,6 +95,14 @@ const modalUi = {
 
         <div class="lp-main">
           <div ref="gridEl" class="lp-grid" :style="{ gridTemplateColumns: `repeat(${cols}, ${thumbW}px)` }">
+            <button type="button" class="lp-card lp-blank" @click="chooseBlank">
+              <span class="lp-thumb lp-blank-thumb" :style="{ width: thumbW + 'px', height: thumbH + 'px' }">
+                <UIcon name="i-lucide-plus" class="lp-blank-ico" />
+                <span class="lp-blank-txt">Mulai dari kosong</span>
+              </span>
+              <span class="lp-name">Halaman Kosong</span>
+              <span class="lp-tag">Tambah elemen sendiri</span>
+            </button>
             <button v-for="l in shown" :key="l.key" type="button" class="lp-card" @click="choose(l)">
               <span class="lp-thumb" :style="{ width: thumbW + 'px', height: thumbH + 'px' }">
                 <span class="lp-stage" :style="{ width: thumbW + 'px', height: thumbH + 'px' }">
@@ -137,6 +150,10 @@ const modalUi = {
 .lp-filter-lbl { font-size: 13px; font-weight: 600; color: #1a2e45; flex-shrink: 0; }
 .lp-select { flex: 1; min-width: 0; height: 42px; border: 1px solid #cbd5e1; border-radius: 12px; padding: 0 12px; font-size: 14px; color: #1a2e45; background: #fff; cursor: pointer; }
 .lp-select:focus { outline: none; border-color: #7ecec4; box-shadow: 0 0 0 3px rgba(126, 206, 196, 0.2); }
+.lp-blank-thumb { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; border: 2px dashed #94a3b8; background: #fff; color: #64748b; }
+.lp-blank:hover .lp-blank-thumb, .lp-blank:focus-visible .lp-blank-thumb { border-color: #7ecec4; color: #0f766e; }
+.lp-blank-ico { width: 34px; height: 34px; }
+.lp-blank-txt { font-size: 12px; font-weight: 600; padding: 0 10px; }
 .lp-more { text-align: center; font-size: 12px; color: #94a3b8; padding: 18px 0 4px; }
 .lp-name { font-size: 13px; font-weight: 600; color: #1a2e45; line-height: 1.25; }
 .lp-tag { font-size: 11px; color: #64748b; margin-top: -3px; }
