@@ -102,8 +102,12 @@ function undo() {
 const photo = computed(() => safeUrl(props.el.photos?.[sel.value]));
 const crop = computed(() => false); // Crop sekarang lewat modal (PhotoCropModal), bukan geser di halaman
 const arrange = computed(() => ({ id: props.el.id, sel: sel.value, crop: crop.value }));
+// picked=false: ketuk area kosong = hanya membatalkan pilihan galeri, mode edit (halaman + bar) tetap terbuka. Keluar lewat "Selesai" / Back.
+const picked = ref(true);
+function onStageEdit(id, part) { if (id === props.el.id) picked.value = true; else emit("edit", id, part); }
 function onSlot(ev) {
   if (ev.id !== props.el.id) { emit("edit", ev.id); return; }
+  picked.value = true;
   const s = ev.slot >= n.value ? addFrame() : ev.slot;
   if (s < 0) return;
   if (s === sel.value) push(); // sentuhan frame (mulai geser / ubah ukuran) → bisa diurungkan
@@ -238,18 +242,19 @@ const TOOLS = [
 ];
 
 function done() { document.activeElement?.blur?.(); emit("close"); }
-// ketuk di luar galeri (latar halaman, area kosong) = selesai langsung, tanpa menekan "Selesai"
-useTapOutside(canvasBox, done, { ignore: props.designer ? ".ps-layer" : "" });
+// ketuk di luar galeri (latar halaman, area kosong) = batalkan pilihan galeri saja (tetap di mode edit)
+function deselect() { document.activeElement?.blur?.(); tool.value = ""; picked.value = false; }
+useTapOutside(canvasBox, deselect, { ignore: props.designer ? ".ps-layer" : "" });
 </script>
 
 <template>
   <Teleport to="body">
     <div class="go-ov" :style="ovStyle">
       <div class="go-top" @mousedown.prevent>
-        <span class="go-name">Galeri <small v-if="n > 1">· frame {{ sel + 1 }}/{{ n }}</small></span>
+        <span class="go-name">{{ picked ? "Galeri" : "Edit Halaman" }} <small v-if="picked && n > 1">· frame {{ sel + 1 }}/{{ n }}</small></span>
         <span class="go-acts">
-          <button type="button" class="go-ic" aria-label="Urungkan" title="Urungkan" :disabled="!canUndo" @click="undo"><UIcon name="i-lucide-undo-2" /></button>
-          <button type="button" class="go-ic danger" aria-label="Hapus galeri" title="Hapus galeri" @click="emit('delete')"><UIcon name="i-lucide-trash-2" /></button>
+          <button v-if="picked" type="button" class="go-ic" aria-label="Urungkan" title="Urungkan" :disabled="!canUndo" @click="undo"><UIcon name="i-lucide-undo-2" /></button>
+          <button v-if="picked" type="button" class="go-ic danger" aria-label="Hapus galeri" title="Hapus galeri" @click="emit('delete')"><UIcon name="i-lucide-trash-2" /></button>
           <button type="button" class="go-done" aria-label="Selesai" @click="done"><UIcon name="i-lucide-check" /><span>Selesai</span></button>
         </span>
       </div>
@@ -257,14 +262,15 @@ useTapOutside(canvasBox, done, { ignore: props.designer ? ".ps-layer" : "" });
       <div ref="canvasBox" class="go-canvas">
         <div class="go-stagewrap" :style="{ width: PAGE_STAGE.width * scale + 'px', height: pageH * scale + 'px' }">
           <div class="go-clip">
-            <PageStage :page="page" :scale="scale" :height="stageHeight" :data="data" :designer="designer" editable still active :arrange="arrange"
-              @edit="(id, part) => id !== el.id && emit('edit', id, part)" @edit-slot="onSlot" @gallery-rects="onRects" @gallery-crop="onCrop" @gallery-cropmode="onCropOpen" @measure="mT = $event" />
+            <PageStage :page="page" :scale="scale" :height="stageHeight" :data="data" :designer="designer" editable still active :arrange="picked ? arrange : null"
+              @edit="onStageEdit" @edit-slot="onSlot" @gallery-rects="onRects" @gallery-crop="onCrop" @gallery-cropmode="onCropOpen" @measure="mT = $event" />
           </div>
         </div>
       </div>
 
       <div class="go-sheet">
-        <div v-if="tool" class="go-panel">
+        <p v-if="!picked" class="go-hint idle">Ketuk elemen di halaman untuk memilih dan mengedit</p>
+        <div v-if="picked && tool" class="go-panel">
           <!-- LAYOUT -->
           <template v-if="tool === 'layout'">
             <GalleryLayoutCards inline model-value="" @update:model-value="onLayout" />
@@ -318,7 +324,7 @@ useTapOutside(canvasBox, done, { ignore: props.designer ? ".ps-layer" : "" });
             </div>
           </template>
         </div>
-        <EditToolBar v-model="tool" toggle :tools="TOOLS" label="Alat edit galeri" />
+        <EditToolBar v-if="picked" v-model="tool" toggle :tools="TOOLS" label="Alat edit galeri" />
       </div>
     </div>
     <MediaPicker v-model:open="pickerOpen" multiple :max="pickerMax" @select-many="onMany" @select="(u) => onMany([u])" />
@@ -343,6 +349,7 @@ useTapOutside(canvasBox, done, { ignore: props.designer ? ".ps-layer" : "" });
 .go-clip { position: absolute; inset: 0; border-radius: 16px; overflow: hidden; }
 .go-sheet { flex: 0 1 auto; background: #fff; border-top: 1px solid #e2e8f0; padding: 4px 10px calc(4px + env(safe-area-inset-bottom, 0px)); max-height: 46%; overflow-y: auto; }
 .go-panel { display: flex; flex-direction: column; gap: 12px; min-height: 84px; max-height: 26dvh; overflow-y: auto; padding: 8px 2px 10px; }
+.go-hint.idle { padding: 14px 8px; text-align: center; font-size: 13px; }
 .go-hint { margin: 0; font-size: 12px; line-height: 1.45; color: #64748b; }
 .go-row { display: flex; gap: 8px; }
 .go-main { flex: 1; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 14px; border-radius: 12px; border: 0; background: #ccfbf1; color: #0f766e; font-size: 14px; font-weight: 700; }

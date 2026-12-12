@@ -80,7 +80,10 @@ function onSheetClick(e) {
   if (!b) return;
   if (b.dataset.tool === "edit") openKeyboard(); else closeKeyboard();
 }
-watch(() => props.el.id, () => { tool.value = ""; }); // pindah ke teks lain → hanya terpilih, keyboard belum muncul
+// picked=false: ketuk area kosong = hanya membatalkan pilihan teks, mode edit (halaman + bar) tetap terbuka. Keluar lewat "Selesai" / Back.
+const picked = ref(true);
+watch(() => props.el.id, () => { tool.value = ""; picked.value = true; }); // pindah ke teks lain → hanya terpilih, keyboard belum muncul
+function onStageEdit(id, part) { if (id === props.el.id) picked.value = true; emit("edit", id, part); }
 function keepFocus(e) { if (!e.target.closest?.("input, textarea, select")) e.preventDefault(); }
 function done() {
   if (typing.value) { tool.value = ""; closeKeyboard(); return; } // sedang mengetik: tutup keyboard dulu (nav muncul lagi)
@@ -93,8 +96,8 @@ function onMove({ id, dx, dy }) {
   const t = !id || id === props.el.id ? props.el : props.page.elements?.find((e) => e.id === id);
   if (t) { t.dx = dx; t.dy = dy; }
 }
-// ketuk di luar teks (latar halaman, area kosong) = selesai langsung, juga saat keyboard sedang terbuka
-function outside() { tool.value = ""; closeKeyboard(); document.activeElement?.blur?.(); emit("close"); }
+// ketuk di luar teks (latar halaman, area kosong) = batalkan pilihan teks saja (keyboard ditutup), tetap di mode edit
+function outside() { tool.value = ""; closeKeyboard(); document.activeElement?.blur?.(); picked.value = false; }
 useTapOutside(canvasBox, outside, { ignore: props.designer ? ".ps-layer" : "" });
 const handleTick = computed(() => `${props.el.text}|${props.el.size}|${props.el.font}|${props.el.bold}|${tool.value}|${scale.value}`);
 </script>
@@ -103,19 +106,20 @@ const handleTick = computed(() => `${props.el.text}|${props.el.size}|${props.el.
   <Teleport to="body">
     <div class="tx-ov" :style="ovStyle" @input.capture="revealSoon">
       <div class="tx-top" @mousedown.prevent>
-        <span class="tx-name">{{ isGuest ? "Nama Tamu" : "Teks" }}<small v-if="isGuest" class="tx-sub">otomatis diganti nama tamu</small></span>
+        <span class="tx-name">{{ !picked ? "Edit Halaman" : isGuest ? "Nama Tamu" : "Teks" }}<small v-if="picked && isGuest" class="tx-sub">otomatis diganti nama tamu</small></span>
         <button type="button" class="tx-done" aria-label="Selesai" @click="done"><UIcon name="i-lucide-check" /><span>Selesai</span></button>
       </div>
 
       <div ref="canvasBox" class="tx-canvas">
         <div class="tx-stagewrap" :style="{ width: PAGE_STAGE.width * scale + 'px', height: pageH * scale + 'px', touchAction: typing ? undefined : 'none' }">
-          <div class="tx-clip"><PageStage :page="page" :scale="scale" :height="stageHeight" :data="data" :designer="designer" editable still active :inline="el.id" :typing="typing" @inline-activate="startTyping" @edit="(id, part) => emit('edit', id, part)" @measure="mT = $event" /></div>
-          <ElementHandles :id="el.id" :el="el" :transform="!typing" :scale="scale" :tick="handleTick" :body-drag="!typing" :any-drag="!typing" @select="(id) => emit('edit', id)" @move="onMove" @duplicate="emit('duplicate')" @delete="emit('delete')" />
+          <div class="tx-clip"><PageStage :page="page" :scale="scale" :height="stageHeight" :data="data" :designer="designer" editable still active :inline="picked ? el.id : ''" :typing="typing && picked" @inline-activate="startTyping" @edit="onStageEdit" @measure="mT = $event" /></div>
+          <ElementHandles v-if="picked" :id="el.id" :el="el" :transform="!typing" :scale="scale" :tick="handleTick" :body-drag="!typing" :any-drag="!typing" @select="(id) => emit('edit', id)" @move="onMove" @duplicate="emit('duplicate')" @delete="emit('delete')" />
         </div>
       </div>
 
       <div v-show="!typing" class="tx-sheet" @mousedown="keepFocus" @click.capture="onSheetClick"> <!-- keyboard muncul → nav disembunyikan; centang di kanan atas menutup keyboard -->
-        <TextToolSheet v-model:tool="tool" :draft="el" :designer="designer" no-spacing inline />
+        <p v-if="!picked" class="tx-hint">Ketuk elemen di halaman untuk memilih dan mengedit</p>
+        <TextToolSheet v-else v-model:tool="tool" :draft="el" :designer="designer" no-spacing inline />
       </div>
     </div>
   </Teleport>
@@ -130,6 +134,7 @@ const handleTick = computed(() => `${props.el.text}|${props.el.size}|${props.el.
 .tx-stagewrap { position: relative; flex-shrink: 0; margin: auto; border-radius: 16px; box-shadow: 0 6px 24px rgba(15, 23, 42, .18); background: #fff; }
 .tx-clip { position: absolute; inset: 0; border-radius: 16px; overflow: hidden; }
 .tx-sheet { flex: 0 0 auto; background: #fff; border-top: 1px solid #e2e8f0; padding: 4px 10px calc(4px + env(safe-area-inset-bottom, 0px)); max-height: 42dvh; overflow-y: auto; }
+.tx-hint { margin: 0; padding: 14px 8px; text-align: center; font-size: 13px; color: #64748b; }
 .tx-done { flex: 0 0 auto; height: 38px; padding: 0 16px 0 12px; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; background: #0f766e; border: 0; color: #fff; font-size: 14px; font-weight: 700; -webkit-tap-highlight-color: transparent; }
 .tx-done:active { background: #115e59; }
 .tx-done :deep(svg) { width: 18px; height: 18px; }

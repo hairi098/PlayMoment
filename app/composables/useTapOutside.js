@@ -1,6 +1,6 @@
 // composables/useTapOutside.js
 // Overlay edit elemen (teks, foto, tombol, galeri): ketuk di LUAR elemen yang sedang diedit (latar halaman, panel, dekorasi, area abu-abu)
-// langsung menyelesaikan edit — tidak perlu menekan "Selesai" dulu. Perubahan tetap tersimpan (sama seperti "Selesai").
+// hanya MEMBATALKAN PILIHAN elemen — overlay (halaman + bar) tetap terbuka; keluar lewat "Selesai" / tombol Back. Perubahan tersimpan otomatis.
 // Tidak dihitung "di luar": elemen halaman mana pun (ketuk elemen lain = pindah edit ke elemen itu), bingkai/tombol Duplikat·Hapus·Geser·Ubah ukuran,
 // dan bar alat (di luar kanvas). Geseran/seretan tidak ikut dihitung karena klik setelah seret sudah ditahan oleh ElementHandles.
 import { onMounted, onBeforeUnmount } from "vue";

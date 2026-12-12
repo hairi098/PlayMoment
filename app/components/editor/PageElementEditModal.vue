@@ -915,17 +915,6 @@ defineExpose({ openEdit, openSlotEdit, modalOpen, editingId, editingType, del })
           <template v-else-if="editingType === 'map'">
             <div v-show="tabOn('lokasi')" class="em-grp">
             <MapPicker v-model:coords="draft.mapCoords" @found="onMapFound" />
-            <label class="em-field">
-              <span class="em-field-lbl">Alamat (untuk mencari lokasi)</span>
-              <input v-model="draft.mapAddress" class="em-input" placeholder="Nama gedung / alamat lengkap" maxlength="200" />
-            </label>
-            <label class="em-field">
-              <span class="em-field-lbl">Titik koordinat (terisi otomatis dari peta di atas)</span>
-              <input v-model="draft.mapCoords" class="em-input" placeholder="-3.4412, 114.8302" maxlength="300" inputmode="text" />
-            </label>
-            <p v-if="mapCoordsState === 'ok'" class="em-hint">Titik dikenali, pin peta akan tepat di titik ini.</p>
-            <p v-else-if="mapCoordsState === 'bad'" class="em-hint" style="color:#b42318">Format titik belum dikenali. Pakai koordinat seperti -3.4412, 114.8302 (di Google Maps: tekan lama di peta lalu salin angkanya), atau tempel link Google Maps panjang yang berisi @lat,lng. Link pendek (maps.app.goo.gl) tidak bisa dibaca.</p>
-            <p v-else class="em-hint">Kosongkan titik kalau cukup pakai alamat. Isi titik kalau alamat kurang akurat; pin akan mengikuti titik ini.</p>
             </div>
             <div v-show="tabOn('tampilan')" class="em-grp">
             <label class="em-field">
