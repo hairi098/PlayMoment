@@ -14,6 +14,7 @@ const props = defineProps({
   designer: { type: Boolean, default: false },
   locked: { type: Boolean, default: false }, // teks gabungan beberapa data → isi tidak bisa diubah di sini
   bound: { type: Boolean, default: false },
+  guest: { type: Boolean, default: false }, // teks nama tamu: isinya hanya contoh, otomatis diganti nama tamu
   withBg: { type: Boolean, default: false }, // tombol peta: tambah pilihan warna latar tombol
   noSpacing: { type: Boolean, default: false }, // editor 1: tanpa "Jarak atas" & "Urutan elemen"
   inline: { type: Boolean, default: false } // dipakai edit teks langsung di halaman: alat "Teks" diganti "Edit" (memunculkan keyboard), panel hanya tampil untuk alat lain
@@ -56,6 +57,7 @@ const mt = computed({
         <p v-if="locked" class="ts-hint">Isi teks ini gabungan beberapa data (mis. nama &amp; tanggal), ubah isinya lewat form Data undangan. Tampilan tetap bisa diatur lewat alat lain.</p>
         <textarea v-else v-model="draft.text" class="ts-text" rows="3" placeholder="Ketik teks…" />
         <p v-if="bound && !locked" class="ts-hint">Perubahan ini ikut memperbarui data undangan.</p>
+        <p v-if="guest" class="ts-hint">Teks ini hanya contoh. Saat undangan dibuka, otomatis diganti nama tamu (dari link / data tamu).</p>
       </template>
 
       <!-- FONT -->

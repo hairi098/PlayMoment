@@ -121,20 +121,53 @@ const BOX_RADIUS = 28;
 const PANEL_PAD = 34; // jarak isi ke tepi panel (atas/bawah)
 // panel.lock = true → selalu kapsul/lengkung penuh (tidak pernah berubah jadi kotak), dipakai halaman Salam.
 const contentFits = computed(() => !!props.page.panel?.lock || innerH.value <= props.height - PANEL_TOP - PANEL_BOTTOM - PANEL_PAD * 2 + 2);
+// Bentuk panel (dipilih di modal Background → "Latar lengkung"):
+//   capsule = lengkung penuh (bawaan) · gate = lengkung atas saja · rounded = persegi sudut membulat · square = persegi · angled = sudut dipotong
+// Data lama tanpa `form`: panel.square → rounded, selain itu capsule.
+const PANEL_FORMS = ["capsule", "gate", "rounded", "square", "angled"];
+const ANGLE = 34; // ukuran potongan sudut untuk bentuk "angled"
+const panelForm = computed(() => {
+  const p = props.page.panel || {};
+  return PANEL_FORMS.includes(p.form) ? p.form : p.square ? "rounded" : "capsule";
+});
+const panelBW = computed(() => { const p = props.page.panel || {}; return p.border ? Number(p.borderW) || 2 : 0; });
+// poligon segi delapan (sudut dipotong); `i` = jarak dari tepi, `c` = ukuran potongan
+function octagon(i, c) {
+  const R = (n) => `calc(100% - ${n}px)`;
+  return [
+    [`${i + c}px`, `${i}px`], [R(i + c), `${i}px`], [R(i), `${i + c}px`], [R(i), R(i + c)],
+    [R(i + c), R(i)], [`${i + c}px`, R(i)], [`${i}px`, R(i + c)], [`${i}px`, `${i + c}px`]
+  ];
+}
+const pts = (a) => a.map(([x, y]) => `${x} ${y}`).join(", ");
 const panelStyle = computed(() => {
   const p = props.page.panel || {};
   const w = PAGE_STAGE.width - PANEL_SIDE * 2;
+  const f = panelForm.value;
+  const half = contentFits.value ? w / 2 : BOX_RADIUS; // lengkung penuh bila isi muat, kalau tidak jadi kotak sudut membulat
+  const radius = { capsule: `${half}px`, gate: `${half}px ${half}px 0 0`, rounded: `${BOX_RADIUS}px`, square: "0", angled: "0" }[f];
+  const angled = f === "angled";
   return {
     left: `${PANEL_SIDE}px`,
     right: `${PANEL_SIDE}px`,
     top: `${PANEL_TOP}px`,
     bottom: `${PANEL_BOTTOM}px`,
     background: hexA(p.color || "#ffffff", p.alpha ?? 1),
-    borderRadius: p.square ? `${BOX_RADIUS}px` : `${contentFits.value ? w / 2 : BOX_RADIUS}px`, // square = panel persegi dengan sudut sedikit melengkung (halaman Gift)
-    border: p.border ? `${Number(p.borderW) || 2}px solid ${p.border}` : "none",
+    borderRadius: radius,
+    border: !angled && p.border ? `${Number(p.borderW) || 2}px solid ${p.border}` : "none",
+    ...(angled ? { clipPath: `polygon(${pts(octagon(0, ANGLE))})` } : {}),
     boxSizing: "border-box",
     transition: "border-radius .35s ease"
   };
+});
+// bentuk "angled": garis tepi digambar sebagai cincin (clip-path tidak bisa diberi border biasa)
+const panelRing = computed(() => {
+  const p = props.page.panel || {};
+  if (panelForm.value !== "angled" || !p.border) return null;
+  const bw = panelBW.value;
+  const outer = octagon(0, ANGLE);
+  const inner = octagon(bw, Math.max(0, ANGLE - bw * 0.586));
+  return { background: p.border, clipPath: `polygon(evenodd, ${pts([...outer, outer[0], ...inner, inner[0], outer[0]])})` };
 });
 const flowStyle = computed(() =>
   hasPanel.value ? { padding: `${PANEL_TOP + PANEL_PAD}px 34px ${PANEL_BOTTOM + PANEL_PAD}px` } : { padding: "32px 30px" }
@@ -319,7 +352,7 @@ const showBtn = (el) => props.editable || el.action === "next" || !!buttonHref(e
     </template>
 
     <!-- LAYER 2: panel lengkung -->
-    <div v-if="hasPanel" class="ps-panel" :class="animCls(page.panel || {})" :style="{ ...panelStyle, ...animStyle(page.panel || {}) }" />
+    <div v-if="hasPanel" class="ps-panel" :class="animCls(page.panel || {})" :style="{ ...panelStyle, ...animStyle(page.panel || {}) }"><span v-if="panelRing" class="ps-panel-ring" :style="panelRing" /></div>
 
     <!-- Halaman kosong (khusus editor): petunjuk supaya user tahu harus menambah elemen -->
     <div v-if="editable && !thumb && !flowEls.length" class="ps-empty-hint" aria-hidden="true">
@@ -366,7 +399,7 @@ const showBtn = (el) => props.editable || el.action === "next" || !!buttonHref(e
             <button type="button" :style="btnStyle(el)" @click="onBtn(el)"><svg v-if="el.ig" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.5" cy="6.5" r="0.6" fill="currentColor" /></svg>{{ labelOf(el) }}</button>
           </div>
           <div v-else-if="el.type !== 'button'" class="ps-el" :data-eid="el.id" :data-etype="el.type" :class="[{ editable }, animCls(el)]" :style="textStyle(el)" @click="editable && emit('edit', el.id)">
-            <InlineText v-if="editable && inline === el.id" :el="el" :typing="typing" @activate="emit('inline-activate')" />
+            <InlineText v-if="editable && inline === el.id" :el="el" :typing="typing" :guest-mode="!designer" @activate="emit('inline-activate')" />
             <CurvedText v-else-if="isCurved(el)" :el="el" :text="shown(el) || ' '" />
             <template v-else>{{ shown(el) || "\u00A0" }}</template>
           </div>
@@ -382,6 +415,7 @@ const showBtn = (el) => props.editable || el.action === "next" || !!buttonHref(e
 .ps-bgov { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
 .ps-layer { z-index: 1; }
 .ps-panel { position: absolute; z-index: 2; pointer-events: none; }
+.ps-panel-ring { position: absolute; inset: 0; display: block; }
 .ps-flow { position: relative; z-index: 3; width: 100%; flex: 1 1 auto; min-height: 0; box-sizing: border-box; overflow-y: auto; display: flex; scrollbar-width: none; overscroll-behavior: contain; }
 .ps-flow::-webkit-scrollbar { display: none; }
 .ps-inner { margin: auto; width: 100%; }

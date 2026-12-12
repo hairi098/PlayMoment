@@ -3,9 +3,11 @@
 // Teks yang diketik langsung di halaman (tanpa modal), seperti Canva: ketuk teks → keyboard muncul → ketik.
 // Langsung mengubah el.text di store (ikut simpan otomatis). Dipakai PageStage saat prop `inline` = id elemen ini.
 import { ref, watch, nextTick, onMounted } from "vue";
+import { isGuestText, guestSample, guestText } from "~/utils/page-defaults";
 
 const props = defineProps({
   el: { type: Object, required: true },
+  guestMode: { type: Boolean, default: false }, // true = teks {{nama_tamu}} diedit seperti teks biasa (yang diubah hanya teks contohnya; variabel tetap)
   typing: { type: Boolean, default: true } // false = teks hanya terpilih (keyboard belum muncul); true = mode mengetik
 });
 const emit = defineEmits(["activate"]);
@@ -34,7 +36,7 @@ function focusEnd() {
 
 onMounted(() => {
   if (!root.value) return;
-  root.value.textContent = props.el.text || "";
+  root.value.textContent = (props.guestMode && isGuestText(props.el.text) ? guestSample(props.el.text) : props.el.text) || "";
   if (props.typing) focusEnd();
 });
 // tombol "Edit" / ketuk 2× → typing true → baru fokus (keyboard muncul); typing false → tutup keyboard
@@ -50,7 +52,8 @@ function onTap() {
 }
 
 function onInput(e) {
-  props.el.text = e.target.innerText.replace(/\u00A0/g, " ");
+  const v = e.target.innerText.replace(/\u00A0/g, " ");
+  props.el.text = props.guestMode && isGuestText(props.el.text) ? guestText(v) : v; // nama tamu: variabel tetap, hanya teks contoh yang berubah
 }
 function onPaste(e) {
   if (PLAIN) return;

@@ -8,8 +8,9 @@
 //  • tombol Back HP menutup mode ini
 import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from "vue";
 import { useElementSize } from "@vueuse/core";
-import { PAGE_STAGE } from "~/utils/page-defaults";
+import { PAGE_STAGE, isGuestText } from "~/utils/page-defaults";
 import { useBackClose } from "~/composables/useBackClose";
+import { useTapOutside } from "~/composables/useTapOutside";
 import PageStage from "~/components/themes/PageStage.vue";
 import TextToolSheet from "~/components/editor/TextToolSheet.vue";
 import ElementHandles from "~/components/editor/ElementHandles.vue";
@@ -43,6 +44,7 @@ onBeforeUnmount(() => {
   window.visualViewport?.removeEventListener("scroll", syncVV);
   clearTimeout(revealT);
 });
+const isGuest = computed(() => !props.designer && isGuestText(props.el.text)); // nama tamu: diedit seperti teks biasa, variabelnya tetap
 const ovStyle = computed(() => ({ top: `${vv.value.top}px`, height: `${vv.value.height}px` }));
 
 // ── skala halaman: muat seluruhnya kalau cukup besar (>= 0.6), kalau tidak → 0.6 dan bisa digeser ──
@@ -91,6 +93,9 @@ function onMove({ id, dx, dy }) {
   const t = !id || id === props.el.id ? props.el : props.page.elements?.find((e) => e.id === id);
   if (t) { t.dx = dx; t.dy = dy; }
 }
+// ketuk di luar teks (latar halaman, area kosong) = selesai langsung, juga saat keyboard sedang terbuka
+function outside() { tool.value = ""; closeKeyboard(); document.activeElement?.blur?.(); emit("close"); }
+useTapOutside(canvasBox, outside, { ignore: props.designer ? ".ps-layer" : "" });
 const handleTick = computed(() => `${props.el.text}|${props.el.size}|${props.el.font}|${props.el.bold}|${tool.value}|${scale.value}`);
 </script>
 
@@ -98,11 +103,11 @@ const handleTick = computed(() => `${props.el.text}|${props.el.size}|${props.el.
   <Teleport to="body">
     <div class="tx-ov" :style="ovStyle" @input.capture="revealSoon">
       <div class="tx-top" @mousedown.prevent>
-        <span class="tx-name">Teks</span>
+        <span class="tx-name">{{ isGuest ? "Nama Tamu" : "Teks" }}<small v-if="isGuest" class="tx-sub">otomatis diganti nama tamu</small></span>
         <button type="button" class="tx-done" aria-label="Selesai" @click="done"><UIcon name="i-lucide-check" /><span>Selesai</span></button>
       </div>
 
-      <div ref="canvasBox" class="tx-canvas" @click.self="done">
+      <div ref="canvasBox" class="tx-canvas">
         <div class="tx-stagewrap" :style="{ width: PAGE_STAGE.width * scale + 'px', height: pageH * scale + 'px', touchAction: typing ? undefined : 'none' }">
           <div class="tx-clip"><PageStage :page="page" :scale="scale" :height="stageHeight" :data="data" :designer="designer" editable still active :inline="el.id" :typing="typing" @inline-activate="startTyping" @edit="(id, part) => emit('edit', id, part)" @measure="mT = $event" /></div>
           <ElementHandles :id="el.id" :el="el" :transform="!typing" :scale="scale" :tick="handleTick" :body-drag="!typing" :any-drag="!typing" @select="(id) => emit('edit', id)" @move="onMove" @duplicate="emit('duplicate')" @delete="emit('delete')" />
@@ -117,6 +122,7 @@ const handleTick = computed(() => `${props.el.text}|${props.el.size}|${props.el.
 </template>
 
 <style scoped>
+.tx-sub { display: block; font-size: 11px; font-weight: 500; color: #64748b; letter-spacing: 0; }
 .tx-ov { position: fixed; left: 0; right: 0; z-index: 100005; display: flex; flex-direction: column; background: #eef0f4; overscroll-behavior: contain; }
 .tx-top { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; min-height: 48px; padding: 6px 14px; background: #fff; border-bottom: 1px solid #e2e8f0; }
 .tx-name { font-size: 15px; font-weight: 700; color: #1a2e45; letter-spacing: .01em; }

@@ -71,6 +71,7 @@ export function pageToHtml(page) {
   L.push(`  data-bg-color="${escAttr(bg.color || "")}"`);
   L.push(`  data-bg-image="${escAttr(bg.image || "")}"`);
   L.push(`  data-panel="${panel.shape === "arch" ? "arch" : "none"}"`);
+  L.push(`  data-panel-form="${["capsule", "gate", "rounded", "square", "angled"].includes(panel.form) ? panel.form : panel.square ? "rounded" : "capsule"}"`);
   L.push(`  data-panel-color="${escAttr(panel.color || "#ffffff")}"`);
   L.push(`  data-panel-alpha="${num(panel.alpha ?? 1, 1)}"`);
   L.push(`  data-panel-border="${escAttr(panel.border || "")}"`);
@@ -272,6 +273,8 @@ export function htmlToPage(code, page) {
     if (bi !== null) { if (!bi) bg.image = ""; else if (safeUrl(bi)) bg.image = safeUrl(bi); else warn("data-bg-image harus http(s) atau path /... (diabaikan)."); }
     const ps = a("data-panel");
     if (ps !== null) { if (ps === "arch" || ps === "none") panel.shape = ps; else warn('data-panel harus "arch" atau "none".'); }
+    const pf = a("data-panel-form");
+    if (pf !== null) { if (["capsule", "gate", "rounded", "square", "angled"].includes(pf)) { panel.form = pf; panel.square = false; } else warn('data-panel-form harus "capsule", "gate", "rounded", "square" atau "angled" (diabaikan).'); }
     const pc = a("data-panel-color");
     if (pc !== null) { const c = toHex(pc); if (c) panel.color = c; else warn("data-panel-color tidak valid (diabaikan)."); }
     const pa = a("data-panel-alpha");

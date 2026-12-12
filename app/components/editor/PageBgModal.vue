@@ -10,7 +10,7 @@ const open = defineModel("open", { type: Boolean, default: false });
 const applyAll = defineModel("applyAll", { type: Boolean, default: false });
 // fx = true → tampilkan overlay gelap/terang + slideshow (khusus editor tipe page). Editor lain: hanya Bg Utama/Custom + centang semua halaman.
 const props = defineProps({ page: { type: Object, default: null }, fx: { type: Boolean, default: false }, hideApplyAll: { type: Boolean, default: false }, showSave: { type: Boolean, default: false } });
-const emit = defineEmits(["pick-custom", "use-main", "use-custom", "remove-custom", "set-fx", "pick-slide", "remove-slide", "save"]);
+const emit = defineEmits(["pick-custom", "use-main", "use-custom", "remove-custom", "set-fx", "pick-slide", "remove-slide", "save", "set-panel"]);
 
 // Pratinjau = render HALAMAN ASLI (teks & foto sebenarnya + bg, overlay, slideshow), bukan tiruan. Halaman tanpa elemen → tiruan sederhana.
 const store = useUndanganStore();
@@ -49,6 +49,26 @@ const customUrl = computed(() => safeUrl(bg.value.custom));
 const activeCustom = computed(() => !!customUrl.value && bg.value.image === bg.value.custom);
 const activeMain = computed(() => !activeCustom.value);
 const title = computed(() => `Background ${props.page?.name || ""}`.trim());
+
+// ── Latar lengkung di belakang elemen (panel): aktif/tidak + bentuk + warna ──
+// Bentuk disimpan di panel.form; data lama (panel.square) dianggap "rounded".
+const PANEL_FORMS = [
+  { v: "capsule", label: "Lengkung", css: { borderRadius: "999px" } },
+  { v: "gate", label: "Gerbang", css: { borderRadius: "999px 999px 0 0" } },
+  { v: "rounded", label: "Persegi membulat", css: { borderRadius: "9px" } },
+  { v: "square", label: "Persegi", css: { borderRadius: "0" } },
+  { v: "angled", label: "Bersudut", css: { clipPath: "polygon(22% 0, 78% 0, 100% 16%, 100% 84%, 78% 100%, 22% 100%, 0 84%, 0 16%)" } }
+];
+const panel = computed(() => props.page?.panel || {});
+const panelOn = computed(() => panel.value.shape === "arch");
+const panelForm = computed(() => (PANEL_FORMS.some((f) => f.v === panel.value.form) ? panel.value.form : panel.value.square ? "rounded" : "capsule"));
+const panelAlpha = computed(() => panel.value.alpha ?? 1);
+function togglePanel() {
+  emit("set-panel", panelOn.value ? { shape: "none" } : { shape: "arch", form: panelForm.value });
+}
+function pickForm(v) {
+  emit("set-panel", { shape: "arch", form: v, square: false }); // square lama dimatikan agar `form` yang berlaku
+}
 
 const modalUi = {
   content: "w-[calc(100vw-32px)] max-w-[450px] mx-auto my-auto max-h-[85vh] rounded-2xl !bg-white !text-slate-900 ring-1 ring-slate-200",
@@ -114,6 +134,39 @@ const modalUi = {
         </label>
 
         <template v-if="fx">
+          <!-- LATAR LENGKUNG (panel di belakang elemen) -->
+          <div class="bgm-sec">
+            <div class="bgm-sec-h bgm-sec-h--row">
+              <span class="bgm-sec-t"><UIcon name="i-lucide-panel-top" /> Latar lengkung</span>
+              <button type="button" class="bgm-sw" :class="{ on: panelOn }" role="switch" :aria-checked="panelOn" aria-label="Latar lengkung di belakang elemen" @click="togglePanel"><span /></button>
+            </div>
+            <p class="bgm-hint">Panel berwarna di belakang teks &amp; foto. Pilih bentuknya sesuai selera.</p>
+            <template v-if="panelOn">
+              <div class="bgm-forms">
+                <button v-for="f in PANEL_FORMS" :key="f.v" type="button" class="bgm-form" :class="{ on: panelForm === f.v }" :aria-pressed="panelForm === f.v" @click="pickForm(f.v)">
+                  <span class="bgm-form-sh" :style="f.css" />
+                  <span class="bgm-form-lbl">{{ f.label }}</span>
+                </button>
+              </div>
+              <div class="bgm-prow">
+                <label class="bgm-pcol" title="Warna panel">
+                  <span>Warna</span>
+                  <input type="color" :value="panel.color || '#ffffff'" @input="emit('set-panel', { color: $event.target.value })" />
+                </label>
+                <label class="bgm-pcol" title="Garis tepi panel">
+                  <span>Garis tepi</span>
+                  <input type="color" :value="panel.border || '#96483e'" @input="emit('set-panel', { border: $event.target.value })" />
+                </label>
+                <button v-if="panel.border" type="button" class="bgm-pclr" @click="emit('set-panel', { border: '' })">Tanpa garis</button>
+              </div>
+              <label class="bgm-range">
+                <span>Transparansi</span>
+                <input type="range" min="0" max="1" step="0.05" :value="panelAlpha" @input="emit('set-panel', { alpha: Number($event.target.value) })" />
+                <b>{{ Math.round(panelAlpha * 100) }}%</b>
+              </label>
+            </template>
+          </div>
+
           <!-- OVERLAY -->
           <div class="bgm-sec">
             <div class="bgm-sec-h"><UIcon name="i-lucide-sun-moon" /> Overlay background</div>
@@ -178,6 +231,22 @@ const modalUi = {
 </template>
 
 <style scoped>
+.bgm-sec-h--row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.bgm-sec-t { display: inline-flex; align-items: center; gap: 6px; }
+.bgm-sw { position: relative; width: 44px; height: 26px; border-radius: 999px; background: #94a3b8; flex-shrink: 0; transition: background .15s; }
+.bgm-sw span { position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 999px; background: #fff; transition: transform .15s; }
+.bgm-sw.on { background: #7ecec4; }
+.bgm-sw.on span { transform: translateX(18px); }
+.bgm-forms { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.bgm-form { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 8px 2px 6px; border-radius: 10px; border: 2px solid #e2e8f0; background: #fff; min-width: 0; }
+.bgm-form.on { border-color: #7ecec4; background: #f0fbf9; }
+.bgm-form-sh { display: block; width: 28px; height: 38px; background: #cbd5e1; }
+.bgm-form.on .bgm-form-sh { background: #7ecec4; }
+.bgm-form-lbl { font-size: 10px; line-height: 1.15; color: #475569; text-align: center; font-weight: 600; }
+.bgm-prow { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.bgm-pcol { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #475569; }
+.bgm-pcol input[type="color"] { width: 30px; height: 30px; padding: 0; border: 1px solid #cbd5e1; border-radius: 8px; background: none; }
+.bgm-pclr { font-size: 12px; color: #475569; text-decoration: underline; }
 .bgm-body { display: flex; flex-direction: column; gap: 12px; color: #1a2e45; }
 .bgm-info { margin: 0; padding: 12px 14px; border-radius: 10px; background: #dedcef; color: #3b3a63; font-size: 13px; line-height: 1.45; }
 .bgm-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }

@@ -913,6 +913,19 @@ export function tokenKey(text) {
   const m = /^\s*\{\{\s*(\w+)\s*(?:\|[^}]*)?\}\}\s*$/.exec(String(text ?? ""));
   return m ? m[1] : "";
 }
+// ── Nama tamu: {{nama_tamu}} atau {{nama_tamu|teks contoh}} ──
+// Teks "contoh" (setelah tanda |) bisa diedit seperti teks biasa. Variabelnya tetap ada di belakang layar:
+// tamu yang membuka link / nama tamu yang diisi di data undangan akan menggantikannya otomatis.
+const GUEST_RE = /^\s*\{\{\s*nama_tamu\s*(?:\|([^}]*))?\}\}\s*$/;
+export const isGuestText = (text) => GUEST_RE.test(String(text ?? ""));
+export function guestSample(text) {
+  const m = GUEST_RE.exec(String(text ?? ""));
+  return m && m[1] !== undefined ? m[1] : "Nama Tamu";
+}
+export function guestText(sample) {
+  const t = String(sample ?? "").replace(/[{}]/g, "");
+  return t.trim() ? `{{nama_tamu|${t}}}` : "{{nama_tamu}}"; // dikosongkan → kembali ke contoh bawaan
+}
 export const hasToken = (text) => /\{\{\s*\w+/.test(String(text ?? ""));
 
 
