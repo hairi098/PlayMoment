@@ -6,6 +6,7 @@
 import { ref, reactive, computed, watch, nextTick, onMounted, onBeforeUnmount } from "vue";
 import { useUndanganStore } from "~/stores/useUndanganStore";
 import MediaPicker from "~/components/editor/MediaPicker.vue";
+import PhotoCropModal from "~/components/editor/PhotoCropModal.vue";
 import ColorField from "~/components/editor/ColorField.vue";
 import FontField from "~/components/editor/FontField.vue";
 import TextEffectField from "~/components/editor/TextEffectField.vue";
@@ -81,6 +82,38 @@ function onPicked(url) {
   else if (pickerTarget.value === "gclogo") draft.gcLogo = url;
   else if (pickerTarget.value === "gslotone") draft.gSlotSrc = url;
   else if (pickerTarget.value === "gslot") { const a = [...(draft.gPhotos || [])]; a[draft.gSlot] = url; draft.gPhotos = a; }
+}
+
+// ── Crop foto (modal Crop Foto) — modal edit ditutup dulu lalu dibuka lagi (draft terjaga), sama seperti Media ──
+const cropOpen = ref(false);
+const cropSrc = ref("");
+const cropTarget = ref("");
+const cropInitRatio = ref(0);
+const returnFromCrop = ref(false);
+function cropPhoto(target) {
+  const u = target === "gslotone" ? draft.gSlotSrc : draft.src;
+  if (!safeUrl(u)) return;
+  cropTarget.value = target;
+  cropSrc.value = String(u).trim();
+  if (target === "gslotone") cropInitRatio.value = cropRatio.value;
+  else if (editingType.value === "image") cropInitRatio.value = draft.shape === "circle" ? 1 : Math.min(5, Math.max(0.2, (Number(draft.w) || 190) / (Number(draft.h) || 250)));
+  else cropInitRatio.value = 0;
+  returnFromCrop.value = modalOpen.value;
+  if (modalOpen.value) {
+    modalOpen.value = false;
+    nextTick(() => setTimeout(() => { cropOpen.value = true; }, 220));
+  } else {
+    cropOpen.value = true;
+  }
+}
+watch(cropOpen, (v) => {
+  if (v || !returnFromCrop.value) return;
+  returnFromCrop.value = false;
+  setTimeout(() => { modalOpen.value = true; }, 220);
+});
+function onCropped(url) {
+  if (cropTarget.value === "gslotone") { draft.gSlotSrc = url; draft.gFx = 50; draft.gFy = 50; draft.gZoom = 1; } // hasil crop sudah pas → posisi & zoom lama dibersihkan
+  else draft.src = url;
 }
 
 // ── modal edit elemen ──
@@ -846,19 +879,15 @@ defineExpose({ openEdit, openSlotEdit, modalOpen, editingId, editingType, del })
           <template v-else-if="editingType === 'gallery-slot'">
             <div v-show="tabOn('foto')" class="em-grp">
   <div class="em-gs-top">
-                <div v-if="draft.gSlotSrc" ref="cropBoxEl" class="em-crop" :style="cropBoxStyle" @pointerdown.prevent="cropDown" @pointermove="cropMove" @pointerup="cropUp" @pointercancel="cropUp" @wheel.prevent="cropWheel">
-                  <img :src="safeUrl(draft.gSlotSrc)" :style="cropImgStyle" alt="" draggable="false" @load="onCropLoad" />
-                  <span class="em-crop-hint"><UIcon name="i-lucide-move" /> Geser foto untuk mengatur posisi</span>
+                <div v-if="draft.gSlotSrc" class="em-crop em-crop-static" :style="cropBoxStyle" role="button" tabindex="0" aria-label="Crop foto" @click="cropPhoto('gslotone')" @keydown.enter="cropPhoto('gslotone')">
+                  <img :src="safeUrl(draft.gSlotSrc)" :style="cropImgStyle" alt="" draggable="false" />
+                  <span class="em-crop-hint"><UIcon name="i-lucide-crop" /> Ketuk untuk crop foto</span>
                 </div>
                 <div v-else class="em-gs-thumb">Belum ada foto</div>
-                <div v-if="draft.gSlotSrc" class="em-zoom">
-                  <button type="button" class="em-zoom-b" aria-label="Perkecil" :disabled="draft.gZoom <= 1" @click="setZoom(draft.gZoom - 0.25)"><UIcon name="i-lucide-minus" /></button>
-                  <span class="em-zoom-v"><UIcon name="i-lucide-crop" /> Perbesar foto {{ Math.round(draft.gZoom * 100) }}%</span>
-                  <button type="button" class="em-zoom-b" aria-label="Perbesar" :disabled="draft.gZoom >= 3" @click="setZoom(draft.gZoom + 0.25)"><UIcon name="i-lucide-plus" /></button>
-                </div>
-                <button v-if="draft.gSlotSrc && (draft.gZoom !== 1 || draft.gFx !== 50 || draft.gFy !== 50)" type="button" class="em-gs-del em-gs-reset em-crop-reset" @click="resetCrop">Atur ulang posisi &amp; potongan</button>
+                <button v-if="draft.gSlotSrc && (draft.gZoom !== 1 || draft.gFx !== 50 || draft.gFy !== 50)" type="button" class="em-gs-del em-gs-reset em-crop-reset" @click="resetCrop">Atur ulang posisi lama</button>
                 <div class="em-gs-act">
                   <button type="button" class="em-media em-media-lg" @click="pickMedia('gslotone')"><UIcon name="i-lucide-images" /> {{ draft.gSlotSrc ? "Ganti Foto" : "Pilih Foto dari Media" }}</button>
+                  <button v-if="draft.gSlotSrc" type="button" class="em-media em-media-lg" @click="cropPhoto('gslotone')"><UIcon name="i-lucide-crop" /> Crop Foto</button>
                   <button v-if="draft.gSlotSrc" type="button" class="em-gs-del em-gs-btn" @click="draft.gSlotSrc = ''"><UIcon name="i-lucide-trash-2" /> Hapus foto</button>
                 </div>
               </div>
@@ -1000,6 +1029,7 @@ defineExpose({ openEdit, openSlotEdit, modalOpen, editingId, editingType, del })
               <!-- tombol ganti foto tepat di bawah frame -->
               <div class="em-row em-center em-photo-act">
                 <button type="button" class="em-media" @click="pickMedia('src')"><UIcon name="i-lucide-images" /> {{ draft.src ? "Ganti Foto" : "Pilih dari Media" }}</button>
+                <button v-if="draft.src" type="button" class="em-media" @click="cropPhoto('src')"><UIcon name="i-lucide-crop" /> Crop</button>
                 <button v-if="draft.src" type="button" class="em-tog" title="Hapus foto" aria-label="Hapus foto" @click="draft.src = ''"><UIcon name="i-lucide-trash-2" /></button>
               </div>
               </div>
@@ -1053,6 +1083,7 @@ defineExpose({ openEdit, openSlotEdit, modalOpen, editingId, editingType, del })
             </div>
             <div class="em-row em-center">
               <button type="button" class="em-media" @click="pickMedia('src')"><UIcon name="i-lucide-images" /> {{ draft.src ? "Ganti Foto" : "Pilih dari Media" }}</button>
+              <button v-if="draft.src" type="button" class="em-media" @click="cropPhoto('src')"><UIcon name="i-lucide-crop" /> Crop</button>
               <button v-if="draft.src" type="button" class="em-tog" title="Hapus foto" @click="draft.src = ''"><UIcon name="i-lucide-x" /></button>
             </div>
             </div>
@@ -1101,6 +1132,7 @@ defineExpose({ openEdit, openSlotEdit, modalOpen, editingId, editingType, del })
             <div v-show="tabOn('isi')" class="em-grp">
             <div class="em-row">
               <button type="button" class="em-media" @click="pickMedia('src')"><UIcon name="i-lucide-images" /> {{ draft.src ? "Ganti Gambar" : "Pilih dari Media" }}</button>
+              <button v-if="draft.src" type="button" class="em-media" @click="cropPhoto('src')"><UIcon name="i-lucide-crop" /> Crop</button>
               <img v-if="draft.src" :src="safeUrl(draft.src)" class="em-thumb" alt="" />
             </div>
             <p class="em-hint">Dekorasi selalu berada di belakang teks, foto, dan tombol. Di desktop, dekorasi bisa digeser langsung di kanvas.</p>
@@ -1245,6 +1277,7 @@ defineExpose({ openEdit, openSlotEdit, modalOpen, editingId, editingType, del })
       </template>
     </UModal>
     <MediaPicker v-model:open="pickerOpen" :multiple="pickerMulti" :max="pickerMax" @select="onPicked" @select-many="onPickedMany" />
+    <PhotoCropModal v-model:open="cropOpen" :src="cropSrc" :ratio="cropInitRatio" @done="onCropped" />
   </div>
 </template>
 
@@ -1294,6 +1327,8 @@ defineExpose({ openEdit, openSlotEdit, modalOpen, editingId, editingType, del })
 .em-pv-img { display: block; }
 .em-crop { position: relative; margin: 0 auto; overflow: hidden; border-radius: 14px; background: #e2e8f0; border: 1px solid #e2e8f0; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
 .em-crop:active { cursor: grabbing; }
+.em-crop-static { cursor: pointer; touch-action: auto; }
+.em-crop-static:active { cursor: pointer; }
 .em-crop img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
 .em-crop-hint { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; background: rgba(15, 23, 42, .65); color: #fff; font-size: 11px; font-weight: 600; white-space: nowrap; pointer-events: none; }
 .em-zoom { display: flex; align-items: center; justify-content: center; gap: 10px; }

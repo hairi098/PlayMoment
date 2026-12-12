@@ -9,10 +9,12 @@ import { ref, computed, watch, onMounted, onBeforeUnmount } from "vue";
 import { useElementSize } from "@vueuse/core";
 import { PAGE_STAGE, safeUrl, igUser } from "~/utils/page-defaults";
 import { useBackClose } from "~/composables/useBackClose";
+import { useTapOutside } from "~/composables/useTapOutside";
 import PageStage from "~/components/themes/PageStage.vue";
 import ElementToolSheet from "~/components/editor/ElementToolSheet.vue";
 import ElementHandles from "~/components/editor/ElementHandles.vue";
 import MediaPicker from "~/components/editor/MediaPicker.vue";
+import PhotoCropModal from "~/components/editor/PhotoCropModal.vue";
 
 const props = defineProps({
   page: { type: Object, required: true },
@@ -70,6 +72,19 @@ function onPicked(url) {
   else props.el.src = u;
 }
 
+// ── Crop foto (modal): hasil crop menggantikan foto elemen ini; rasio awal = rasio kotak foto ──
+const cropOpen = ref(false);
+const cropSrc = computed(() => safeUrl(props.el.bind ? props.data[props.el.bind] : props.el.src) || "");
+const cropRatio = computed(() => {
+  if (props.el.shape === "circle") return 1;
+  const w = Number(props.el.w) || 190, h = Number(props.el.h) || 250;
+  return Math.min(5, Math.max(0.2, w / h));
+});
+function onCropped(url) {
+  if (props.el.bind) props.data[props.el.bind] = url;
+  else props.el.src = url;
+}
+
 // ── rapikan isian sebelum selesai / pindah: nama Instagram → username, teks tombol kosong → "Tombol" ──
 function normalizeIg(e = props.el) {
   if (e.type !== "button" || !e.ig) return;
@@ -87,6 +102,8 @@ function done() {
   emit("close");
 }
 onBeforeUnmount(finish);
+// ketuk di luar elemen (latar halaman, area kosong) = selesai langsung, tanpa menekan "Selesai"
+useTapOutside(canvasBox, done, { ignore: props.designer ? ".ps-layer" : "" });
 
 // ── geser elemen: ditulis ke data sekali saat jari dilepas (lihat ElementHandles) ──
 function onMove({ id, dx, dy }) {
@@ -104,7 +121,7 @@ const handleTick = computed(() => `${props.el.label}|${props.el.size}|${props.el
         <button type="button" class="eo-done" aria-label="Selesai" @click="done"><UIcon name="i-lucide-check" /><span>Selesai</span></button>
       </div>
 
-      <div ref="canvasBox" class="eo-canvas" @click.self="done">
+      <div ref="canvasBox" class="eo-canvas">
         <div class="eo-stagewrap" :style="{ width: PAGE_STAGE.width * scale + 'px', height: pageH * scale + 'px' }">
           <div class="eo-clip"><PageStage :page="page" :scale="scale" :height="stageHeight" :data="data" :designer="designer" editable still active @edit="(id, part) => emit('edit', id, part)" @measure="mT = $event" /></div>
           <ElementHandles :id="el.id" :el="el" :scale="scale" :tick="handleTick" body-drag any-drag @select="(id) => emit('edit', id)" @move="onMove" @duplicate="emit('duplicate')" @delete="emit('delete')" />
@@ -112,10 +129,11 @@ const handleTick = computed(() => `${props.el.label}|${props.el.size}|${props.el
       </div>
 
       <div class="eo-sheet">
-        <ElementToolSheet v-model:tool="tool" :el="el" :data="data" :kind="kind" :designer="designer" @pick="onPick" />
+        <ElementToolSheet v-model:tool="tool" :el="el" :data="data" :kind="kind" :designer="designer" @pick="onPick" @crop="cropOpen = true" />
       </div>
     </div>
     <MediaPicker v-model:open="pickerOpen" @select="onPicked" />
+    <PhotoCropModal v-model:open="cropOpen" :src="cropSrc" :ratio="cropRatio" @done="onCropped" />
   </Teleport>
 </template>
 

@@ -11,6 +11,7 @@ import {
   PAGE_STAGE, GALLERY_MAX, galleryN, galleryCount, galleryFreeRects, freeNextRect, gridToFree, galleryRatio, safeUrl, fillGallerySlots, gallerySlotRoom
 } from "~/utils/page-defaults";
 import { useBackClose } from "~/composables/useBackClose";
+import { useTapOutside } from "~/composables/useTapOutside";
 import PageStage from "~/components/themes/PageStage.vue";
 import PageGallery from "~/components/themes/PageGallery.vue";
 import EditToolBar from "~/components/editor/EditToolBar.vue";
@@ -18,6 +19,7 @@ import GalleryLayoutCards from "~/components/editor/GalleryLayoutCards.vue";
 import GalleryShapeChips from "~/components/editor/GalleryShapeChips.vue";
 import AnimPicker from "~/components/editor/AnimPicker.vue";
 import MediaPicker from "~/components/editor/MediaPicker.vue";
+import PhotoCropModal from "~/components/editor/PhotoCropModal.vue";
 
 const props = defineProps({
   page: { type: Object, required: true },
@@ -98,7 +100,7 @@ function undo() {
 
 // ── kejadian dari halaman (PageStage mode atur) ──
 const photo = computed(() => safeUrl(props.el.photos?.[sel.value]));
-const crop = computed(() => tool.value === "crop" && !!photo.value);
+const crop = computed(() => false); // Crop sekarang lewat modal (PhotoCropModal), bukan geser di halaman
 const arrange = computed(() => ({ id: props.el.id, sel: sel.value, crop: crop.value }));
 function onSlot(ev) {
   if (ev.id !== props.el.id) { emit("edit", ev.id); return; }
@@ -118,7 +120,8 @@ function onCrop({ id, i, focus, zoom, start }) {
 function onCropOpen({ id, slot }) {
   if (id !== props.el.id || !safeUrl(props.el.photos?.[slot])) return;
   sel.value = slot;
-  tool.value = "crop"; // ketuk 2× frame = crop
+  tool.value = "";
+  cropOpen.value = true; // ketuk 2× frame = buka modal Crop
 }
 
 // ── Layout ──
@@ -155,13 +158,25 @@ const frameOf = computed({
 function shapeAll() { push(); patch({ frame: frameOf.value, frames: [] }); }
 const previewFrame = computed(() => ({ preset: "single", frame: frameOf.value, frames: [], photos: [photo.value] }));
 
-// ── Crop ──
-const zoom = computed(() => Math.min(3, Math.max(1, Number(props.el.zoom?.[sel.value]) || 1)));
-function setZoom(v) {
-  const z = Math.min(3, Math.max(1, Number(v) || 1));
-  onCrop({ id: props.el.id, i: sel.value, focus: String(props.el.focus?.[sel.value] || ""), zoom: z > 1.001 ? Math.round(z * 100) / 100 : 0 });
+// ── Crop (modal) ──
+const cropOpen = ref(false);
+// rasio awal kotak crop = rasio frame yang dipilih (bisa diganti ke Bebas di modal)
+const cropRatioInit = computed(() => {
+  const r = galleryRatio(frameOf.value);
+  if (r) return r[0] / r[1];
+  const rc = galleryFreeRects(props.el)[sel.value];
+  return rc && rc.h > 0 ? Math.min(5, Math.max(0.2, rc.w / rc.h)) : 0;
+});
+function onCropped(url) {
+  push();
+  const c = n.value, a = padTo(props.el.photos, c, ""), f = padTo(props.el.focus, c, ""), z = padTo(props.el.zoom, c, 0);
+  a[sel.value] = url; f[sel.value] = ""; z[sel.value] = 0; // hasil crop sudah pas → posisi & zoom lama dibersihkan
+  patch({ photos: a, focus: f, zoom: z });
 }
-function cropReset() { push(); onCrop({ id: props.el.id, i: sel.value, focus: "", zoom: 0 }); }
+// ketuk alat "Crop" → langsung buka modal (kalau frame belum ada foto, tampilkan petunjuk)
+watch(tool, (v) => {
+  if (v === "crop" && photo.value) { cropOpen.value = true; tool.value = ""; }
+});
 
 // ── Frame: baru · duplikat · urutan · rapikan · hapus ──
 function frAdd() { push(); const s = addFrame(sel.value); if (s >= 0) sel.value = s; }
@@ -223,6 +238,8 @@ const TOOLS = [
 ];
 
 function done() { document.activeElement?.blur?.(); emit("close"); }
+// ketuk di luar galeri (latar halaman, area kosong) = selesai langsung, tanpa menekan "Selesai"
+useTapOutside(canvasBox, done, { ignore: props.designer ? ".ps-layer" : "" });
 </script>
 
 <template>
@@ -237,7 +254,7 @@ function done() { document.activeElement?.blur?.(); emit("close"); }
         </span>
       </div>
 
-      <div ref="canvasBox" class="go-canvas" @click.self="done">
+      <div ref="canvasBox" class="go-canvas">
         <div class="go-stagewrap" :style="{ width: PAGE_STAGE.width * scale + 'px', height: pageH * scale + 'px' }">
           <div class="go-clip">
             <PageStage :page="page" :scale="scale" :height="stageHeight" :data="data" :designer="designer" editable still active :arrange="arrange"
@@ -274,19 +291,9 @@ function done() { document.activeElement?.blur?.(); emit("close"); }
             <button type="button" class="go-ghost wide" @click="shapeAll"><UIcon name="i-lucide-copy-check" /> Samakan bentuk ini untuk semua foto</button>
           </template>
 
-          <!-- CROP -->
+          <!-- CROP: tanpa foto → petunjuk; ada foto → langsung membuka modal Crop -->
           <template v-else-if="tool === 'crop'">
-            <p v-if="!photo" class="go-hint">Pilih foto di frame ini dulu (alat Ganti), lalu atur potongannya di sini.</p>
-            <template v-else>
-              <div class="go-zoom">
-                <button type="button" class="go-step" aria-label="Perkecil" :disabled="zoom <= 1" @click="setZoom(zoom - 0.25)">−</button>
-                <input type="range" class="go-range" min="1" max="3" step="0.01" :value="zoom" aria-label="Zoom foto" @pointerdown="push" @input="setZoom($event.target.value)" />
-                <button type="button" class="go-step" aria-label="Perbesar" :disabled="zoom >= 3" @click="setZoom(zoom + 0.25)">+</button>
-                <span class="go-val">{{ Math.round(zoom * 100) }}%</span>
-              </div>
-              <p class="go-hint">Geser foto di halaman untuk mengatur posisinya.</p>
-              <button type="button" class="go-ghost wide" :disabled="zoom === 1 && !el.focus?.[sel]" @click="cropReset"><UIcon name="i-lucide-rotate-ccw" /> Atur ulang</button>
-            </template>
+            <p class="go-hint">Pilih foto di frame ini dulu (alat Ganti), lalu tekan Crop.</p>
           </template>
 
           <!-- FRAME -->
@@ -315,6 +322,7 @@ function done() { document.activeElement?.blur?.(); emit("close"); }
       </div>
     </div>
     <MediaPicker v-model:open="pickerOpen" multiple :max="pickerMax" @select-many="onMany" @select="(u) => onMany([u])" />
+    <PhotoCropModal v-model:open="cropOpen" :src="photo || ''" :ratio="cropRatioInit" @done="onCropped" />
   </Teleport>
 </template>
 

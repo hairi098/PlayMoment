@@ -6,6 +6,7 @@ import { ref, computed, watch } from "vue";
 import { supabase } from "~/lib/supabase";
 import { useUndanganStore } from "~/stores/useUndanganStore";
 import { useAssetStore } from "@/stores/useAssetStore";
+import PhotoCropModal from "~/components/editor/PhotoCropModal.vue";
 
 const open = defineModel("open", { type: Boolean, default: false });
 const emit = defineEmits(["select", "select-many"]);
@@ -91,6 +92,24 @@ function confirm() {
   else emit("select", selected.value);
   open.value = false;
 }
+// ── Crop: foto terpilih bisa di-crop dulu (modal Crop Foto) sebelum dipakai ──
+const cropOpen = ref(false);
+const cropSrc = ref("");
+function startCrop(url) {
+  if (!url) return;
+  cropSrc.value = url;
+  cropOpen.value = true;
+}
+function onCropped(url) {
+  const old = cropSrc.value;
+  if (props.multiple) { // banyak foto: ganti foto lama di daftar pilihan dengan hasil crop, picker tetap terbuka
+    selectedMany.value = selectedMany.value.map((u) => (u === old ? url : u));
+    return;
+  }
+  selected.value = url; // satu foto: hasil crop langsung dipakai
+  emit("select", url);
+  open.value = false;
+}
 const modalUi = {
   overlay: "z-[100012]", // di atas modal Tema 1 & modal edit elemen
   content: "z-[100013] w-[calc(100vw-32px)] max-w-[450px] mx-auto my-auto max-h-[94dvh] rounded-2xl !bg-white !text-slate-900 ring-1 ring-slate-200",
@@ -122,6 +141,7 @@ const modalUi = {
               </span>
             </button>
             <button v-if="deletable" type="button" class="mp-del" title="Hapus dari Media" @click.stop="removeFromMedia(m.url)"><UIcon name="i-lucide-trash-2" /></button>
+            <button v-if="isSel(m.url)" type="button" class="mp-crop" title="Crop foto" aria-label="Crop foto" @click.stop="startCrop(m.url)"><UIcon name="i-lucide-crop" /></button>
           </div>
           <p v-if="!gallery.length && !uploading" class="mp-empty">Belum ada foto di Media. Upload dulu.</p>
         </div>
@@ -129,28 +149,34 @@ const modalUi = {
         <div v-else>
           <input v-model="search" class="mp-search" placeholder="Cari asset…" />
           <div class="mp-grid">
-            <button v-for="(m, i) in filteredAssets" :key="m.url + i" type="button" class="mp-item" :class="{ sel: isSel(m.url) }" @click="pick(m.url)">
-              <img :src="m.url" :alt="m.name" loading="lazy" />
-              <span v-if="isSel(m.url)" class="mp-check">
-                <template v-if="multiple">{{ selectedMany.indexOf(m.url) + 1 }}</template>
-                <UIcon v-else name="i-lucide-check" />
-              </span>
-            </button>
+            <div v-for="(m, i) in filteredAssets" :key="m.url + i" class="mp-cell">
+              <button type="button" class="mp-item" :class="{ sel: isSel(m.url) }" @click="pick(m.url)">
+                <img :src="m.url" :alt="m.name" loading="lazy" />
+                <span v-if="isSel(m.url)" class="mp-check">
+                  <template v-if="multiple">{{ selectedMany.indexOf(m.url) + 1 }}</template>
+                  <UIcon v-else name="i-lucide-check" />
+                </span>
+              </button>
+              <button v-if="isSel(m.url)" type="button" class="mp-crop" title="Crop foto" aria-label="Crop foto" @click.stop="startCrop(m.url)"><UIcon name="i-lucide-crop" /></button>
+            </div>
             <p v-if="!filteredAssets.length" class="mp-empty">Belum ada asset.</p>
           </div>
         </div>
-        <p v-if="!multiple" class="mp-hint">{{ selected ? 'Foto dipilih — tekan Pilih Foto untuk memakainya' : 'Ketuk foto, lalu tekan Pilih Foto' }}</p>
-        <p v-if="multiple" class="mp-hint">{{ selectedMany.length ? `${selectedMany.length} foto dipilih${max ? ` (maks. ${max})` : ""}` : `Pilih satu atau lebih foto${max ? ` (maks. ${max})` : ""} — bisa langsung banyak sekaligus` }}</p>
+        <p v-if="!multiple" class="mp-hint">{{ selected ? 'Foto dipilih — tekan Pilih Foto untuk memakainya, atau Crop dulu' : 'Ketuk foto, lalu tekan Pilih Foto (atau Crop)' }}</p>
+        <p v-if="multiple" class="mp-hint">{{ selectedMany.length ? `${selectedMany.length} foto dipilih${max ? ` (maks. ${max})` : ""}` : `Pilih satu atau lebih foto${max ? ` (maks. ${max})` : ""} — ketuk ikon crop di foto terpilih untuk memotongnya` }}</p>
         <p v-if="err" class="mp-err">{{ err }}</p>
       </div>
     </template>
     <template #footer>
       <div class="mp-foot">
+        <button v-if="!multiple" type="button" class="mp-cropbtn" :disabled="!selected" @click="startCrop(selected)"><UIcon name="i-lucide-crop" /> Crop</button>
+        <span class="mp-sp" />
         <button type="button" class="mp-cancel" @click="open = false">Batal</button>
         <button type="button" class="mp-ok" :disabled="!selCount" @click="confirm">{{ multiple && selCount > 1 ? `Pilih ${selCount} Foto` : "Pilih Foto" }}</button>
       </div>
     </template>
   </UModal>
+  <PhotoCropModal v-model:open="cropOpen" :src="cropSrc" @done="onCropped" />
 </template>
 
 <style scoped>
@@ -168,6 +194,11 @@ const modalUi = {
 .mp-cell .mp-item { width: 100%; }
 .mp-del { position: absolute; left: 4px; top: 4px; width: 24px; height: 24px; border-radius: 999px; background: rgba(15, 23, 42, .72); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; }
 .mp-del:hover { background: #dc2626; }
+.mp-crop { position: absolute; right: 4px; bottom: 4px; width: 28px; height: 28px; border-radius: 999px; background: rgba(15, 23, 42, .8); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 15px; z-index: 2; }
+.mp-crop:hover { background: #0f766e; }
+.mp-sp { flex: 1; }
+.mp-cropbtn { height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid #cbd5e1; background: #fff; color: #1a2e45; font-weight: 600; font-size: 14px; display: inline-flex; align-items: center; gap: 6px; }
+.mp-cropbtn:disabled { opacity: .4; }
 .mp-hint { text-align: center; font-size: 12px; color: #64748b; margin: 0; }
 .mp-check { font-weight: 700; }
 .mp-empty { grid-column: 1 / -1; text-align: center; color: #64748b; font-size: 13px; padding: 12px 0; }

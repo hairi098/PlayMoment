@@ -20,7 +20,7 @@ const props = defineProps({
   kind: { type: String, default: "button" }, // button | image
   designer: { type: Boolean, default: false }
 });
-const emit = defineEmits(["pick"]); // pick(target): minta induk membuka Media ("src" | "frame")
+const emit = defineEmits(["pick", "crop"]); // pick(target): minta induk membuka Media ("src" | "frame")
 const tool = defineModel("tool", { type: String, default: "" });
 
 const isBtn = computed(() => props.kind === "button");
@@ -151,6 +151,7 @@ const previewShape = computed(() => {
             </span>
             <div class="ts-photo-act">
               <button type="button" class="ts-main" @click="emit('pick', 'src')"><UIcon name="i-lucide-images" /> {{ photo ? "Ganti foto" : "Pilih dari Media" }}</button>
+              <button v-if="photo" type="button" class="ts-ghost" @click="emit('crop')"><UIcon name="i-lucide-crop" /> Crop foto</button>
               <button v-if="photo" type="button" class="ts-ghost" @click="clearPhoto"><UIcon name="i-lucide-trash-2" /> Hapus foto</button>
             </div>
           </div>
