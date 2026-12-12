@@ -14,6 +14,7 @@ const BTN_SWATCHES = ["#96483e", "#b76b78", "#c9a24d", "#d4a373", "#2f6f5e", "#1
 import CurvedText from "~/components/themes/CurvedText.vue";
 import { fxStyle, isCurved, FX_KEYS } from "~/utils/text-fx";
 import InlineTextOverlay from "~/components/editor/InlineTextOverlay.vue";
+import ElementToolOverlay from "~/components/editor/ElementToolOverlay.vue";
 import ButtonTargetField from "~/components/editor/ButtonTargetField.vue";
 import ElementHandles from "~/components/editor/ElementHandles.vue";
 import { useSheetTop } from "~/composables/useSheetTop";
@@ -408,17 +409,39 @@ function inlineOk(el) {
   const k = tokenKey(el.text);
   return props.designer || !(k || hasToken(el.text)); // teks terhubung data (token) tetap lewat modal
 }
+// Tombol & foto di HP/tablet: dibuka di overlay yang sama gayanya dengan edit teks (halaman di atas, bar alat di bawah, langsung tersimpan).
+// Desktop tetap memakai modal.
+const oedit = ref(null);
+const oEl = computed(() => (oedit.value ? page.value?.elements.find((e) => e.id === oedit.value) || null : null));
+const overlayOk = (el, part) => !part && compactMq.value && !!el && (el.type === "image" || el.type === "button");
 function openEdit(id, part = "") {
   const el = page.value?.elements.find((e) => e.id === id);
   if (!part && inlineOk(el)) {
     arrange.value = null;
+    oedit.value = null;
     tedit.value = id;
     return;
   }
+  if (overlayOk(el, part)) {
+    arrange.value = null;
+    tedit.value = null;
+    selectedId.value = "";
+    oedit.value = id;
+    return;
+  }
   tedit.value = null;
+  oedit.value = null;
   openEditModal(id, part);
 }
 function endText() { tedit.value = null; }
+function endOv() {
+  const id = oedit.value;
+  oedit.value = null;
+  if (id && page.value?.elements.some((e) => e.id === id)) selectedId.value = id; // tetap terpilih → bisa langsung digeser
+  emit("persist");
+}
+function dupOv() { const n = dupEl(oedit.value); if (n) oedit.value = n; }
+function delOv() { delById(oedit.value); }
 function dupEl(id) {
   const pg = page.value;
   const at = pg?.elements.findIndex((e) => e.id === id) ?? -1;
@@ -451,9 +474,9 @@ watch(current, () => { selectedId.value = ""; });
 const handleId = computed(() => {
   if (arrange.value) return "";
   if (modalOpen.value) return editingType.value && editingType.value !== "gallery-slot" ? editingId.value || "" : "";
-  return !tEl.value && selEl.value ? selEl.value.id : "";
+  return !tEl.value && !oEl.value && selEl.value ? selEl.value.id : "";
 });
-const showSelBar = computed(() => compactMq.value && !modalOpen.value && !arrange.value && !tEl.value && !!selEl.value);
+const showSelBar = computed(() => compactMq.value && !modalOpen.value && !arrange.value && !tEl.value && !oEl.value && !!selEl.value);
 const onHandleDelete = () => (modalOpen.value ? del() : delById(selectedId.value));
 const onHandleDup = () => { const n = dupEl(handleId.value); if (n && !modalOpen.value) selectedId.value = n; };
 const onHandleMove = ({ id, dx, dy }) => updateElement(current.value, id, { dx, dy });
@@ -465,6 +488,7 @@ function delById(id) {
   const gone = JSON.parse(JSON.stringify(pg.elements[at]));
   const nm = SEL_NAMES[gone.type] || (gone.type === "text" ? "Teks" : "Elemen");
   if (tedit.value === id) endText();
+  if (oedit.value === id) oedit.value = null;
   if (selectedId.value === id) selectedId.value = "";
   removeElement(current.value, id);
   clearTimeout(snackTimer);
@@ -475,7 +499,7 @@ function delById(id) {
   snackTimer = setTimeout(() => { snack.value = null; }, 5000);
 }
 function moreText() { const id = tedit.value; endText(); nextTick(() => openEditModal(id)); }
-watch(openId, endText);
+watch(openId, () => { endText(); oedit.value = null; });
 const onAdd = (fn) => { const id = fn(current.value); if (id) openEdit(id); };
 
 
@@ -1486,6 +1510,8 @@ function togglePanel() {
 
     <!-- EDIT TEKS LANGSUNG (ala Canva) -->
     <InlineTextOverlay v-if="tEl" :page="page" :el="tEl" :data="store.undangan" :designer="designer" :stage-height="stageH" @close="endText" @delete="delText" @duplicate="dupText" @edit="openEdit" />
+    <!-- EDIT TOMBOL & FOTO (HP/tablet): gaya yang sama dengan edit teks -->
+    <ElementToolOverlay v-if="oEl" :page="page" :el="oEl" :data="store.undangan" :designer="designer" :stage-height="stageH" @close="endOv" @delete="delOv" @duplicate="dupOv" @edit="openEdit" />
 
     <!-- MODAL EDIT ELEMEN -->
     <Transition name="pe-snack">
