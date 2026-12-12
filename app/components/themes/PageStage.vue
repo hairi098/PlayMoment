@@ -202,7 +202,10 @@ const photoStyle = (el) => ({ width: "100%", height: "100%", borderRadius: radiu
 // kartu gift boleh lebih sempit dari lebar penuh (el.w = persen) supaya tidak keluar dari lengkung panel
 const giftWrapStyle = (el) => ({ ...rsvpWrapStyle(el), ...(Number(el.w) > 0 && Number(el.w) < 100 ? { width: `${el.w}%`, marginLeft: "auto", marginRight: "auto" } : {}) });
 // posisi geser (ElementHandles): offset dx/dy dalam px koordinat halaman. Pakai properti `translate` (terpisah dari `transform` milik animasi masuk)
-const posStyle = (el) => (Number(el.dx) || Number(el.dy) ? { translate: `${Number(el.dx) || 0}px ${Number(el.dy) || 0}px` } : {});
+const posStyle = (el) => ({
+  ...(Number(el.dx) || Number(el.dy) ? { translate: `${Number(el.dx) || 0}px ${Number(el.dy) || 0}px` } : {}),
+  ...(Number(el.rot) ? { rotate: `${Number(el.rot)}deg` } : {}) // diputar lewat ElementHandles (properti terpisah dari transform animasi)
+});
 const rsvpWrapStyle = (el) => ({ marginTop: `${el.mt || 0}px`, ...posStyle(el), ...animStyle(el) });
 const btnWrapStyle = (el) => ({ marginTop: `${el.mt || 0}px`, display: "flex", justifyContent: "center", ...posStyle(el), ...animStyle(el) });
 const btnStyle = (el) => ({

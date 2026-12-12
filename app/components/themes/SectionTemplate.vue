@@ -16,6 +16,7 @@ import { templatesFor, plainPage, effectiveLayout } from "~/utils/section-templa
 import PageStage from "~/components/themes/PageStage.vue";
 import InlineTextOverlay from "~/components/editor/InlineTextOverlay.vue";
 import ElementToolOverlay from "~/components/editor/ElementToolOverlay.vue";
+import GalleryToolOverlay from "~/components/editor/GalleryToolOverlay.vue";
 import ElementHandles from "~/components/editor/ElementHandles.vue";
 import EditToolBar from "~/components/editor/EditToolBar.vue";
 import { useSheetTop } from "~/composables/useSheetTop";
@@ -137,6 +138,11 @@ function addFreeFrame(el0, anchor) {
 }
 function onSlot(ev) {
   if (!props.editable) return;
+  if (isMobile() && elById(ev.id)) { // HP/tablet: ketuk foto galeri → overlay galeri (tanpa modal)
+    tedit.value = null; oedit.value = null; sel.value = ""; arrange.value = null;
+    gedit.value = { id: ev.id, slot: ev.slot };
+    return;
+  }
   let el = elById(ev.id);
   if (!el) return;
   if (el.preset !== "free") { el = toFreeEl(el); if (!el) return; }
@@ -158,11 +164,13 @@ const isMobile = () => typeof window !== "undefined" && window.innerWidth < 1024
 const onAreaClick = (e) => { if (sel.value && !e.target.closest?.("[data-eid], .eh-root")) sel.value = ""; };
 // Tombol & foto di HP/tablet: dibuka di overlay yang gayanya sama dengan edit teks (halaman di atas, bar alat di bawah, langsung tersimpan).
 // Desktop tetap memakai modal.
+const gedit = ref(null); // { id, slot } galeri yang sedang dibuka di overlay
+const gEl = computed(() => (gedit.value ? elById(gedit.value.id) || null : null));
 const oedit = ref(null); // id tombol / foto yang sedang dibuka di overlay
 const oEl = computed(() => (oedit.value ? elById(oedit.value) || null : null));
 function onEdit(id, part) {
   const el = elById(id);
-  if (props.editable && el && isMobile() && SELECT_TYPES.includes(el.type) && !editor.value?.modalOpen && !arrange.value && !oedit.value && sel.value !== id) { sel.value = id; return; }
+  if (props.editable && el && isMobile() && el.type !== "image" && el.type !== "button" && el.type !== "gallery" && SELECT_TYPES.includes(el.type) && !editor.value?.modalOpen && !arrange.value && !oedit.value && sel.value !== id) { sel.value = id; return; } // foto & tombol: langsung buka bar alat
   if (props.editable && el && !NON_TEXT.includes(el.type) && !isCurved(el)) { startText(id); return; }
   if (props.editable && el && isMobile() && !part && (el.type === "image" || el.type === "button")) {
     tedit.value = null;
@@ -171,8 +179,17 @@ function onEdit(id, part) {
     oedit.value = id;
     return;
   }
+  if (props.editable && el && isMobile() && !part && el.type === "gallery") { // galeri di HP/tablet: overlay tanpa modal
+    tedit.value = null;
+    oedit.value = null;
+    arrange.value = null;
+    sel.value = "";
+    gedit.value = { id, slot: 0 };
+    return;
+  }
   tedit.value = null;
   oedit.value = null;
+  gedit.value = null;
   arrange.value = null;
   editor.value?.openEdit(id, part);
 }
@@ -192,7 +209,7 @@ const ADD_TOOLS = [
 ];
 const addTool = ref("");
 const boxVisible = useElementVisibility(box);
-const showAddNav = computed(() => !!props.editable && boxVisible.value && !sheetOpen.value && !tEl.value && !oEl.value && !arrange.value && !sel.value);
+const showAddNav = computed(() => !!props.editable && boxVisible.value && !sheetOpen.value && !tEl.value && !oEl.value && !gEl.value && !arrange.value && !sel.value);
 watch(addTool, (k) => {
   if (!k) return;
   addEl(k === "teks" ? () => newTextElement({ mt: 12 }) : k === "foto" ? () => newImageElement({ mt: 12 }) : () => newButtonElement());
@@ -313,12 +330,12 @@ watch(() => props.editable, (v) => { if (!v) arrange.value = null; });
 // ── Edit teks langsung (ala Canva): lihat InlineTextOverlay.vue ──
 const tedit = ref(null); // id elemen teks yang sedang diketik
 const tEl = computed(() => (tedit.value ? elById(tedit.value) : null));
-function startText(id) { arrange.value = null; oedit.value = null; tedit.value = id; }
+function startText(id) { arrange.value = null; oedit.value = null; gedit.value = null; tedit.value = id; }
 function endText() { tedit.value = null; }
+function endGo() { gedit.value = null; arrange.value = null; sel.value = ""; }
 function endOv() {
-  const id = oedit.value;
   oedit.value = null;
-  if (id && elById(id) && isMobile()) sel.value = id; // tetap terpilih → bisa langsung digeser
+  sel.value = "";
 }
 function dupOv() { const n = dupEl(oedit.value); if (n) oedit.value = n; }
 function dupEl(id) {
@@ -335,7 +352,7 @@ function dupText() { const n = dupEl(tedit.value); if (n) tedit.value = n; }
 const handleId = computed(() => {
   if (!props.editable || arrange.value) return "";
   if (editor.value?.modalOpen) return editor.value?.editingType !== "gallery-slot" ? editor.value?.editingId || "" : "";
-  return !tEl.value && !oEl.value && selEl.value ? selEl.value.id : "";
+  return !tEl.value && !oEl.value && !gEl.value && selEl.value ? selEl.value.id : "";
 });
 watch(() => editor.value?.modalOpen, (o) => { // panel ditutup → elemennya tetap terpilih
   if (o) return;
@@ -343,7 +360,7 @@ watch(() => editor.value?.modalOpen, (o) => { // panel ditutup → elemennya tet
   sel.value = el && isMobile() && SELECT_TYPES.includes(el.type) ? el.id : "";
 });
 const onHandleDup = () => { const n = dupEl(handleId.value); if (n && !editor.value?.modalOpen) sel.value = n; };
-const showSelBar = computed(() => !!props.editable && isMobile() && !editor.value?.modalOpen && !arrange.value && !tEl.value && !oEl.value && !!selEl.value && boxVisible.value);
+const showSelBar = computed(() => !!props.editable && isMobile() && !editor.value?.modalOpen && !arrange.value && !tEl.value && !oEl.value && !gEl.value && !!selEl.value && boxVisible.value);
 const onHandleMove = ({ id, dx, dy }) => patchEl(id, { dx, dy });
 // hapus elemen dengan notifikasi "Urungkan" (sama seperti editor Tema 2), tanpa dialog konfirmasi
 const snack = ref(null); // { text, undo }
@@ -356,6 +373,7 @@ function delEl(id) {
   const nm = ({ text: "Teks", image: "Foto", button: "Tombol", rsvp: "RSVP", countdown: "Hitung mundur", giftcard: "Kartu gift", gallery: "Galeri", map: "Peta", layer: "Dekorasi" })[gone.type] || "Elemen";
   if (tedit.value === id) endText();
   if (oedit.value === id) oedit.value = null;
+  if (gedit.value?.id === id) gedit.value = null;
   if (sel.value === id) sel.value = "";
   if (editor.value?.modalOpen) editor.value.modalOpen = false;
   pg.elements = pg.elements.filter((e) => e.id !== id);
@@ -365,14 +383,14 @@ function delEl(id) {
 }
 function delText() { delEl(tedit.value); }
 function moreText() { const id = tedit.value; endText(); nextTick(() => editor.value?.openEdit(id)); }
-watch(layoutKey, () => { endText(); oedit.value = null; });
-watch(() => props.editable, (v) => { if (!v) { endText(); oedit.value = null; } });
+watch(layoutKey, () => { endText(); oedit.value = null; gedit.value = null; });
+watch(() => props.editable, (v) => { if (!v) { endText(); oedit.value = null; gedit.value = null; } });
 </script>
 
 <template>
   <div v-if="page" ref="box" class="sec-tpl" @click="onAreaClick">
     <div class="sec-tpl-wrap" :style="{ height: wrapH + 'px', width: scale < baseScale ? PAGE_STAGE.width * scale + 'px' : null, margin: scale < baseScale ? '0 auto' : null }">
-      <ElementHandles v-if="handleId" :id="handleId" :scale="scale" :tick="`${measured}|${scale}`" @move="onHandleMove" @duplicate="onHandleDup" @delete="delEl(handleId)" />
+      <ElementHandles v-if="handleId" :id="handleId" :el="elById(handleId)" :scale="scale" :tick="`${measured}|${scale}`" @move="onHandleMove" @duplicate="onHandleDup" @delete="delEl(handleId)" />
       <PageStage
         :page="page" :scale="scale" :height="1" :data="store.undangan" :guest="store.undangan.namaTamu || ''"
         :editable="editable" :grow="!editable" active
@@ -395,6 +413,8 @@ watch(() => props.editable, (v) => { if (!v) { endText(); oedit.value = null; } 
     <InlineTextOverlay v-if="editable && tEl" :page="page" :el="tEl" :data="store.undangan" :stage-height="1" @close="endText" @delete="delText" @duplicate="dupText" @edit="onEdit" />
     <!-- EDIT TOMBOL & FOTO (HP/tablet): gaya yang sama dengan edit teks -->
     <ElementToolOverlay v-if="editable && oEl" :page="page" :el="oEl" :data="store.undangan" designer :stage-height="1" @close="endOv" @delete="delEl(oedit)" @duplicate="dupOv" @edit="onEdit" />
+    <!-- EDIT GALERI (HP/tablet): tanpa modal -->
+    <GalleryToolOverlay v-if="editable && gEl" :page="page" :el="gEl" :data="store.undangan" designer :stage-height="1" :slot0="gedit.slot" @close="endGo" @delete="delEl(gedit.id)" @edit="onEdit" />
     <!-- ATUR SUSUNAN GALERI: toolbar ala Canva (sama dengan editor Tema 2) -->
     <Teleport to="body">
       <div v-if="editable && arrEl && !modalOpen" class="pe-arr" role="toolbar" aria-label="Atur susunan galeri">

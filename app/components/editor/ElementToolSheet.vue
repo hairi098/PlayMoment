@@ -3,7 +3,7 @@
 // Toolbar bawah ala Canva untuk TOMBOL & FOTO (padanan TextToolSheet): panel alat di atas, deretan tombol alat (geser horizontal) di bawah.
 // Semua perubahan langsung ditulis ke elemen (`el`) / data undangan (`data`) → halaman ikut berubah seketika, tanpa Simpan/Batal.
 //  Tombol : Teks · Tujuan · Font · Ukuran · Warna · Animasi
-//  Foto   : Foto · Bentuk · (desainer: Ukuran · Bingkai) · Animasi
+//  Foto   : Ganti · Bentuk · (desainer: Ukuran · Bingkai) · Animasi
 import { computed } from "vue";
 import EditToolBar from "~/components/editor/EditToolBar.vue";
 import FontField from "~/components/editor/FontField.vue";
@@ -11,6 +11,7 @@ import ColorSwatches from "~/components/editor/ColorSwatches.vue";
 import AnimPicker from "~/components/editor/AnimPicker.vue";
 import ButtonTargetField from "~/components/editor/ButtonTargetField.vue";
 import GalleryFramePicker from "~/components/editor/GalleryFramePicker.vue";
+import PageGallery from "~/components/themes/PageGallery.vue";
 import { IMAGE_SHAPES, safeUrl, tokenKey } from "~/utils/page-defaults";
 
 const props = defineProps({
@@ -37,7 +38,7 @@ const BTN_TOOLS = [
 const tools = computed(() => {
   if (isBtn.value) return BTN_TOOLS;
   return [
-    { k: "foto", label: "Foto", icon: "i-lucide-image" },
+    { k: "foto", label: "Ganti", icon: "i-lucide-images" },
     { k: "bentuk", label: "Bentuk", icon: "i-lucide-shapes" },
     ...(props.designer ? [{ k: "ukuran", label: "Ukuran", icon: "i-lucide-scaling" }, { k: "bingkai", label: "Bingkai", icon: "i-lucide-frame" }] : []),
     { k: "anim", label: "Animasi", icon: "i-lucide-play" }
@@ -96,6 +97,7 @@ const h = computed({ get: () => Number(props.el.h) || 250, set: (v) => { props.e
 const previewFrame = computed(() => (look.value ? { preset: "single", frame: look.value, frames: [], photos: [photo.value] } : null));
 const previewShape = computed(() => {
   const r = shape.value === "circle" ? 1 : w.value / h.value;
+  if (look.value) return { aspectRatio: String(r) }; // bentuk pilihan (frame) digambar oleh PageGallery
   return { aspectRatio: String(r), borderRadius: shape.value === "arch" ? "999px 999px 0 0" : shape.value === "rect" ? "10px" : "50%" };
 });
 </script>
@@ -142,8 +144,9 @@ const previewShape = computed(() => {
         <!-- FOTO -->
         <template v-if="tool === 'foto'">
           <div class="ts-photo">
-            <span class="ts-thumb" :class="{ empty: !photo }" :style="previewShape">
-              <img v-if="photo" :src="photo" alt="" />
+            <span class="ts-thumb" :class="{ empty: !photo, framed: !!look }" :style="previewShape">
+              <PageGallery v-if="look && photo" :el="previewFrame" editable fill />
+              <img v-else-if="photo" :src="photo" alt="" />
               <UIcon v-else name="i-lucide-image" />
             </span>
             <div class="ts-photo-act">
@@ -237,6 +240,7 @@ const previewShape = computed(() => {
 /* foto: kotak contoh + tombol ganti / hapus */
 .ts-photo { display: flex; align-items: center; gap: 14px; }
 .ts-thumb { flex: none; height: 84px; max-width: 120px; display: inline-flex; align-items: center; justify-content: center; overflow: hidden; background: #f1f5f9; border: 1px solid #e2e8f0; color: #94a3b8; font-size: 26px; }
+.ts-thumb.framed { background: transparent; border: 0; overflow: visible; }
 .ts-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .ts-photo-act { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
 .ts-photo-act.row { flex-direction: row; flex: none; }

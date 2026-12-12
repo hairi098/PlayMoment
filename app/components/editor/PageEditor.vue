@@ -15,6 +15,7 @@ import CurvedText from "~/components/themes/CurvedText.vue";
 import { fxStyle, isCurved, FX_KEYS } from "~/utils/text-fx";
 import InlineTextOverlay from "~/components/editor/InlineTextOverlay.vue";
 import ElementToolOverlay from "~/components/editor/ElementToolOverlay.vue";
+import GalleryToolOverlay from "~/components/editor/GalleryToolOverlay.vue";
 import ButtonTargetField from "~/components/editor/ButtonTargetField.vue";
 import ElementHandles from "~/components/editor/ElementHandles.vue";
 import { useSheetTop } from "~/composables/useSheetTop";
@@ -411,6 +412,10 @@ function inlineOk(el) {
 }
 // Tombol & foto di HP/tablet: dibuka di overlay yang sama gayanya dengan edit teks (halaman di atas, bar alat di bawah, langsung tersimpan).
 // Desktop tetap memakai modal.
+const gedit = ref(null); // { id, slot } galeri yang dibuka di overlay
+const gEl = computed(() => (gedit.value ? page.value?.elements.find((e) => e.id === gedit.value.id) || null : null));
+function endGo() { gedit.value = null; arrange.value = null; selectedId.value = ""; emit("persist"); }
+function delGo() { delById(gedit.value?.id); }
 const oedit = ref(null);
 const oEl = computed(() => (oedit.value ? page.value?.elements.find((e) => e.id === oedit.value) || null : null));
 const overlayOk = (el, part) => !part && compactMq.value && !!el && (el.type === "image" || el.type === "button");
@@ -419,25 +424,35 @@ function openEdit(id, part = "") {
   if (!part && inlineOk(el)) {
     arrange.value = null;
     oedit.value = null;
+    gedit.value = null;
     tedit.value = id;
     return;
   }
   if (overlayOk(el, part)) {
     arrange.value = null;
     tedit.value = null;
+    gedit.value = null;
     selectedId.value = "";
     oedit.value = id;
     return;
   }
+  if (!part && compactMq.value && el?.type === "gallery") { // galeri di HP/tablet: overlay tanpa modal
+    arrange.value = null;
+    tedit.value = null;
+    oedit.value = null;
+    selectedId.value = "";
+    gedit.value = { id, slot: 0 };
+    return;
+  }
   tedit.value = null;
   oedit.value = null;
+  gedit.value = null;
   openEditModal(id, part);
 }
 function endText() { tedit.value = null; }
 function endOv() {
-  const id = oedit.value;
   oedit.value = null;
-  if (id && page.value?.elements.some((e) => e.id === id)) selectedId.value = id; // tetap terpilih → bisa langsung digeser
+  selectedId.value = ""; // tanpa bar "Edit Foto/Tombol": ketuk elemennya lagi untuk membuka bar alat
   emit("persist");
 }
 function dupOv() { const n = dupEl(oedit.value); if (n) oedit.value = n; }
@@ -460,7 +475,7 @@ const selectedId = ref("");
 const selEl = computed(() => (selectedId.value ? page.value?.elements.find((e) => e.id === selectedId.value) || null : null));
 function onPick(id, part) {
   const el = page.value?.elements.find((e) => e.id === id);
-  if (compactMq.value && !modalOpen.value && !arrange.value && el && SELECT_TYPES.includes(el.type) && selectedId.value !== id) { selectedId.value = id; return; }
+  if (compactMq.value && !modalOpen.value && !arrange.value && el && el.type !== "image" && el.type !== "button" && el.type !== "gallery" && SELECT_TYPES.includes(el.type) && selectedId.value !== id) { selectedId.value = id; return; } // foto & tombol: langsung buka bar alat (tanpa tombol "Edit")
   openEdit(id, part);
 }
 const onAreaClick = (e) => { if (selectedId.value && !e.target.closest?.("[data-eid], .eh-root")) selectedId.value = ""; };
@@ -474,9 +489,9 @@ watch(current, () => { selectedId.value = ""; });
 const handleId = computed(() => {
   if (arrange.value) return "";
   if (modalOpen.value) return editingType.value && editingType.value !== "gallery-slot" ? editingId.value || "" : "";
-  return !tEl.value && !oEl.value && selEl.value ? selEl.value.id : "";
+  return !tEl.value && !oEl.value && !gEl.value && selEl.value ? selEl.value.id : "";
 });
-const showSelBar = computed(() => compactMq.value && !modalOpen.value && !arrange.value && !tEl.value && !oEl.value && !!selEl.value);
+const showSelBar = computed(() => compactMq.value && !modalOpen.value && !arrange.value && !tEl.value && !oEl.value && !gEl.value && !!selEl.value);
 const onHandleDelete = () => (modalOpen.value ? del() : delById(selectedId.value));
 const onHandleDup = () => { const n = dupEl(handleId.value); if (n && !modalOpen.value) selectedId.value = n; };
 const onHandleMove = ({ id, dx, dy }) => updateElement(current.value, id, { dx, dy });
@@ -489,6 +504,7 @@ function delById(id) {
   const nm = SEL_NAMES[gone.type] || (gone.type === "text" ? "Teks" : "Elemen");
   if (tedit.value === id) endText();
   if (oedit.value === id) oedit.value = null;
+  if (gedit.value?.id === id) gedit.value = null;
   if (selectedId.value === id) selectedId.value = "";
   removeElement(current.value, id);
   clearTimeout(snackTimer);
@@ -499,7 +515,7 @@ function delById(id) {
   snackTimer = setTimeout(() => { snack.value = null; }, 5000);
 }
 function moreText() { const id = tedit.value; endText(); nextTick(() => openEditModal(id)); }
-watch(openId, () => { endText(); oedit.value = null; });
+watch(openId, () => { endText(); oedit.value = null; gedit.value = null; });
 const onAdd = (fn) => { const id = fn(current.value); if (id) openEdit(id); };
 
 
@@ -1014,6 +1030,11 @@ function replayLive() {
 }
 const arrEl = computed(() => page.value?.elements.find((e) => e.id === arrange.value?.id));
 function onSlot(ev) {
+  if (compactMq.value && page.value?.elements.some((e) => e.id === ev.id)) { // HP/tablet: ketuk foto galeri → overlay galeri (tanpa modal)
+    tedit.value = null; oedit.value = null; selectedId.value = ""; arrange.value = null;
+    gedit.value = { id: ev.id, slot: ev.slot };
+    return;
+  }
   let el = page.value?.elements.find((e) => e.id === ev.id);
   if (!el) return;
   if (el.preset !== "free") { el = toFreeEl(el); if (!el) return; } // semua layout otomatis bisa digeser & diubah ukurannya (ala Canva)
@@ -1415,7 +1436,7 @@ function togglePanel() {
         </div>
 
         <div class="pe-stage-area" @click="onAreaClick">
-          <ElementHandles v-if="handleId" :id="handleId" :scale="scale" :tick="`${measuredH}|${stageW}`" @move="onHandleMove" @duplicate="onHandleDup" @delete="onHandleDelete" />
+          <ElementHandles v-if="handleId" :id="handleId" :el="page?.elements.find((e) => e.id === handleId)" :scale="scale" :tick="`${measuredH}|${stageW}`" @move="onHandleMove" @duplicate="onHandleDup" @delete="onHandleDelete" />
           <div class="pe-stage-wrap" :style="{ width: stageW + 'px', height: stageHpx + 'px' }">
             <PageStage
               :key="`${p.id}-${replay}`" :page="p" :scale="scale" :height="stageH" :data="store.undangan" :designer="designer" editable
@@ -1512,6 +1533,8 @@ function togglePanel() {
     <InlineTextOverlay v-if="tEl" :page="page" :el="tEl" :data="store.undangan" :designer="designer" :stage-height="stageH" @close="endText" @delete="delText" @duplicate="dupText" @edit="openEdit" />
     <!-- EDIT TOMBOL & FOTO (HP/tablet): gaya yang sama dengan edit teks -->
     <ElementToolOverlay v-if="oEl" :page="page" :el="oEl" :data="store.undangan" :designer="designer" :stage-height="stageH" @close="endOv" @delete="delOv" @duplicate="dupOv" @edit="openEdit" />
+    <!-- EDIT GALERI (HP/tablet): tanpa modal -->
+    <GalleryToolOverlay v-if="gEl" :page="page" :el="gEl" :data="store.undangan" :designer="designer" :stage-height="stageH" :slot0="gedit.slot" @close="endGo" @delete="delGo" @edit="openEdit" />
 
     <!-- MODAL EDIT ELEMEN -->
     <Transition name="pe-snack">
