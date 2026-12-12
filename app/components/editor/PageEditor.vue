@@ -37,7 +37,7 @@ import PageGallery from "~/components/themes/PageGallery.vue";
 import SectionHtmlViewer from "~/components/admin/SectionHtmlViewer.vue";
 import { useAuth } from "~/composables/useAuth";
 import {
-  newElId, PAGE_STAGE, PAGE_FONTS, PAGE_FONT_URL, ANIMATE_CSS_URL, IMAGE_SHAPES, ENTRANCES, LOOPS, BTN_ACTIONS, COUNTDOWN_ZONES, GIFT_STYLES, GALLERY_PRESETS, GALLERY_FRAMES, galleryCount, galleryN, GALLERY_MAX, galleryFreeRects, galleryFreeHeight, freeNextRect, gridToFree, fillGallerySlots, gallerySlotRoom, GALLERY_ALIGNS, galleryRatio, safeUrl, igUser, tokenKey, hasToken, isGuestText, guestSample, guestText, pageIconName, parseLatLng
+  newElId, PAGE_STAGE, PAGE_FONTS, PAGE_FONT_URL, ANIMATE_CSS_URL, IMAGE_SHAPES, MAP_SHAPES, ENTRANCES, LOOPS, BTN_ACTIONS, COUNTDOWN_ZONES, GIFT_STYLES, GALLERY_PRESETS, GALLERY_FRAMES, galleryCount, galleryN, GALLERY_MAX, galleryFreeRects, galleryFreeHeight, freeNextRect, gridToFree, fillGallerySlots, gallerySlotRoom, GALLERY_ALIGNS, galleryRatio, safeUrl, igUser, tokenKey, hasToken, isGuestText, guestSample, guestText, pageIconName, parseLatLng
 } from "~/utils/page-defaults";
 
 useHead({ link: [{ rel: "stylesheet", href: PAGE_FONT_URL }, ...(ANIMATE_CSS_URL ? [{ rel: "stylesheet", href: ANIMATE_CSS_URL }] : [])] });
@@ -338,7 +338,6 @@ const editBindUrl = ref("");
 const editIg = ref(false); // tombol Instagram: kolom link diganti jadi username
 const editingId = ref(null);
 const editingType = ref("text"); // text | image | button | layer | rsvp | countdown | giftcard | gallery | gallery-slot | map
-const mapPart = ref(""); // "" = edit lokasi peta; "cap" = teks nama/alamat di bawah peta; "btn" = tombol petunjuk arah (keduanya pakai editor teks)
 const replay = ref(0); // naik → panggung dipasang ulang → animasi diputar lagi
 const draft = reactive({
   text: "", font: PAGE_FONTS[3].value, size: 16, color: "#000000", bold: false, italic: false, align: "center", mt: 0,
@@ -350,26 +349,10 @@ const draft = reactive({
   cdTarget: "", cdTz: "WIB",
   look: "", gPreset: "mosaic6", gFrame: "round", gFrameOrig: "round", gFrames: [], gPhotos: [], gSlot: 0, gSlotSrc: "", gSlotFrame: "round", gApplyAll: false, gAlign: "c", gFocus: [], gFx: 50, gFy: 50, gZoom: 1, gZooms: [], gPos: [],
   gcBank: "", gcNumber: "", gcHolder: "", gcLogo: "", gcStyle: "silver", gcCopy: true,
-  mapName: "", mapAddress: "", mapCoords: "", mapZoom: 16, mapH: 230, mapCaption: true, mapLink: true, mapLinkLabel: "Petunjuk Arah",
+  mapAddress: "", mapCoords: "", mapZoom: 16, mapH: 230, mapShape: "rect",
   anim: "", delay: 0, dur: 1
 });
 
-// Teks di bawah peta & tombol petunjuk arah: dibuka di editor teks (bukan modal lokasi)
-function openMapPart(el, id) {
-  const cap = mapPart.value === "cap";
-  editingId.value = id; editingType.value = "text";
-  editBound.value = ""; editLocked.value = false; editGuest.value = false; editBindImg.value = ""; editBindUrl.value = ""; editIg.value = false;
-  Object.assign(draft, { mt: el.mt || 0, anim: el.anim || "", delay: el.delay || 0, dur: el.dur || 1, ...fxLoad(null) });
-  if (cap) Object.assign(draft, { text: [el.name, el.address].filter(Boolean).join("\n"), font: el.capFont || el.font, size: el.capSize || 15, color: el.capColor || el.color || "#4a3a3a", bold: !!el.capBold, italic: !!el.capItalic, align: el.capAlign || "center" });
-  else Object.assign(draft, { text: el.linkLabel || "Petunjuk Arah", font: el.linkFont || el.font, size: el.linkSize || 13.5, color: el.linkColor || "#ffffff", bg: el.bg || "#b76b78", bold: !!el.linkBold, italic: !!el.linkItalic, align: "center" });
-  liveSnap = null; liveSig = ""; committed = false;
-  if (compact.value) {
-    liveSnap = { id, patch: {}, whole: JSON.parse(JSON.stringify(el)), bound: "", boundVal: undefined };
-    liveSig = JSON.stringify(livePatch()) + "|";
-    tool.value = "teks";
-  }
-  modalOpen.value = true;
-}
 function restoreSnap(s) {
   if (!s.whole) { updateElement(current.value, s.id, s.patch); return; }
   const cur = page.value?.elements.find((e) => e.id === s.id);
@@ -382,8 +365,6 @@ function restoreSnap(s) {
 function openEditModal(id, part = "") {
   const el = page.value?.elements.find((e) => e.id === id);
   if (!el) return;
-  mapPart.value = el.type === "map" && (part === "cap" || part === "btn") ? part : "";
-  if (mapPart.value) { openMapPart(el, id); return; }
   editingId.value = id;
   editingType.value = el.type || "text";
   editBound.value = ""; editLocked.value = false; editGuest.value = false; editBindImg.value = ""; editBindUrl.value = ""; editIg.value = false;
@@ -413,7 +394,7 @@ function openEditModal(id, part = "") {
     Object.assign(draft, { gPreset: el.preset || "mosaic6", gFrame: el.frame || "round", gFrameOrig: el.frame || "round", gFrames: [...(el.frames || [])], gPhotos: [...(el.photos || [])], gAlign: el.align || "c", gFocus: [...(el.focus || [])], gZooms: [...(el.zoom || [])], gPos: [...(el.pos || [])] });
   } else if (el.type === "map") {
     const hasPt = el.lat !== "" && el.lng !== "" && el.lat != null && el.lng != null && Number.isFinite(Number(el.lat)) && Number.isFinite(Number(el.lng));
-    Object.assign(draft, { mapName: el.name || "", mapAddress: el.address || "", mapCoords: hasPt ? `${el.lat}, ${el.lng}` : "", mapZoom: el.zoom || 16, mapH: el.h || 230, mapCaption: el.caption !== false, mapLink: el.link !== false, mapLinkLabel: el.linkLabel || "Petunjuk Arah", color: el.color || "#4a3a3a", bg: el.bg || "#b76b78" });
+    Object.assign(draft, { mapAddress: el.address || "", mapCoords: hasPt ? `${el.lat}, ${el.lng}` : "", mapZoom: el.zoom || 16, mapH: el.h || 230, mapShape: MAP_SHAPES.some((x) => x.value === el.shape) ? el.shape : "rect" });
   } else if (el.type === "giftcard") {
     Object.assign(draft, { gcBank: el.bank || "", gcNumber: el.number || "", gcHolder: el.holder || "", gcLogo: el.logo || "", gcStyle: el.style || "silver", gcCopy: el.showCopy !== false });
   } else if (el.type === "layer") {
@@ -573,20 +554,6 @@ function applyEdit(live) {
 
   const animPatch = { anim: draft.anim, delay: clamp(draft.delay, 0, 10, 0), dur: clamp(draft.dur, 0.2, 5, 1) };
 
-  // ── Teks di bawah peta / tombol petunjuk arah (editor teks) ──
-  if (mapPart.value) {
-    let patch;
-    if (mapPart.value === "cap") {
-      const lines = String(draft.text || "").replace(/\r/g, "").split("\n");
-      patch = { name: (lines[0] || "").trim().slice(0, 80), address: lines.slice(1).join("\n").trim().slice(0, 200), capFont: draft.font, capSize: clamp(draft.size, 8, 60, 15), capColor: draft.color, capBold: !!draft.bold, capItalic: !!draft.italic, capAlign: draft.align, ...animPatch };
-    } else {
-      patch = { linkLabel: String(draft.text || "").replace(/\s*\n\s*/g, " ").trim().slice(0, 30) || "Petunjuk Arah", linkFont: draft.font, linkSize: clamp(draft.size, 10, 30, 13.5), linkColor: draft.color, linkBold: !!draft.bold, linkItalic: !!draft.italic, bg: draft.bg, ...animPatch };
-    }
-    updateElement(current.value, editingId.value, patch);
-    if (!live) modalOpen.value = false;
-    return;
-  }
-
   // ── RSVP (user & desainer): teks tombol, pesan sukses, daftar ucapan ──
   if (t === "rsvp") {
     const patch = { label: draft.label || "Kirim RSVP", doneText: draft.doneText, showWishes: !!draft.showWishes, display: draft.rsvpDisplay === "button" ? "button" : "form", openLabel: draft.rsvpOpenLabel || "Konfirmasi Kehadiran", ...animPatch };
@@ -645,10 +612,9 @@ function applyEdit(live) {
     const el0 = page.value?.elements.find((e) => e.id === editingId.value);
     const point = !raw ? { lat: "", lng: "" } : pt || { lat: el0?.lat ?? "", lng: el0?.lng ?? "" };
     const patch = {
-      name: String(draft.mapName || "").trim(), address: String(draft.mapAddress || "").trim(), ...point,
-      zoom: clamp(draft.mapZoom, 5, 19, 16), h: clamp(draft.mapH, 60, 900, 230),
-      caption: !!draft.mapCaption, link: !!draft.mapLink, linkLabel: String(draft.mapLinkLabel || "").trim() || "Petunjuk Arah",
-      color: draft.color, bg: draft.bg, ...animPatch
+      address: String(draft.mapAddress || "").trim(), ...point,
+      zoom: clamp(draft.mapZoom, 5, 19, 16), h: clamp(draft.mapH, 60, 900, 230), shape: draft.mapShape,
+      ...animPatch
     };
     if (props.designer) patch.mt = clamp(draft.mt, 0, 300, 0);
     updateElement(current.value, editingId.value, patch);
@@ -711,13 +677,6 @@ function save() { applyEdit(false); }
 function saveAndPersist() { save(); emit("persist"); }
 
 function del() {
-  // teks peta / tombol peta: cukup disembunyikan (petanya tetap ada); bisa ditampilkan lagi lewat pengaturan peta
-  if (mapPart.value) {
-    committed = true;
-    updateElement(current.value, editingId.value, mapPart.value === "cap" ? { caption: false } : { link: false });
-    modalOpen.value = false;
-    return;
-  }
   // tanpa dialog konfirmasi: langsung hapus, bisa dibatalkan dari notifikasi
   const pg = page.value, id = editingId.value;
   const at = pg?.elements.findIndex((e) => e.id === id) ?? -1;
@@ -759,7 +718,6 @@ function openSlotEdit({ id, slot: slot0 }) {
     el = page.value?.elements.find((e) => e.id === id);
     if (!el) return;
   }
-  mapPart.value = "";
   editingId.value = id;
   editingType.value = "gallery-slot";
   editBound.value = ""; editLocked.value = false; editGuest.value = false; editBindImg.value = ""; editBindUrl.value = ""; editIg.value = false;
@@ -790,9 +748,8 @@ const mapCoordsState = computed(() => {
   if (!raw) return "empty";
   return parseLatLng(raw) ? "ok" : "bad";
 });
-// Hasil cari di peta: nama tempat diisi kalau masih kosong, alamat diganti dengan alamat hasil pencarian
-function onMapFound({ name, address }) {
-  if (!String(draft.mapName || "").trim() && name) draft.mapName = name.slice(0, 80);
+// Hasil cari di peta: alamat peta diganti dengan alamat hasil pencarian
+function onMapFound({ address }) {
   if (address) draft.mapAddress = address.slice(0, 200);
 }
 const gSlots = computed(() => Array.from({ length: gCount() }, (_, i) => i));
@@ -1310,7 +1267,7 @@ const livePatch = () => ({ ...liveText(), font: draft.font, size: clamp(draft.si
 watch(() => (modalOpen.value && liveSnap ? JSON.stringify(livePatch()) + "|" + (editBound.value ? draft.text : "") : ""), (sig) => {
   if (!sig || !liveSnap || sig === liveSig) return;
   liveSig = sig;
-  if (mapPart.value) applyEdit(true); else updateElement(current.value, liveSnap.id, livePatch()); // live: kanvas ikut berubah saat alat digeser
+  updateElement(current.value, liveSnap.id, livePatch()); // live: kanvas ikut berubah saat alat digeser
   if (editBound.value && !editLocked.value) store.undangan[editBound.value] = draft.text; // teks terikat data → ikut live
 });
 watch(modalOpen, (o) => {
@@ -1793,6 +1750,10 @@ function togglePanel() {
             <div v-show="tabOn('lokasi')" class="em-grp">
             <MapPicker v-model:coords="draft.mapCoords" @found="onMapFound" />
             <label class="em-field">
+              <span class="em-field-lbl">Alamat (untuk mencari lokasi)</span>
+              <input v-model="draft.mapAddress" class="em-input" placeholder="Nama gedung / alamat lengkap" maxlength="200" />
+            </label>
+            <label class="em-field">
               <span class="em-field-lbl">Titik koordinat (terisi otomatis dari peta di atas)</span>
               <input v-model="draft.mapCoords" class="em-input" placeholder="-3.4412, 114.8302" maxlength="300" inputmode="text" />
             </label>
@@ -1801,12 +1762,14 @@ function togglePanel() {
             <p v-else class="em-hint">Kosongkan titik kalau cukup pakai alamat. Isi titik kalau alamat kurang akurat; pin akan mengikuti titik ini.</p>
             </div>
             <div v-show="tabOn('tampilan')" class="em-grp">
+            <label class="em-field">
+              <span class="em-field-lbl">Bentuk peta</span>
+              <select v-model="draft.mapShape" class="em-select"><option v-for="s in MAP_SHAPES" :key="s.value" :value="s.value">{{ s.label }}</option></select>
+            </label>
             <div class="em-row">
               <label class="em-lbl">Zoom <input v-model.number="draft.mapZoom" type="range" min="10" max="19" step="1" class="em-range" /> {{ draft.mapZoom }}</label>
               <label class="em-lbl em-right">Tinggi peta <input v-model.number="draft.mapH" type="number" min="60" max="900" class="em-num" /> px</label>
             </div>
-            <label class="em-lbl"><input v-model="draft.mapCaption" type="checkbox" /> Tampilkan nama tempat &amp; alamat di bawah peta (teksnya diedit dengan mengetuknya)</label>
-            <label class="em-lbl"><input v-model="draft.mapLink" type="checkbox" /> Tampilkan tombol arah ke Google Maps (teksnya diedit dengan mengetuknya)</label>
             <div v-if="designer" class="em-row">
               <label class="em-lbl">Jarak atas <input v-model.number="draft.mt" type="number" min="0" max="300" class="em-num" /> px</label>
               <span class="em-right em-move">
@@ -1848,7 +1811,7 @@ function togglePanel() {
           <!-- MODE USER: hanya mengganti data -->
           <template v-else-if="!designer">
             <template v-if="editingType === 'text'">
-                <TextToolSheet v-if="compactText" v-model:tool="tool" :draft="draft" :designer="designer" :locked="editLocked" :bound="!!editBound" :guest="editGuest" :with-bg="mapPart === 'btn'" @move="moveEl" />
+                <TextToolSheet v-if="compactText" v-model:tool="tool" :draft="draft" :designer="designer" :locked="editLocked" :bound="!!editBound" :guest="editGuest" @move="moveEl" />
                 <template v-else>
               <p v-if="editLocked" class="em-hint">Isi teks ini gabungan beberapa data (mis. nama &amp; tanggal), ubah isinya lewat form Data undangan. Tampilan (font, ukuran, warna, rata) tetap bisa diatur di bawah.</p>
               <textarea v-else v-model="draft.text" class="em-text" rows="5" placeholder="Ketik teks…" />
@@ -1903,7 +1866,7 @@ function togglePanel() {
           <template v-else>
           <!-- TEKS -->
           <template v-if="editingType === 'text'">
-              <TextToolSheet v-if="compactText" v-model:tool="tool" :draft="draft" :designer="designer" :locked="editLocked" :bound="!!editBound" :guest="editGuest" :with-bg="mapPart === 'btn'" @move="moveEl" />
+              <TextToolSheet v-if="compactText" v-model:tool="tool" :draft="draft" :designer="designer" :locked="editLocked" :bound="!!editBound" :guest="editGuest" @move="moveEl" />
               <template v-else>
             <textarea v-model="draft.text" class="em-text" rows="5" placeholder="Ketik teks…" />
             <div class="em-row">
@@ -2126,7 +2089,7 @@ function togglePanel() {
         <div class="em-footwrap">
         <EditToolBar v-if="sheetTools.length" v-model="etool" :tools="sheetTools" :label="`Alat ${modalTitle || 'edit'}`" />
         <div v-if="!compactText" class="em-foot">
-          <button v-if="editingType !== 'gallery-slot'" type="button" class="em-del" :class="{ danger: !designer }" @click="del"><template v-if="mapPart">Sembunyikan {{ mapPart === "cap" ? "teks" : "tombol" }} ini</template><template v-else>Hapus {{ ({ text: "teks", image: "foto", button: "tombol", layer: "dekorasi", rsvp: "RSVP", countdown: "hitung mundur", giftcard: "kartu gift", gallery: "galeri", map: "peta" })[editingType] || "elemen" }} ini</template></button>
+          <button v-if="editingType !== 'gallery-slot'" type="button" class="em-del" :class="{ danger: !designer }" @click="del">Hapus {{ ({ text: "teks", image: "foto", button: "tombol", layer: "dekorasi", rsvp: "RSVP", countdown: "hitung mundur", giftcard: "kartu gift", gallery: "galeri", map: "peta" })[editingType] || "elemen" }} ini</button>
           <button v-if="!designer || editingType === 'gallery-slot' || compactText" type="button" class="em-del" @click="modalOpen = false">Batal</button>
           <button type="button" class="em-save" @click="saveAndPersist">Simpan</button>
         </div>

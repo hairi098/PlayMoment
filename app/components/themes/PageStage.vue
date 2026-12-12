@@ -3,7 +3,7 @@
 // Render satu halaman: latar + dekorasi (layer) + panel (lengkung) + elemen (teks, foto berbingkai, tombol).
 // Dipakai bersama oleh editor & tampilan tamu supaya hasilnya identik. Teks dirender sebagai teks biasa (aman, tanpa v-html).
 import { computed, ref, onMounted, onBeforeUnmount } from "vue";
-import { PAGE_STAGE, applyTokens, safeUrl, hexA, buttonHref, ANIM_NAME, CUSTOM_LOOPS } from "~/utils/page-defaults";
+import { PAGE_STAGE, applyTokens, safeUrl, hexA, buttonHref, ANIM_NAME, CUSTOM_LOOPS, splitLegacyMaps } from "~/utils/page-defaults";
 import PageRsvp from "~/components/themes/PageRsvp.vue";
 import PageCountdown from "~/components/themes/PageCountdown.vue";
 import PageGiftCard from "~/components/themes/PageGiftCard.vue";
@@ -92,7 +92,8 @@ const canAnim = (el) => !props.editable || (!props.thumb && el !== props.page.pa
 // di editor, animasi masuk mulai saat halaman terlihat di layar
 const running = computed(() => (props.editable ? seen.value : props.active));
 
-const flowEls = computed(() => props.page.elements.filter((e) => e.type !== "layer"));
+// Peta lama (peta + teks + tombol dalam satu elemen) dipecah di memori untuk tampilan tamu; di editor datanya sudah dimigrasi
+const flowEls = computed(() => (props.editable ? props.page.elements : splitLegacyMaps(props.page.elements)).filter((e) => e.type !== "layer"));
 // Urutan tumpukan TETAP (tidak bisa tertukar): dekorasi paling belakang → panel → isi yang bisa diedit paling depan.
 // Properti `front` pada data lama diabaikan.
 const layers = computed(() => props.page.elements.filter((e) => e.type === "layer"));
@@ -384,7 +385,7 @@ const showBtn = (el) => props.editable || el.action === "next" || !!buttonHref(e
             <PageGiftCard :el="el" :editable="editable" />
           </div>
           <div v-else-if="el.type === 'map'" class="ps-box" :data-eid="el.id" :data-etype="el.type" :class="[{ editable }, animCls(el)]" :style="rsvpWrapStyle(el)"
-            @click="editable && emit('edit', el.id, ($event.target.closest?.('[data-part]')?.dataset?.part) || '')">
+            @click="editable && emit('edit', el.id)">
             <PageMap :el="el" :editable="editable" :thumb="thumb" />
           </div>
           <div v-else-if="el.type === 'gallery'" class="ps-box" :data-eid="el.id" :data-etype="el.type" :class="[{ editable }]" :style="{ marginTop: `${el.mt || 0}px`, ...posStyle(el) }"

@@ -5,7 +5,7 @@ import { SOFT_ROMANCE_URLS } from "~/config/soft-romance-assets";
 
 // Naikkan angka ini kalau tampilan default tema berubah → editor membangun ulang halaman default SEKALI
 // untuk data lama yang belum bernomor versi (perubahan manual di data lama akan hilang). Set ke 0 untuk mematikan.
-export const PAGES_VERSION = 9;
+export const PAGES_VERSION = 10;
 
 export const PAGE_STAGE = { width: 360, height: 640 };
 
@@ -25,6 +25,15 @@ export const IMAGE_SHAPES = [
   { label: "Lengkung (arch)", value: "arch" },
   { label: "Lingkaran", value: "circle" },
   { label: "Kotak", value: "rect" }
+];
+
+// Bentuk bingkai peta (elemen peta)
+export const MAP_SHAPES = [
+  { label: "Kotak", value: "rect" },
+  { label: "Membulat", value: "rounded" },
+  { label: "Lengkung (arch)", value: "arch" },
+  { label: "Oval", value: "oval" },
+  { label: "Lingkaran", value: "circle" }
 ];
 
 // Sumber gambar yang diizinkan: http(s) atau path situs sendiri (mis. /themes/soft-romance/x.png).
@@ -552,27 +561,57 @@ export function mapOpenUrl(el) {
   const q = mapQuery(el);
   return q ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}` : "";
 }
+// Peta = elemen sendiri (hanya petanya). Nama tempat & alamat = elemen Teks, tombol arah = elemen Tombol (aksi "maps"),
+// semuanya diedit dengan editor yang sama seperti elemen lain.
 export function newMapElement(patch = {}) {
   return {
     id: uid("el"),
     type: "map",
-    name: "Gedung Serbaguna Mawar",
-    address: "Tugu Monas, Jakarta", // ganti dengan alamat acara; dipakai mencari lokasi di peta
+    address: "Tugu Monas, Jakarta", // dipakai mencari lokasi di peta kalau titik koordinat kosong
     lat: "", // titik lokasi (opsional): kalau diisi, pin peta mengikuti koordinat ini
     lng: "",
     zoom: 16,
     h: 230, // tinggi peta (px)
-    caption: true, // tampilkan nama tempat + alamat di bawah peta
-    link: true, // tombol "Petunjuk Arah" (buka aplikasi Google Maps)
-    linkLabel: "Petunjuk Arah",
-    font: PAGE_FONTS[7].value,
-    color: "#4a3a3a",
-    bg: "#b76b78", // warna tombol
+    shape: "rect", // bentuk bingkai peta: MAP_SHAPES
     mt: 14,
     anim: "fadeIn",
     delay: 0,
     ...patch
   };
+}
+
+// Tombol "Petunjuk Arah": tombol biasa dengan aksi Google Maps (tujuan = alamat / nama tempat / link Maps).
+export function newMapButtonElement(patch = {}) {
+  return newButtonElement({ label: "Petunjuk Arah", action: "maps", url: "Tugu Monas, Jakarta", size: 13.5, bg: "#b76b78", mt: 12, anim: "fadeIn", ...patch });
+}
+
+// Undangan lama: satu elemen peta berisi peta + teks nama/alamat + tombol arah (caption/link/linkLabel).
+// Dipecah jadi 3 elemen terpisah (peta, teks, tombol) — tampilan tetap sama. Mengembalikan array yang sama kalau tidak ada yang perlu dipecah.
+const isLegacyMap = (e) => e && e.type === "map" && ("linkLabel" in e || "caption" in e || "link" in e);
+export function splitLegacyMaps(elements) {
+  const list = Array.isArray(elements) ? elements : [];
+  if (!list.some(isLegacyMap)) return list;
+  const out = [];
+  list.forEach((el) => {
+    if (!isLegacyMap(el)) { out.push(el); return; }
+    const { caption, link, linkLabel, name, capFont, capSize, capColor, capBold, capItalic, capAlign, linkFont, linkSize, linkColor, linkBold, linkItalic, font, color, bg, ...mapEl } = el; // eslint-disable-line no-unused-vars
+    const where = hasPoint(el) ? `${Number(el.lat)},${Number(el.lng)}` : String(el.address || name || "").trim();
+    const anim = { anim: el.anim || "fadeIn", delay: el.delay || 0, ...(el.dur ? { dur: el.dur } : {}) };
+    out.push({ ...mapEl, address: String(el.address || name || "").trim() });
+    const text = [name, el.address].map((v) => String(v ?? "").trim()).filter(Boolean).join("\n");
+    if (caption !== false && text) {
+      out.push(newTextElement({ text, font: capFont || font || PAGE_FONTS[7].value, size: Number(capSize) || 15, color: capColor || color || "#4a3a3a", bold: !!capBold, italic: !!capItalic, align: capAlign || "center", mt: 10, ...anim }));
+    }
+    if (link !== false && where) {
+      out.push(newMapButtonElement({ label: linkLabel || "Petunjuk Arah", url: where, font: linkFont || font || PAGE_FONTS[7].value, size: Number(linkSize) || 13.5, color: linkColor || "#ffffff", bg: bg || "#b76b78", ...anim }));
+    }
+  });
+  return out;
+}
+// Versi yang mengubah data tersimpan (dipakai sekali saat naik versi halaman).
+export function migrateMapParts(pages) {
+  (pages || []).forEach((pg) => { if (Array.isArray(pg?.elements)) { const next = splitLegacyMaps(pg.elements); if (next !== pg.elements) pg.elements = next; } });
+  return pages;
 }
 
 // Dekorasi: gambar bebas (bunga, ornamen) diposisikan dengan persen dari halaman.
@@ -835,7 +874,10 @@ export function buildDefaultPages() {
 
     { ...page("Lokasi", [
       N("Lokasi Acara", { size: 32 }),
-      newMapElement({ name: D.lokasiResepsi, address: "Tugu Monas, Jakarta", mt: 16 })
+      newMapElement({ address: "Tugu Monas, Jakarta", mt: 16 }),
+      T(D.lokasiResepsi, { size: 15, bold: true, mt: 10 }),
+      T(D.alamatResepsi, { size: 13, mt: 4 }),
+      newMapButtonElement({ bg: accent })
     ]), icon: "map-pin" },
 
     { ...page("Galeri", [

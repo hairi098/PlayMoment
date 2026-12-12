@@ -7,7 +7,7 @@
 //  Countdown : Waktu · Font · Ukuran · Warna · Animasi
 //  Peta      : Lokasi · Tampilan · Animasi   (memilih titik di peta = satu-satunya yang membuka modal, lewat `map`)
 //  RSVP      : Teks · Tampilan · Opsi · (desainer: Warna) · Animasi
-import { computed, ref, watch, nextTick } from "vue";
+import { computed } from "vue";
 import { useUndanganStore } from "~/stores/useUndanganStore";
 import EditToolBar from "~/components/editor/EditToolBar.vue";
 import FontField from "~/components/editor/FontField.vue";
@@ -16,7 +16,7 @@ import AnimPicker from "~/components/editor/AnimPicker.vue";
 import ButtonTargetField from "~/components/editor/ButtonTargetField.vue";
 import GalleryFramePicker from "~/components/editor/GalleryFramePicker.vue";
 import PageGallery from "~/components/themes/PageGallery.vue";
-import { IMAGE_SHAPES, COUNTDOWN_ZONES, safeUrl, tokenKey, parseLatLng } from "~/utils/page-defaults";
+import { IMAGE_SHAPES, MAP_SHAPES, COUNTDOWN_ZONES, safeUrl, tokenKey } from "~/utils/page-defaults";
 
 const props = defineProps({
   el: { type: Object, required: true }, // elemen tombol / foto / countdown / peta / RSVP (objek reaktif di store)
@@ -51,7 +51,8 @@ const CD_TOOLS = [
 ];
 const MAP_TOOLS = [
   { k: "lokasi", label: "Lokasi", icon: "i-lucide-map-pin" },
-  { k: "tampilan", label: "Tampilan", icon: "i-lucide-layout-panel-top" },
+  { k: "bentuk", label: "Bentuk", icon: "i-lucide-shapes" },
+  { k: "tampilan", label: "Ukuran", icon: "i-lucide-ruler" },
   ANIM_TOOL
 ];
 const tools = computed(() => {
@@ -126,32 +127,10 @@ const hasPoint = computed(() => {
   const { lat, lng } = props.el;
   return lat !== "" && lng !== "" && lat != null && lng != null && Number.isFinite(Number(lat)) && Number.isFinite(Number(lng));
 });
-const pointText = () => (hasPoint.value ? `${props.el.lat}, ${props.el.lng}` : "");
-const coordsText = ref(pointText());
-let typing = false;
-watch(() => [props.el.lat, props.el.lng], () => { if (!typing) coordsText.value = pointText(); }); // titik berubah dari modal peta → kolom ikut
-watch(() => props.el.id, () => { coordsText.value = pointText(); });
-const coordsState = computed(() => {
-  const raw = coordsText.value.trim();
-  if (!raw) return "empty";
-  return parseLatLng(raw) ? "ok" : "bad";
-});
-// Kolom kosong = peta mencari dari alamat. Format tidak dikenali = titik lama dipertahankan (sama seperti sebelumnya).
-function onCoords(v) {
-  typing = true;
-  coordsText.value = v;
-  const raw = v.trim();
-  if (!raw) { props.el.lat = ""; props.el.lng = ""; }
-  else {
-    const p = parseLatLng(raw);
-    if (p) { props.el.lat = p.lat; props.el.lng = p.lng; }
-  }
-  nextTick(() => { typing = false; });
-}
+const coordsText = computed(() => (hasPoint.value ? `${props.el.lat}, ${props.el.lng}` : ""));
+const mapShape = computed({ get: () => (MAP_SHAPES.some((x) => x.value === props.el.shape) ? props.el.shape : "rect"), set: (v) => { props.el.shape = v; } });
 const mapZoom = computed({ get: () => Number(props.el.zoom) || 16, set: (v) => { props.el.zoom = clamp(v, 5, 19, 16); } });
 const mapH = computed({ get: () => Number(props.el.h) || 230, set: (v) => { props.el.h = clamp(v, 60, 900, 230); } });
-const mapCaption = computed({ get: () => props.el.caption !== false, set: (v) => { props.el.caption = !!v; } });
-const mapLink = computed({ get: () => props.el.link !== false, set: (v) => { props.el.link = !!v; } });
 
 // ───────── RSVP ─────────
 const rsvpDisplay = computed({ get: () => (props.el.display === "button" ? "button" : "form"), set: (v) => { props.el.display = v; } });
@@ -261,17 +240,19 @@ const previewShape = computed(() => {
             <span class="ts-pin" :class="{ on: hasPoint }"><UIcon name="i-lucide-map-pin" /></span>
             <span class="ts-loc-txt">
               <b>{{ hasPoint ? "Titik lokasi sudah dipasang" : "Belum ada titik lokasi" }}</b>
-              <small>{{ hasPoint ? coordsText : el.address ? "Peta mencari dari alamat" : "Cari tempat atau ketuk peta untuk memasang pin" }}</small>
+              <small>{{ hasPoint ? coordsText : el.address ? el.address : "Cari tempat atau ketuk peta untuk memasang pin" }}</small>
             </span>
           </div>
-          <button type="button" class="ts-main" @click="emit('map')"><UIcon name="i-lucide-map" /> {{ hasPoint ? "Ubah di peta" : "Pilih di peta" }}</button>
-          <label class="ts-field">
-            <span class="ts-lbl">Koordinat (boleh diisi manual)</span>
-            <input :value="coordsText" type="text" class="ts-input" placeholder="-3.4412, 114.8302" maxlength="300" inputmode="text" aria-label="Titik koordinat" @input="onCoords($event.target.value)" />
-          </label>
-          <p v-if="coordsState === 'bad'" class="ts-hint bad">Format belum dikenali. Pakai koordinat seperti -3.4412, 114.8302, atau tempel link Google Maps panjang yang berisi @lat,lng. Link pendek (maps.app.goo.gl) tidak bisa dibaca.</p>
-          <p v-else-if="coordsState === 'ok'" class="ts-hint">Titik dikenali, pin peta akan tepat di titik ini.</p>
-          <p v-else class="ts-hint">Kosongkan titik kalau cukup pakai alamat. Isi titik kalau alamat kurang akurat; pin akan mengikuti titik ini.</p>
+          <button type="button" class="ts-main" @click="emit('map')"><UIcon name="i-lucide-map" /> {{ hasPoint || el.address ? "Atur lokasi" : "Pilih lokasi" }}</button>
+          <p class="ts-hint">Cari tempat, ketuk peta, isi alamat atau koordinat di jendela lokasi.</p>
+        </template>
+
+        <!-- BENTUK -->
+        <template v-else-if="tool === 'bentuk'">
+          <div class="ts-chips" role="radiogroup" aria-label="Bentuk peta">
+            <button v-for="s in MAP_SHAPES" :key="s.value" type="button" role="radio" class="ts-chip wide" :class="{ on: mapShape === s.value }" :aria-checked="mapShape === s.value" @click="mapShape = s.value">{{ s.label }}</button>
+          </div>
+          <p v-if="mapShape === 'circle'" class="ts-hint">Bentuk lingkaran selalu sama lebar dan tinggi (tinggi = diameter).</p>
         </template>
 
         <!-- TAMPILAN -->
@@ -286,17 +267,6 @@ const previewShape = computed(() => {
             <input v-model.number="mapH" type="range" min="120" max="600" step="5" class="ts-range" aria-label="Tinggi peta" />
             <span class="ts-val"><input v-model.number="mapH" type="number" min="60" max="900" class="ts-num" /> px</span>
           </div>
-          <div class="ts-row">
-            <span class="ts-rowtxt"><b>Nama tempat &amp; alamat</b><small>Tampil di bawah peta</small></span>
-            <span class="ts-gap" />
-            <button type="button" class="ts-switch" :class="{ on: mapCaption }" role="switch" :aria-checked="mapCaption" aria-label="Tampilkan nama tempat dan alamat" @click="mapCaption = !mapCaption"><i /></button>
-          </div>
-          <div class="ts-row">
-            <span class="ts-rowtxt"><b>Tombol arah</b><small>Buka rute di Google Maps</small></span>
-            <span class="ts-gap" />
-            <button type="button" class="ts-switch" :class="{ on: mapLink }" role="switch" :aria-checked="mapLink" aria-label="Tampilkan tombol arah" @click="mapLink = !mapLink"><i /></button>
-          </div>
-          <p class="ts-hint">Teks nama tempat, alamat, dan tombol arah diedit dengan mengetuknya langsung di halaman.</p>
         </template>
       </template>
 

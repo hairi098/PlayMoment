@@ -4,7 +4,7 @@
 // Tiap layout = build() yang membuat halaman BARU (id unik). Tambah layout = tambah satu baris L(...) di bawah.
 import {
   PAGE_FONTS, DEFAULT_TEXT, THEME_PANEL, staggerAnim, THEME_FILES, themeAsset, softDecorLayers, newPageId,
-  newTextElement, newImageElement, newButtonElement, newInstagramElement, newRsvpElement, newCountdownElement, newGiftCardElement, newGalleryElement, newMapElement, blankPage
+  newTextElement, newImageElement, newButtonElement, newInstagramElement, newRsvpElement, newCountdownElement, newGiftCardElement, newGalleryElement, newMapElement, newMapButtonElement, blankPage
 } from "~/utils/page-defaults";
 
 const DARK = "#4a3a3a";
@@ -581,27 +581,30 @@ L("Acara", "Acara Dua Kartu Lengkung", "Acara", "calendar-heart", () => [
   BTN("Petunjuk Lokasi", { bindUrl: "mapsResepsi", mt: 8 })
 ], { panel: OUTLINE(1.5) });
 
-// ───────── Maps: peta Google langsung tampil (alamat / titik lokasi bisa diedit lewat klik peta) ─────────
-const MAP = (o = {}) => newMapElement({ name: D.lokasiResepsi, address: "Tugu Monas, Jakarta", mt: 14, ...o });
+// ───────── Maps: peta Google langsung tampil. Peta, nama tempat/alamat (Teks) dan tombol arah (Tombol) = elemen terpisah ─────────
+const MAP_ADDR = "Tugu Monas, Jakarta";
+const MAP = (o = {}) => newMapElement({ address: MAP_ADDR, mt: 14, ...o });
+const MAPCAP = (name, addr) => [T(name, { size: 15, bold: true, mt: 10 }), T(addr, { size: 13, mt: 4 })];
+const MAPBTN = (o = {}) => newMapButtonElement({ url: MAP_ADDR, bg: ACCENT, ...o });
 L("Maps", "Peta Langsung", "Lokasi", "map-pin", () => [
-  N("Lokasi Acara", { size: 32 }), MAP({ mt: 16 })
+  N("Lokasi Acara", { size: 32 }), MAP({ mt: 16 }), ...MAPCAP(D.lokasiResepsi, D.alamatResepsi), MAPBTN()
 ]);
 L("Maps", "Peta Besar", "Lokasi", "map-pin", () => [
-  N("Lokasi Acara", { size: 30, mt: 6 }), MAP({ h: 340, mt: 14 })
+  N("Lokasi Acara", { size: 30, mt: 6 }), MAP({ h: 340, mt: 14 }), ...MAPCAP(D.lokasiResepsi, D.alamatResepsi), MAPBTN()
 ], { panel: NO_PANEL });
 L("Maps", "Peta Polos", "Lokasi", "map-pin", () => [
-  MAP({ h: 420, caption: false, link: true, mt: 0 })
+  MAP({ h: 420, mt: 0 }), MAPBTN()
 ], { panel: NO_PANEL, decor: [] });
 L("Maps", "Peta + Jadwal", "Lokasi", "map-pin", () => [
   N("Waktu & Tempat", { size: 28 }), T(D.tanggalResepsi, { size: 14, mt: 8 }), T(D.waktuResepsi, { size: 13.5 }),
-  MAP({ h: 220, mt: 14 })
+  MAP({ h: 220, mt: 14 }), ...MAPCAP(D.lokasiResepsi, D.alamatResepsi), MAPBTN()
 ]);
 L("Maps", "Peta Dua Lokasi", "Lokasi", "map-pin", () => [
   N("Lokasi Acara", { size: 28 }),
   T("Akad Nikah", { font: DISPLAY, size: 20, bold: true, color: ACCENT, mt: 10 }),
-  MAP({ name: D.lokasiAkad, address: "Tugu Monas, Jakarta", h: 150, mt: 8, link: false }),
+  MAP({ h: 150, mt: 8 }), ...MAPCAP(D.lokasiAkad, D.alamatAkad),
   T("Resepsi", { font: DISPLAY, size: 20, bold: true, color: ACCENT, mt: 18 }),
-  MAP({ name: D.lokasiResepsi, address: "Tugu Monas, Jakarta", h: 150, mt: 8, link: false })
+  MAP({ h: 150, mt: 8 }), ...MAPCAP(D.lokasiResepsi, D.alamatResepsi)
 ]);
 
 // ───────── Maps (3, versi tombol) ─────────

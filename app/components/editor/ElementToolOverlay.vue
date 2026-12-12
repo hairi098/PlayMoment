@@ -115,7 +115,6 @@ function finish(e = props.el) {
     if (e.display === "button" && !String(e.openLabel ?? "").trim()) e.openLabel = "Konfirmasi Kehadiran";
   }
   if (e.type === "countdown" && !String(e.tz || "").trim()) e.tz = "WIB";
-  if (e.type === "map" && !String(e.linkLabel ?? "").trim()) e.linkLabel = "Petunjuk Arah";
 }
 function done() {
   document.activeElement?.blur?.();
@@ -133,7 +132,7 @@ function onMove({ id, dx, dy }) {
 }
 const handleTick = computed(() => {
   const e = props.el;
-  return `${e.label}|${e.size}|${e.font}|${e.src}|${e.look}|${e.shape}|${e.w}|${e.h}|${e.frame}|${e.display}|${e.openLabel}|${e.showWishes}|${e.target}|${e.zoom}|${e.caption}|${e.link}|${e.lat}|${e.lng}|${tool.value}|${scale.value}`;
+  return `${e.label}|${e.size}|${e.font}|${e.src}|${e.look}|${e.shape}|${e.w}|${e.h}|${e.frame}|${e.display}|${e.openLabel}|${e.showWishes}|${e.target}|${e.zoom}|${e.lat}|${e.lng}|${tool.value}|${scale.value}`;
 });
 </script>
 
