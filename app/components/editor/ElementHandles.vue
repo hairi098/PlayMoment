@@ -279,8 +279,8 @@ const SZ = {
 const cfgOf = (e) => SZ[e?.type] || SZ.text;
 const canTransform = computed(() => !!props.el && props.transform && !foreign.value && !NO_RESIZE.includes(props.el.type));
 const canRotate = computed(() => canTransform.value && !NO_ROTATE.includes(props.el.type));
-// teks: tingginya mengikuti isi (tidak bisa "digepengkan"), jadi garis tepi atas/bawah tidak ditampilkan — hanya lebar (kiri/kanan) + titik sudut
-const hasH = computed(() => !!cfgOf(props.el).h && cfgOf(props.el) !== SZ.text);
+// semua elemen yang punya tinggi (termasuk teks) mendapat garis tepi atas/bawah; teks: kotak bisa ditinggikan, tapi tidak lebih pendek dari isinya
+const hasH = computed(() => !!cfgOf(props.el).h);
 const clampN = (v, a, b) => Math.min(b, Math.max(a, v));
 
 // panjang area sentuh garis tepi menyesuaikan panjang sisi (elemen pendek → area sentuh sudut tidak tertutup)
@@ -289,7 +289,7 @@ const fdim = computed(() => {
   if (!b) return { w: 0, h: 0 };
   return b.rot ? { w: b.fw + 6, h: b.fh + 6 } : { w: b.w + 6, h: b.h + 6 };
 });
-// bingkai pendek: titik sudut digeser keluar supaya tidak menumpuk dengan garis tepi
+// bingkai pendek: titik tetap di sudut persis (rapi), hanya dikecilkan & pil sisi dipendekkan supaya tidak bertabrakan
 const small = computed(() => fdim.value.h > 0 && fdim.value.h < 46);
 function edgeStyle(c) {
   const { w, h } = fdim.value;
@@ -297,8 +297,9 @@ function edgeStyle(c) {
     const len = clampN(w - 40, 22, 56);
     return { width: `${len}px`, height: "28px", left: `calc(50% - ${len / 2}px)`, [c === "t" ? "top" : "bottom"]: "-14px", "--pl": `${Math.min(28, len)}px` };
   }
-  const len = clampN(h - 40, 22, 56);
-  return { height: `${len}px`, width: "28px", top: `calc(50% - ${len / 2}px)`, [c === "l" ? "left" : "right"]: "-14px", "--pl": `${Math.min(28, len)}px` };
+  const len = small.value ? clampN(h - 16, 8, 22) : clampN(h - 40, 22, 56);
+  const hit = small.value ? Math.max(len, 14) : len;
+  return { height: `${hit}px`, width: "28px", top: `calc(50% - ${hit / 2}px)`, [c === "l" ? "left" : "right"]: "-14px", "--pl": `${len}px` };
 }
 
 let rs = null;
@@ -523,10 +524,15 @@ function resetPos() {
 .eh-corner.tr { right: -16px; top: -16px; cursor: nesw-resize; }
 .eh-corner.bl { left: -16px; bottom: -16px; cursor: nesw-resize; }
 .eh-corner.br { right: -16px; bottom: -16px; cursor: nwse-resize; }
-.eh-frame.small .eh-corner.tl { left: -28px; top: -28px; }
-.eh-frame.small .eh-corner.tr { right: -28px; top: -28px; }
-.eh-frame.small .eh-corner.bl { left: -28px; bottom: -28px; }
-.eh-frame.small .eh-corner.br { right: -28px; bottom: -28px; }
+.eh-corner { z-index: 3; }
+.eh-frame.small .eh-corner { width: 26px; height: 26px; }
+.eh-frame.small .eh-corner.tl { left: -13px; top: -13px; }
+.eh-frame.small .eh-corner.tr { right: -13px; top: -13px; }
+.eh-frame.small .eh-corner.bl { left: -13px; bottom: -13px; }
+.eh-frame.small .eh-corner.br { right: -13px; bottom: -13px; }
+.eh-frame.small .eh-corner i { width: 11px; height: 11px; border-width: 1.5px; }
+.eh-frame.small .eh-edge.l i, .eh-frame.small .eh-edge.r i { width: 8px; }
+.eh-frame.small .eh-edge.t i, .eh-frame.small .eh-edge.b i { height: 8px; }
 .eh-guide { position: absolute; background: #ec4899; pointer-events: none; z-index: 1; }
 .eh-guide.v { width: 1px; margin-left: -.5px; }
 .eh-guide.h { height: 1px; margin-top: -.5px; }
