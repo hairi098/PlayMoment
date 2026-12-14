@@ -104,7 +104,7 @@ const handleTick = computed(() => {
 .eo-canvas { flex: 1 1 auto; min-height: 0; display: flex; overflow: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .eo-stagewrap { touch-action: none; position: relative; flex-shrink: 0; margin: auto; border-radius: 16px; box-shadow: 0 6px 24px rgba(15, 23, 42, .18); background: #fff; }
 .eo-clip { position: absolute; inset: 0; border-radius: 16px; overflow: hidden; }
-.eo-sheet { flex: 0 1 auto; position: relative; background: #fff; border-top: 1px solid #e2e8f0; border-radius: 22px 22px 0 0; box-shadow: 0 -6px 20px rgba(15, 23, 42, .08); padding: 10px 12px calc(4px + env(safe-area-inset-bottom, 0px)); max-height: 46%; overflow-y: auto; }
+.eo-sheet { flex: 0 1 auto; position: relative; background: #fff; border: 0; border-radius: 22px 22px 0 0; box-shadow: 0 -8px 24px rgba(15, 23, 42, .12); padding: 10px 12px calc(4px + env(safe-area-inset-bottom, 0px)); max-height: 46%; overflow-y: auto; }
 .eo-done { flex: 0 0 auto; height: 38px; padding: 0 16px 0 12px; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; background: #0f766e; border: 0; color: #fff; font-size: 14px; font-weight: 700; -webkit-tap-highlight-color: transparent; }
 .eo-done:active { background: #115e59; }
 .eo-done :deep(svg) { width: 18px; height: 18px; }
