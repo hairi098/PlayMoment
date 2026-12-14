@@ -6,6 +6,9 @@
 // Ubah ukuran (semua elemen kecuali galeri & dekorasi): 4 titik di sudut = perbesar/perkecil proporsional (huruf ikut), garis di tepi = tarik lebar atau tinggi saja (dilonjongkan; teks hanya lebar karena tingginya mengikuti isi).
 // Sisi/sudut yang berlawanan tetap diam saat ditarik (seperti Canva). Ukuran disimpan di el.bw / el.bh (foto: w/h, peta: h) → tampilan tamu identik.
 // Putar: tombol ⟳ (menempel ke 0° / 45° / 90°; tidak untuk peta, RSVP, kartu gift).
+// Geser ala editor profesional: smart guides — menempel (snap) ke tengah/tepi halaman DAN ke tepi/tengah elemen lain, garis bantu magenta horizontal + vertikal, getar halus saat menempel.
+// Saat menyeret/ubah ukuran/putar: tombol & bar disembunyikan sementara (tidak menutupi), dan muncul label langsung (ukuran "W × H" / sudut "45°").
+// Putar: tahan Shift = kelipatan 15°. Papan ketik: tombol panah = geser 1px, Shift+panah = 10px.
 // Saat menyeret hanya style DOM yang diubah (ringan); nilai ditulis ke data SEKALI saat jari dilepas (autosave tidak dipicu berulang).
 import { ref, onMounted, onBeforeUnmount, watch, computed, nextTick } from "vue";
 
@@ -26,7 +29,8 @@ const box = ref(null);
 const radius = ref("6px"); // bentuk bingkai pilihan = bentuk elemen (lengkung/oval/lingkaran tidak berubah jadi kotak)
 const foreign = ref(false); // sedang menyeret elemen yang bukan elemen terpilih
 const offset = ref(false); // elemen sedang bergeser dari posisi aslinya → tampilkan tombol "Kembalikan posisi"
-const guide = ref(null); // garis bantu tengah halaman saat menyeret (px di dalam pembungkus)
+const guides = ref([]); // garis bantu (smart guides) saat menyeret: [{ o: "v"|"h", style }] (px di dalam pembungkus)
+const act = ref(""); // aksi yang sedang berjalan: "move" | "rs" | "rt" | "" → sembunyikan kontrol lain & tampilkan label
 let cont = null;
 let timer = null;
 let raf = 0;
@@ -107,6 +111,29 @@ function parseTranslate(el) {
   const [a, b] = v.split(" ");
   return [parseFloat(a) || 0, parseFloat(b) || 0];
 }
+const SNAP = 6; // jarak tempel (px layar)
+// tepi elemen lain di halaman (koordinat viewport) → target snap
+function snapTargets(excludeId) {
+  const out = [];
+  cont.querySelectorAll("[data-eid]").forEach((n) => {
+    if (n.dataset.eid === excludeId || n.dataset.etype === "layer") return;
+    const inner = n.classList.contains("ps-el") ? n : n.firstElementChild || n;
+    const r = inner.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2) return;
+    out.push({ l: r.left, r: r.right, t: r.top, b: r.bottom });
+  });
+  return out;
+}
+// mine = titik elemen (kiri/tengah/kanan atau atas/tengah/bawah); cands = [{ v, a, b }] garis target + rentang di sumbu lain
+function snapAxis(mine, cands) {
+  let best = null;
+  for (const m of mine) for (const c of cands) {
+    const d = c.v - m;
+    if (Math.abs(d) <= SNAP && (best === null || Math.abs(d) < Math.abs(best))) best = d;
+  }
+  if (best === null) return { d: 0, hits: [] };
+  return { d: best, hits: cands.filter((c) => mine.some((m) => Math.abs(c.v - (m + best)) < 0.8)) };
+}
 function begin(cx, cy, id = props.id) {
   const t = targets(id);
   if (!t) return false;
@@ -117,7 +144,7 @@ function begin(cx, cy, id = props.id) {
   const [x0, y0] = parseTranslate(t.w);
   // elemen boleh digeser sampai tersisa 40px di dalam halaman (tidak bisa hilang dari layar)
   drag = {
-    id, t, s, x0, y0, cx0: (r.left + r.right) / 2, scx: sr.left + sr.width / 2, cl: cont.getBoundingClientRect().left, snapped: false,
+    id, t, s, x0, y0, sr, crr: cont.getBoundingClientRect(), r0: { l: r.left, r: r.right, t: r.top, b: r.bottom }, others: snapTargets(id), sig: "",
     sx: cx, sy: cy, moved: false, x: x0, y: y0,
     minX: x0 + (sr.left + 40 - r.right) / s, maxX: x0 + (sr.right - 40 - r.left) / s,
     minY: y0 + (sr.top + 40 - r.bottom) / s, maxY: y0 + (sr.bottom - 40 - r.top) / s
@@ -129,23 +156,46 @@ function step(cx, cy, threshold = 2) {
   const dx = (cx - drag.sx) / drag.s, dy = (cy - drag.sy) / drag.s;
   if (!drag.moved && Math.abs(dx) + Math.abs(dy) < threshold / drag.s) return;
   drag.moved = true;
+  act.value = "move";
   let nx = clamp(drag.x0 + dx, drag.minX, drag.maxX);
-  // snap ke tengah halaman (garis bantu) bila titik tengah elemen dalam 6px dari tengah
-  const off = drag.cx0 + (nx - drag.x0) * drag.s - drag.scx;
-  const snap = Math.abs(off) < 6;
-  if (snap) nx -= off / drag.s;
-  if (snap && !drag.snapped) navigator.vibrate?.(8);
-  drag.snapped = snap;
-  guide.value = snap ? Math.round(drag.scx - drag.cl) : null;
+  let ny = clamp(drag.y0 + dy, drag.minY, drag.maxY);
+  const s = drag.s, o = drag.r0, sr = drag.sr, cr = drag.crr;
+  const mx = (nx - drag.x0) * s, my = (ny - drag.y0) * s;
+  const cur = { l: o.l + mx, r: o.r + mx, t: o.t + my, b: o.b + my };
+  // target: tengah & tepi halaman + tepi & tengah semua elemen lain
+  const px = [sr.left, sr.left + sr.width / 2, sr.right].map((v) => ({ v, a: sr.top, b: sr.bottom }));
+  const py = [sr.top, sr.top + sr.height / 2, sr.bottom].map((v) => ({ v, a: sr.left, b: sr.right }));
+  for (const q of drag.others) {
+    for (const v of [q.l, (q.l + q.r) / 2, q.r]) px.push({ v, a: q.t, b: q.b });
+    for (const v of [q.t, (q.t + q.b) / 2, q.b]) py.push({ v, a: q.l, b: q.r });
+  }
+  const X = snapAxis([cur.l, (cur.l + cur.r) / 2, cur.r], px);
+  const Y = snapAxis([cur.t, (cur.t + cur.b) / 2, cur.b], py);
+  nx += X.d / s; ny += Y.d / s;
+  cur.l += X.d; cur.r += X.d; cur.t += Y.d; cur.b += Y.d;
+  const lines = [];
+  for (const h of X.hits) {
+    const y1 = Math.min(h.a, cur.t), y2 = Math.max(h.b, cur.b);
+    lines.push({ o: "v", style: { left: `${Math.round(h.v - cr.left)}px`, top: `${Math.round(y1 - cr.top)}px`, height: `${Math.round(y2 - y1)}px` } });
+  }
+  for (const h of Y.hits) {
+    const x1 = Math.min(h.a, cur.l), x2 = Math.max(h.b, cur.r);
+    lines.push({ o: "h", style: { top: `${Math.round(h.v - cr.top)}px`, left: `${Math.round(x1 - cr.left)}px`, width: `${Math.round(x2 - x1)}px` } });
+  }
+  const sig = lines.map((l) => l.o + (l.style.left ?? "") + (l.style.top ?? "")).join("|");
+  if (sig && sig !== drag.sig) navigator.vibrate?.(8); // getar halus tiap menempel ke garis baru
+  drag.sig = sig;
+  guides.value = lines;
   drag.x = Math.round(nx);
-  drag.y = Math.round(clamp(drag.y0 + dy, drag.minY, drag.maxY));
+  drag.y = Math.round(ny);
   drag.t.w.style.translate = `${drag.x}px ${drag.y}px`;
   measureSoon();
 }
 function finish() {
   const d = drag;
   drag = null;
-  guide.value = null;
+  guides.value = [];
+  act.value = "";
   if (d?.moved) emit("move", { id: d.id || props.id, dx: d.x, dy: d.y });
   foreign.value = false;
   if (d?.moved && d.id && d.id !== props.id) emit("select", d.id); // elemen lain yang diseret → jadi terpilih setelah dilepas
@@ -272,6 +322,7 @@ function rsDown(h, e) {
     z: { w: Number(el.w) || 190, h: Number(el.h) || 250, size: Number(el.size) || (el.type === "countdown" ? 20 : 16), bh: Number(el.bh) || 0 },
     px: e.clientX, py: e.clientY, dirty: false, busy: false
   };
+  act.value = "rs";
   e.currentTarget.setPointerCapture?.(e.pointerId);
   e.preventDefault();
   e.stopPropagation();
@@ -344,6 +395,7 @@ async function rsApply() {
 function rsUp() {
   const q = rs;
   rs = null;
+  act.value = "";
   if (q && props.el) emit("move", { id: props.el.id, dx: Number(props.el.dx) || 0, dy: Number(props.el.dy) || 0 }); // catat posisi akhir lewat jalur yang sama dengan geser
   measureSoon();
 }
@@ -357,6 +409,7 @@ function rtDown(e) {
   if (!canRotate.value || !box.value) return;
   const c = centerPt();
   rt = { ...c, a0: ang(e, c), r0: Number(props.el.rot) || 0, snapped: false };
+  act.value = "rt";
   e.currentTarget.setPointerCapture?.(e.pointerId);
   e.preventDefault(); e.stopPropagation();
 }
@@ -367,12 +420,57 @@ function rtMove(e) {
   const near = Math.round(r / 45) * 45;
   const snap = Math.abs(r - near) < 4;
   if (snap) r = near;
+  else if (e.shiftKey) r = Math.round(r / 15) * 15; // Shift = kelipatan 15°
   if (snap && !rt.snapped) navigator.vibrate?.(8);
   rt.snapped = snap;
   props.el.rot = Math.round(r);
   measureSoon();
 }
-function rtUp() { rt = null; measureSoon(); }
+function rtUp() { rt = null; act.value = ""; measureSoon(); }
+
+// ── papan ketik: panah = geser 1px, Shift+panah = 10px (disimpan sekali setelah berhenti menekan) ──
+let nudge = null, nudgeT = null;
+function flushNudge() {
+  clearTimeout(nudgeT);
+  const n = nudge;
+  nudge = null;
+  if (n) emit("move", { id: n.id, dx: n.x, dy: n.y });
+}
+function onKey(e) {
+  const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+  if (!d || !box.value || foreign.value || drag || rs || rt) return;
+  const a = document.activeElement;
+  if (a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable)) return;
+  e.preventDefault();
+  if (!nudge) {
+    if (!begin(0, 0)) return;
+    nudge = drag;
+    drag = null;
+  }
+  const st = e.shiftKey ? 10 : 1;
+  nudge.x = Math.round(clamp(nudge.x + d[0] * st, nudge.minX, nudge.maxX));
+  nudge.y = Math.round(clamp(nudge.y + d[1] * st, nudge.minY, nudge.maxY));
+  nudge.t.w.style.translate = `${nudge.x}px ${nudge.y}px`;
+  measureSoon();
+  clearTimeout(nudgeT);
+  nudgeT = setTimeout(flushNudge, 300);
+}
+onMounted(() => window.addEventListener("keydown", onKey));
+onBeforeUnmount(() => { window.removeEventListener("keydown", onKey); flushNudge(); });
+
+// label langsung saat ubah ukuran / putar
+const tagText = computed(() => {
+  const b = box.value;
+  if (!b) return "";
+  if (act.value === "rs") { const sc = props.scale || 1; return `${Math.round(b.fw / sc)} × ${Math.round(b.fh / sc)}`; }
+  if (act.value === "rt") return `${Math.round(Number(props.el?.rot) || 0)}°`;
+  return "";
+});
+const tagStyle = computed(() => {
+  const b = box.value; if (!b) return {};
+  const y = act.value === "rt" ? b.y - 40 : b.y + b.h + 14;
+  return { left: `${Math.round(clamp(b.x + b.w / 2, 36, b.cw - 36))}px`, top: `${Math.round(clamp(y, 4, b.ch - 32))}px` };
+});
 
 function resetPos() {
   const t = targets();
@@ -385,7 +483,7 @@ function resetPos() {
 </script>
 
 <template>
-  <div ref="root" class="eh-root">
+  <div ref="root" class="eh-root" :class="act ? ['busy', 'a-' + act] : ''">
     <template v-if="box && !foreign">
       <div class="eh-frame" :class="{ small }" :style="frameStyle">
         <template v-if="canTransform">
@@ -397,7 +495,8 @@ function resetPos() {
           <span v-for="c in ['tl', 'tr', 'bl', 'br']" :key="c" class="eh-corner" :class="c" aria-label="Perbesar / perkecil" @pointerdown="rsDown(c, $event)" @pointermove="rsMove" @pointerup="rsUp" @pointercancel="rsUp"><i /></span>
         </template>
       </div>
-      <div v-if="guide !== null" class="eh-guide" :style="{ left: guide + 'px' }" />
+      <div v-for="(g, i) in guides" :key="i" class="eh-guide" :class="g.o" :style="g.style" />
+      <div v-if="tagText" class="eh-tag" :style="tagStyle">{{ tagText }}</div>
       <div v-if="actions" class="eh-bar" :style="{ ...barStyle, width: BW + 'px' }" role="toolbar" aria-label="Aksi elemen" @pointerdown.stop @mousedown.prevent>
         <button type="button" aria-label="Duplikat" title="Duplikat" @click.stop="emit('duplicate')"><UIcon name="i-lucide-copy-plus" /></button>
         <button v-if="offset" type="button" aria-label="Kembalikan posisi & ukuran" title="Kembalikan posisi & ukuran" @click.stop="resetPos"><UIcon name="i-lucide-rotate-ccw" /></button>
@@ -428,7 +527,15 @@ function resetPos() {
 .eh-frame.small .eh-corner.tr { right: -28px; top: -28px; }
 .eh-frame.small .eh-corner.bl { left: -28px; bottom: -28px; }
 .eh-frame.small .eh-corner.br { right: -28px; bottom: -28px; }
-.eh-guide { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1.5px dashed #7c3aed; pointer-events: none; }
+.eh-guide { position: absolute; background: #ec4899; pointer-events: none; z-index: 1; }
+.eh-guide.v { width: 1px; margin-left: -.5px; }
+.eh-guide.h { height: 1px; margin-top: -.5px; }
+.eh-tag { position: absolute; transform: translateX(-50%); padding: 3px 9px; border-radius: 8px; background: #1a2e45; color: #fff; font: 600 12px/1.4 system-ui, sans-serif; letter-spacing: .02em; white-space: nowrap; pointer-events: none; box-shadow: 0 2px 8px rgba(15, 23, 42, .35); z-index: 3; }
+.eh-bar, .eh-move, .eh-edge, .eh-corner { transition: opacity .12s; }
+.busy .eh-bar { opacity: 0; pointer-events: none; }
+.a-move .eh-edge, .a-move .eh-corner, .a-move .eh-rot { opacity: 0; }
+.a-rs .eh-move { opacity: 0; }
+.a-rt .eh-edge, .a-rt .eh-corner, .a-rt .eh-move:not(.eh-rot) { opacity: 0; }
 .eh-bar { position: absolute; display: flex; gap: 2px; padding: 4px; height: 48px; box-sizing: border-box; border-radius: 14px; background: #fff; box-shadow: 0 4px 16px rgba(15, 23, 42, .28); pointer-events: auto; }
 .eh-bar button { flex: 1 1 0; height: 40px; display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; color: #1a2e45; font-size: 19px; -webkit-tap-highlight-color: transparent; }
 .eh-bar button:active { background: #e2e8f0; }
