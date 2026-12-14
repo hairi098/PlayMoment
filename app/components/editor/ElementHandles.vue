@@ -49,7 +49,7 @@ function measure() {
   offset.value = Math.abs(ox) + Math.abs(oy) > 0.5 || Math.abs(rt) > 0.5 || !!(pe && (Number(pe.bw) > 0 || Number(pe.bh) > 0));
   const br = getComputedStyle(t.inner).borderRadius || "0px";
   const sc = props.scale || 1;
-  radius.value = br.replace(/(-?\d*\.?\d+)px/g, (_, n) => `${(parseFloat(n) * sc + 3).toFixed(1)}px`) || "6px";
+  radius.value = br.replace(/(-?\d*\.?\d+)px/g, (_, n) => `${(parseFloat(n) * sc + 2).toFixed(1)}px`) || "2px";
   const sc2 = props.scale || 1;
   const next = { x: r.left - cr.left, y: r.top - cr.top, w: r.width, h: r.height, cw: cr.width, ch: cr.height, rot: rt, fw: t.inner.offsetWidth * sc2, fh: t.inner.offsetHeight * sc2 };
   const o = box.value;
@@ -66,8 +66,9 @@ onMounted(() => {
 onBeforeUnmount(() => { clearInterval(timer); cancelAnimationFrame(raf); window.removeEventListener("resize", measureSoon); });
 watch(() => [props.id, props.scale, props.tick], () => { measure(); measureSoon(); });
 
-const BH = 48, MS = 44;
-const BW = computed(() => (props.actions ? (offset.value ? 136 : 92) : 0));
+const BH = 40, MS = 36; // tinggi bar aksi & diameter tombol geser/putar (px layar)
+const PAD = 2; // jarak bingkai dari tepi elemen (px layar), rapat seperti Canva
+const BW = computed(() => (props.actions ? (offset.value ? 124 : 84) : 0));
 const clamp = (v, a, b) => Math.min(Math.max(v, a), Math.max(a, b));
 const above = computed(() => !box.value || box.value.y - BH - 8 >= 4);
 const barStyle = computed(() => {
@@ -84,9 +85,9 @@ const moveStyle = computed(() => {
 });
 const frameStyle = computed(() => {
   const b = box.value; if (!b) return {};
-  if (!b.rot) return { left: `${b.x - 3}px`, top: `${b.y - 3}px`, width: `${b.w + 6}px`, height: `${b.h + 6}px`, borderRadius: radius.value };
+  if (!b.rot) return { left: `${b.x - PAD}px`, top: `${b.y - PAD}px`, width: `${b.w + PAD * 2}px`, height: `${b.h + PAD * 2}px`, borderRadius: radius.value };
   const cx = b.x + b.w / 2, cy = b.y + b.h / 2; // diputar mengikuti elemen (kotak aslinya, bukan kotak pembungkus miring)
-  return { left: `${cx - b.fw / 2 - 3}px`, top: `${cy - b.fh / 2 - 3}px`, width: `${b.fw + 6}px`, height: `${b.fh + 6}px`, borderRadius: radius.value, transform: `rotate(${b.rot}deg)` };
+  return { left: `${cx - b.fw / 2 - PAD}px`, top: `${cy - b.fh / 2 - PAD}px`, width: `${b.fw + PAD * 2}px`, height: `${b.fh + PAD * 2}px`, borderRadius: radius.value, transform: `rotate(${b.rot}deg)` };
 });
 const rotStyle = computed(() => {
   const b = box.value; if (!b) return {};
@@ -237,18 +238,18 @@ const clampN = (v, a, b) => Math.min(b, Math.max(a, v));
 const fdim = computed(() => {
   const b = box.value;
   if (!b) return { w: 0, h: 0 };
-  return b.rot ? { w: b.fw + 6, h: b.fh + 6 } : { w: b.w + 6, h: b.h + 6 };
+  return b.rot ? { w: b.fw + PAD * 2, h: b.fh + PAD * 2 } : { w: b.w + PAD * 2, h: b.h + PAD * 2 };
 });
 // bingkai pendek: titik sudut digeser keluar supaya tidak menumpuk dengan garis tepi
 const small = computed(() => fdim.value.h > 0 && fdim.value.h < 46);
 function edgeStyle(c) {
   const { w, h } = fdim.value;
   if (c === "t" || c === "b") {
-    const len = clampN(w - 40, 22, 56);
-    return { width: `${len}px`, height: "28px", left: `calc(50% - ${len / 2}px)`, [c === "t" ? "top" : "bottom"]: "-14px", "--pl": `${Math.min(28, len)}px` };
+    const len = clampN(w - 40, 24, 56);
+    return { width: `${len}px`, height: "28px", left: `calc(50% - ${len / 2}px)`, [c === "t" ? "top" : "bottom"]: "-14px", "--pl": `${Math.min(20, len)}px` };
   }
-  const len = clampN(h - 40, 22, 56);
-  return { height: `${len}px`, width: "28px", top: `calc(50% - ${len / 2}px)`, [c === "l" ? "left" : "right"]: "-14px", "--pl": `${Math.min(28, len)}px` };
+  const len = clampN(h - 40, 24, 56);
+  return { height: `${len}px`, width: "28px", top: `calc(50% - ${len / 2}px)`, [c === "l" ? "left" : "right"]: "-14px", "--pl": `${Math.min(20, len)}px` };
 }
 
 let rs = null;
@@ -410,30 +411,32 @@ function resetPos() {
 </template>
 
 <style scoped>
-.eh-root { position: absolute; inset: 0; z-index: 20; pointer-events: none; }
-.eh-frame { position: absolute; border: 1.5px solid #7c3aed; pointer-events: none; }
+/* Tampilan ala Canva: garis tipis ungu, titik sudut putih kecil, handle sisi berbentuk pil kecil, toolbar kompak */
+.eh-root { --eh: #8b3dff; position: absolute; inset: 0; z-index: 20; pointer-events: none; }
+.eh-frame { position: absolute; border: 1.5px solid var(--eh); box-shadow: 0 0 0 1px rgba(255, 255, 255, .45); pointer-events: none; }
 .eh-edge { position: absolute; display: flex; align-items: center; justify-content: center; pointer-events: auto; touch-action: none; z-index: 2; }
-.eh-edge i { display: block; box-sizing: border-box; background: #fff; border: 2px solid #7c3aed; box-shadow: 0 1px 4px rgba(15, 23, 42, .35); border-radius: 999px; }
+.eh-edge i { display: block; box-sizing: border-box; background: #fff; border: 1.5px solid var(--eh); box-shadow: 0 1px 3px rgba(15, 23, 42, .28); border-radius: 999px; }
 .eh-edge.t, .eh-edge.b { cursor: ns-resize; }
-.eh-edge.t i, .eh-edge.b i { width: var(--pl, 26px); height: 10px; }
+.eh-edge.t i, .eh-edge.b i { width: var(--pl, 20px); height: 8px; }
 .eh-edge.l, .eh-edge.r { cursor: ew-resize; }
-.eh-edge.l i, .eh-edge.r i { width: 10px; height: var(--pl, 26px); }
-.eh-corner { position: absolute; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; pointer-events: auto; touch-action: none; }
-.eh-corner i { width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 2px solid #7c3aed; box-shadow: 0 1px 4px rgba(15, 23, 42, .35); }
-.eh-corner.tl { left: -16px; top: -16px; cursor: nwse-resize; }
-.eh-corner.tr { right: -16px; top: -16px; cursor: nesw-resize; }
-.eh-corner.bl { left: -16px; bottom: -16px; cursor: nesw-resize; }
-.eh-corner.br { right: -16px; bottom: -16px; cursor: nwse-resize; }
+.eh-edge.l i, .eh-edge.r i { width: 8px; height: var(--pl, 20px); }
+.eh-corner { position: absolute; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; pointer-events: auto; touch-action: none; }
+.eh-corner i { width: 12px; height: 12px; border-radius: 50%; background: #fff; border: 1.5px solid var(--eh); box-shadow: 0 1px 3px rgba(15, 23, 42, .3); }
+.eh-corner.tl { left: -18px; top: -18px; cursor: nwse-resize; }
+.eh-corner.tr { right: -18px; top: -18px; cursor: nesw-resize; }
+.eh-corner.bl { left: -18px; bottom: -18px; cursor: nesw-resize; }
+.eh-corner.br { right: -18px; bottom: -18px; cursor: nwse-resize; }
 .eh-frame.small .eh-corner.tl { left: -28px; top: -28px; }
 .eh-frame.small .eh-corner.tr { right: -28px; top: -28px; }
 .eh-frame.small .eh-corner.bl { left: -28px; bottom: -28px; }
 .eh-frame.small .eh-corner.br { right: -28px; bottom: -28px; }
-.eh-guide { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1.5px dashed #7c3aed; pointer-events: none; }
-.eh-bar { position: absolute; display: flex; gap: 2px; padding: 4px; height: 48px; box-sizing: border-box; border-radius: 14px; background: #fff; box-shadow: 0 4px 16px rgba(15, 23, 42, .28); pointer-events: auto; }
-.eh-bar button { flex: 1 1 0; height: 40px; display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; color: #1a2e45; font-size: 19px; -webkit-tap-highlight-color: transparent; }
-.eh-bar button:active { background: #e2e8f0; }
+.eh-guide { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1px solid #ff3d9a; pointer-events: none; }
+.eh-bar { position: absolute; display: flex; padding: 3px; height: 40px; box-sizing: border-box; border-radius: 12px; background: #fff; box-shadow: 0 2px 10px rgba(15, 23, 42, .2), 0 0 0 1px rgba(15, 23, 42, .06); pointer-events: auto; }
+.eh-bar button { position: relative; flex: 1 1 0; height: 34px; display: inline-flex; align-items: center; justify-content: center; border-radius: 9px; color: #334155; font-size: 18px; -webkit-tap-highlight-color: transparent; }
+.eh-bar button + button::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 1px; background: #e5e7eb; }
+.eh-bar button:active { background: #f1f5f9; }
 .eh-bar button.danger { color: #dc2626; }
-.eh-move { position: absolute; width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: #fff; color: #1a2e45; font-size: 21px; box-shadow: 0 4px 16px rgba(15, 23, 42, .28); pointer-events: auto; touch-action: none; cursor: grab; -webkit-tap-highlight-color: transparent; }
+.eh-move { position: absolute; width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: #fff; color: #334155; font-size: 18px; box-shadow: 0 2px 10px rgba(15, 23, 42, .2), 0 0 0 1px rgba(15, 23, 42, .06); pointer-events: auto; touch-action: none; cursor: grab; -webkit-tap-highlight-color: transparent; }
 .eh-rot { cursor: grab; }
-.eh-move:active { cursor: grabbing; background: #ede9fe; color: #6d28d9; }
+.eh-move:active { cursor: grabbing; background: #f3e8ff; color: #7e22ce; }
 </style>
