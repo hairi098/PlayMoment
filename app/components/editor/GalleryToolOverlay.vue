@@ -347,7 +347,7 @@ useTapOutside(canvasBox, deselect, { ignore: props.designer ? ".ps-layer" : "" }
 .go-canvas { flex: 1 1 auto; min-height: 0; display: flex; overflow: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .go-stagewrap { position: relative; flex-shrink: 0; margin: auto; border-radius: 16px; box-shadow: 0 6px 24px rgba(15, 23, 42, .18); background: #fff; }
 .go-clip { position: absolute; inset: 0; border-radius: 16px; overflow: hidden; }
-.go-sheet { flex: 0 1 auto; background: #fff; border-top: 1px solid #e2e8f0; padding: 4px 10px calc(4px + env(safe-area-inset-bottom, 0px)); max-height: 46%; overflow-y: auto; }
+.go-sheet { flex: 0 1 auto; background: #fff; border: 0; border-radius: 24px; box-shadow: 0 4px 22px rgba(15, 23, 42, .14); margin: 0 8px calc(8px + env(safe-area-inset-bottom, 0px)); padding: 10px 12px; max-height: 46%; overflow-x: hidden; overflow-y: auto; }
 .go-panel { display: flex; flex-direction: column; gap: 12px; min-height: 84px; max-height: 26dvh; overflow-y: auto; padding: 8px 2px 10px; }
 .go-hint { margin: 0; font-size: 12px; line-height: 1.45; color: #64748b; }
 .go-row { display: flex; gap: 8px; }

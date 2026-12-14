@@ -133,7 +133,8 @@ const handleTick = computed(() => `${props.el.text}|${props.el.size}|${props.el.
 .tx-canvas { flex: 1 1 auto; min-height: 0; display: flex; overflow: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .tx-stagewrap { position: relative; flex-shrink: 0; margin: auto; border-radius: 16px; box-shadow: 0 6px 24px rgba(15, 23, 42, .18); background: #fff; }
 .tx-clip { position: absolute; inset: 0; border-radius: 16px; overflow: hidden; }
-.tx-sheet { flex: 0 0 auto; background: #fff; border-top: 1px solid #e2e8f0; padding: 4px 10px calc(4px + env(safe-area-inset-bottom, 0px)); max-height: 42dvh; overflow-y: auto; }
+/* bar alat = kartu mengambang, lengkung di semua sudut, tanpa garis pemisah */
+.tx-sheet { flex: 0 1 auto; background: #fff; border: 0; border-radius: 24px; box-shadow: 0 4px 22px rgba(15, 23, 42, .14); margin: 0 8px calc(8px + env(safe-area-inset-bottom, 0px)); padding: 10px 12px; max-height: 42dvh; overflow-x: hidden; overflow-y: auto; }
 .tx-done { flex: 0 0 auto; height: 38px; padding: 0 16px 0 12px; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; background: #0f766e; border: 0; color: #fff; font-size: 14px; font-weight: 700; -webkit-tap-highlight-color: transparent; }
 .tx-done:active { background: #115e59; }
 .tx-done :deep(svg) { width: 18px; height: 18px; }

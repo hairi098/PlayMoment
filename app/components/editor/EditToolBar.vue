@@ -55,7 +55,7 @@ onMounted(() => nextTick(() => revealNeighbors(false)));
 <style scoped>
 .etb {
   position: relative; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
-  width: 100%; padding: 8px 4px 4px; border-top: 1px solid #e2e8f0; box-sizing: border-box;
+  width: 100%; padding: 8px 4px 4px; box-sizing: border-box;
   -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent 100%);
           mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent 100%);
 }
