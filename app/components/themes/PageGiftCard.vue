@@ -1,88 +1,114 @@
 <script setup>
 // components/themes/PageGiftCard.vue
-// Kartu gift bergaya kartu bank premium (chip emas, logo, nomor rekening, atas nama).
-// Semua teks & logo bisa diedit lewat modal editor. Tamu bisa menyalin nomor rekening dengan satu ketukan.
+// KARTU GIFT (rekening bank / e-wallet) — tampilan. Susunan: bank (atas) · chip + logo · nomor · atas nama.
+// Tiap bagian = elemen sendiri: punya data-gc (logo | chip | bank | number | holder), bisa digeser & DIPUTAR sendiri-sendiri (el.parts[bagian] = { dx, dy, rot })
+// dan bergaya sendiri (…Font · …Size · …Color, logoShape · logoSize, chipSize). Saat `parts` = true (editor gift) tiap bagian diberi data-eid
+// "<idKartu>:<bagian>" supaya ElementHandles bisa memilih & menggesernya. Ketukan dibaca PageStage (onGiftTap) lewat data-gc.
+// `editing` = id bagian teks yang sedang diketik langsung di halaman (lihat GiftPartText).
+// Penanda "bisa diedit" (garis putus-putus biru yang berkedip 5 detik + biru saat disentuh) SAMA dengan elemen lain di PageStage.
 import { computed, ref, onBeforeUnmount } from "vue";
 import { safeUrl } from "~/utils/page-defaults";
+import { ensureFontValue } from "~/utils/page-fonts";
+import GiftChip from "~/components/themes/GiftChip.vue";
+import GiftPartText from "~/components/themes/GiftPartText.vue";
 
 const props = defineProps({
   el: { type: Object, required: true },
-  editable: { type: Boolean, default: false }
+  editable: { type: Boolean, default: false },
+  parts: { type: Boolean, default: false }, // true = bagian bisa dipilih & digeser (editor gift)
+  editing: { type: String, default: "" } // id bagian teks yang sedang diketik ("<idKartu>:bank" …), kosong = tidak ada
 });
 
-// text = warna teks, bg = latar kartu, tag = warna label "Salin"
-const STYLES = {
-  silver: { text: "#1f2937", bg: "linear-gradient(135deg,#ffffff 0%,#eceef1 30%,#c9ced4 62%,#f5f6f7 100%)", tag: "#475569" },
-  gold: { text: "#3b2a0a", bg: "linear-gradient(135deg,#f8ebbd 0%,#dcb860 32%,#f4de9f 62%,#b8903d 100%)", tag: "#5b4210" },
-  dark: { text: "#f8fafc", bg: "linear-gradient(135deg,#334155 0%,#1e293b 45%,#0b1220 100%)", tag: "#cbd5e1" },
-  rose: { text: "#4a1d2a", bg: "linear-gradient(135deg,#fde4ea 0%,#efb0bf 40%,#f9d3dc 70%,#e29bad 100%)", tag: "#7a2f45" }
-};
-const st = computed(() => STYLES[props.el.style] || STYLES.silver);
-
-const cardStyle = computed(() => ({ background: st.value.bg, color: st.value.text }));
+const BASE = { bank: 13, number: 17, holder: 14 };
+const MAX = { bank: 40, number: 40, holder: 60 };
+const PH = { bank: "Nama bank", number: "Nomor rekening", holder: "Atas nama" };
 const logo = computed(() => safeUrl(props.el.logo));
+const style = computed(() => (["silver", "gold", "dark", "rose"].includes(props.el.style) ? props.el.style : "silver"));
+const showCopy = computed(() => !props.editable && props.el.showCopy !== false && String(props.el.number || "").trim() !== "");
+
+const pid = (k) => (props.parts ? `${props.el.id}:${k}` : undefined);
+const isEditing = (k) => props.parts && props.editing === `${props.el.id}:${k}`;
+// posisi geser (translate) + putaran (rotate): dua properti terpisah, tidak bentrok dengan animasi masuk
+const pos = (k) => {
+  const p = props.el.parts?.[k];
+  const dx = Number(p?.dx) || 0, dy = Number(p?.dy) || 0, rot = Number(p?.rot) || 0;
+  return { ...(dx || dy ? { translate: `${dx}px ${dy}px` } : {}), ...(rot ? { rotate: `${rot}deg` } : {}) };
+};
+function tstyle(f) {
+  const font = props.el[f + "Font"];
+  if (font) ensureFontValue(font, false);
+  const size = Number(props.el[f + "Size"]) || BASE[f];
+  const color = props.el[f + "Color"];
+  return { ...(font ? { fontFamily: font } : {}), fontSize: `${size}px`, ...(color ? { color } : {}), ...pos(f) };
+}
+
+// ── logo bank: bentuk sama seperti foto di halaman lain (lingkaran · lengkung · kotak) ──
+const shape = computed(() => (["rounded", "rect", "circle", "arch"].includes(props.el.logoShape) ? props.el.logoShape : "rounded"));
+const circle = computed(() => shape.value === "circle");
+const logoH = computed(() => Math.round(46 * ((Number(props.el.logoSize) || 100) / 100)));
+const logoRadius = computed(() => ({ circle: "50%", arch: "999px 999px 0 0", rect: "2px", rounded: "8px" }[shape.value]));
+const logoStyle = computed(() => ({ height: `${logoH.value}px`, ...(circle.value ? { width: `${logoH.value}px` } : {}), borderRadius: logoRadius.value, ...pos("logo") }));
+// logo kosong (khusus editor): kotak "No image" seukuran logo (rasio 1,85 sama dengan crop logo)
+const emptyStyle = computed(() => ({ height: `${logoH.value}px`, width: `${circle.value ? logoH.value : Math.round(logoH.value * 1.85)}px`, borderRadius: logoRadius.value, ...pos("logo") }));
+const chipW = computed(() => Math.min(110, Math.max(30, Number(props.el.chipSize) || 66)));
 
 const copied = ref(false);
-let t = null;
-async function copy() {
-  if (props.editable) return;
-  const text = String(props.el.number ?? "").replace(/\s+/g, "");
-  if (!text) return;
-  try {
-    await navigator.clipboard.writeText(text);
-  } catch {
-    // cadangan untuk browser yang menolak Clipboard API
-    const ta = document.createElement("textarea");
-    ta.value = text;
-    ta.style.cssText = "position:fixed;opacity:0;top:0;left:0";
-    document.body.appendChild(ta);
-    ta.select();
-    try { document.execCommand("copy"); } catch { /* abaikan */ }
-    ta.remove();
-  }
+let t = 0;
+function onCopy(e) {
+  e.stopPropagation();
+  try { navigator.clipboard?.writeText(String(props.el.number || "").replace(/\s+/g, "")); } catch { /* abaikan */ }
   copied.value = true;
   clearTimeout(t);
-  t = setTimeout(() => { copied.value = false; }, 1800);
+  t = setTimeout(() => { copied.value = false; }, 1600);
 }
 onBeforeUnmount(() => clearTimeout(t));
 </script>
 
 <template>
-  <div class="gc-card" :class="{ editable }" :style="cardStyle">
-    <div class="gc-shine" aria-hidden="true" />
-    <div class="gc-bank">{{ el.bank }}</div>
-    <div class="gc-top">
-      <span class="gc-chip" aria-hidden="true"><i /><i /><i /><i /></span>
-      <span class="gc-logo">
-        <img v-if="logo" :src="logo" alt="" draggable="false" @error="$event.target.style.display = 'none'" />
-        <b v-else>{{ el.bank }}</b>
-      </span>
+  <div class="gc" :class="`s-${style}`">
+    <GiftPartText class="gc-bank gc-p" field="bank" :el="el" :placeholder="PH.bank" :editable="editable" :editing="isEditing('bank')" :eid="pid('bank')" :max="MAX.bank" :style="tstyle('bank')" />
+
+    <div class="gc-row">
+      <div class="gc-chipw" :class="{ ed: editable }" data-gc="chip" :data-eid="pid('chip')" data-etype="giftpart" :style="pos('chip')"><GiftChip :width="chipW" /></div>
+      <div v-if="logo" class="gc-logo gc-p" :class="{ ed: editable }" data-gc="logo" :data-eid="pid('logo')" data-etype="giftpart" :style="logoStyle"><img :src="logo" alt="" draggable="false" :style="{ objectFit: circle ? 'cover' : 'contain' }" /></div>
+      <div v-else-if="editable" class="gc-logo empty gc-p ed" :class="{ round: circle }" data-gc="logo" :data-eid="pid('logo')" data-etype="giftpart" :style="emptyStyle">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="8.5" cy="8.5" r="1.5" /><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21" /></svg>
+        <span v-if="!circle">No image</span>
+      </div>
     </div>
-    <div class="gc-number">{{ el.number }}</div>
-    <div class="gc-foot">
-      <span class="gc-holder">{{ el.holder }}</span>
-      <button v-if="el.showCopy !== false && !editable" type="button" class="gc-copy" :style="{ color: st.tag, borderColor: st.tag }" @click.stop="copy">
-        {{ copied ? "Tersalin ✓" : "Salin" }}
-      </button>
+
+    <div class="gc-bot">
+      <GiftPartText class="gc-num gc-p" field="number" :el="el" :placeholder="PH.number" :editable="editable" :editing="isEditing('number')" :eid="pid('number')" :max="MAX.number" :style="tstyle('number')" />
+      <GiftPartText class="gc-holder gc-p" field="holder" :el="el" :placeholder="PH.holder" :editable="editable" :editing="isEditing('holder')" :eid="pid('holder')" :max="MAX.holder" :style="tstyle('holder')" />
+      <button v-if="showCopy" type="button" class="gc-copy" @click="onCopy">{{ copied ? "Tersalin ✓" : "Salin" }}</button>
     </div>
   </div>
 </template>
 
 <style scoped>
-.gc-card { position: relative; overflow: hidden; width: 100%; box-sizing: border-box; border-radius: 18px; padding: 14px 16px 14px; text-align: left; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18), inset 0 0 0 1px rgba(255, 255, 255, 0.5); font-family: 'Work Sans', sans-serif; }
-.gc-card.editable { pointer-events: none; }
-.gc-shine { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(115deg, rgba(255, 255, 255, 0) 30%, rgba(255, 255, 255, 0.45) 46%, rgba(255, 255, 255, 0) 60%); }
-.gc-bank { position: relative; font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; font-family: 'Courier New', ui-monospace, monospace; }
-.gc-top { position: relative; display: flex; align-items: center; justify-content: space-between; margin-top: 10px; }
-.gc-chip { position: relative; width: 46px; height: 34px; border-radius: 7px; background: linear-gradient(135deg, #f1d98a 0%, #c9993a 45%, #f4df9a 70%, #b98a2c 100%); box-shadow: inset 0 0 0 1px rgba(120, 80, 10, 0.45); display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 0; overflow: hidden; }
-.gc-chip i { border: 0 solid rgba(120, 80, 10, 0.4); border-width: 0 1px 1px 0; }
-.gc-chip i:nth-child(2n) { border-right-width: 0; }
-.gc-chip i:nth-child(n + 3) { border-bottom-width: 0; }
-.gc-logo { display: flex; align-items: center; justify-content: center; min-width: 72px; max-width: 46%; height: 42px; padding: 4px 10px; box-sizing: border-box; border-radius: 8px; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2); }
-.gc-logo img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
-.gc-logo b { font-size: 13px; color: #1f2937; text-align: center; line-height: 1.1; word-break: break-word; }
-.gc-number { position: relative; margin-top: 12px; font-size: 18px; font-weight: 700; letter-spacing: 0.04em; word-break: break-all; }
-.gc-foot { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; }
-.gc-holder { font-size: 12px; font-family: 'Courier New', ui-monospace, monospace; min-width: 0; word-break: break-word; }
-.gc-copy { flex-shrink: 0; font: 600 11px 'Work Sans', sans-serif; background: rgba(255, 255, 255, 0.55); border: 1px solid; border-radius: 999px; padding: 4px 11px; cursor: pointer; }
+.gc { box-sizing: border-box; width: 100%; min-height: 190px; padding: 16px 18px; border-radius: 24px; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; text-align: left; box-shadow: 0 8px 22px rgba(15, 23, 42, .22), inset 0 0 0 1px rgba(255, 255, 255, .35); }
+.gc.s-silver { background: linear-gradient(135deg, #f1f5f9 0%, #cbd5e1 55%, #e5eaf0 100%); color: #1f2937; }
+.gc.s-gold { background: linear-gradient(135deg, #f6e7b4 0%, #c9a24d 55%, #ecd793 100%); color: #3d2b0f; }
+.gc.s-dark { background: linear-gradient(135deg, #3b4350 0%, #111827 100%); color: #f3f4f6; }
+.gc.s-rose { background: linear-gradient(135deg, #fbe3e8 0%, #e8a0b0 55%, #f6cdd6 100%); color: #5b2333; }
+.gc-p { box-sizing: border-box; }
+.gc-bank { min-width: 0; font-weight: 500; letter-spacing: .04em; line-height: 1.3; overflow-wrap: anywhere; }
+.gc-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.gc-chipw { display: flex; flex: none; }
+.gc-logo { flex: none; display: inline-flex; align-items: center; justify-content: center; overflow: hidden; }
+.gc-logo img { height: 100%; width: auto; max-width: 100%; display: block; }
+/* logo kosong = "No image" (abu-abu polos, seperti kotak foto kosong) */
+.gc-logo.empty { flex-direction: column; gap: 2px; background: rgba(0, 0, 0, .08); color: rgba(0, 0, 0, .45); font: 600 9px/1 sans-serif; letter-spacing: .02em; }
+.gc.s-dark .gc-logo.empty { background: rgba(255, 255, 255, .12); color: rgba(255, 255, 255, .55); }
+.gc-bot { display: flex; flex-direction: column; gap: 2px; }
+.gc-num { min-width: 0; font-weight: 800; letter-spacing: .03em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.gc-holder { min-width: 0; font-weight: 400; overflow-wrap: anywhere; }
+.gc-copy { align-self: flex-end; margin-top: 6px; min-height: 30px; padding: 0 14px; border-radius: 999px; border: 1px solid currentColor; background: rgba(255, 255, 255, .25); color: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+/* penanda "bisa diedit" — SAMA dengan elemen lain di PageStage: garis putus-putus transparan, biru saat disentuh, dan biru berkedip 5 detik pertama (.ps-stage.hint) */
+.ed { cursor: pointer; border-radius: 4px; outline: 1px dashed transparent; outline-offset: 2px; transition: outline-color .15s; }
+.ed:hover { outline-color: rgba(47, 198, 218, .9); }
+:global(.ps-stage.hint .gc .ed) { outline-color: rgba(47, 198, 218, .9); }
+/* sedang diketik langsung di halaman */
+.ed.typing { cursor: text; outline-style: solid; outline-color: rgba(47, 198, 218, .9); outline-offset: 3px; min-width: 1em; caret-color: currentColor; -webkit-user-select: text; user-select: text; white-space: pre-wrap; }
+.ed.typing:empty::before { content: attr(data-placeholder); opacity: .45; pointer-events: none; }
 </style>

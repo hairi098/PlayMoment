@@ -1,64 +1,138 @@
 <script setup>
 // components/editor/ButtonTargetField.vue
-// "Tujuan tombol": pilih Lanjut / Maps / Instagram / WhatsApp / Simpan Tanggal / Link — kolom isiannya menyesuaikan.
-// Mengubah langsung objek `draft` milik modal edit (action, url, sdTitle, sdStart, sdEnd, sdPlace, sdNote).
+// Pilihan + isian TUJUAN tombol (Lanjut / Maps / Instagram / WhatsApp / Simpan Tanggal / Link).
+// Props: draft (objek reaktif: action, url, sdTitle, sdStart, sdEnd, sdPlace, sdNote — ditulis langsung), locked (tujuan terikat data undangan → jenis tidak bisa diganti).
+// Pilihan jenis = kisi kartu 3 kolom (tidak ada geser samping / teks terpotong); isian menyesuaikan jenis, lengkap dengan petunjuk & peringatan format.
+import { computed } from "vue";
 import { BTN_TARGETS } from "~/utils/page-defaults";
 
 const props = defineProps({
   draft: { type: Object, required: true },
-  locked: { type: Boolean, default: false } // tujuan dikunci tema (terikat data undangan): hanya isiannya yang bisa diubah
+  locked: { type: Boolean, default: false }
 });
-function setKind(k) {
-  if (props.locked || props.draft.action === k) return;
-  props.draft.action = k;
-  props.draft.url = ""; // isian tujuan lama tidak cocok untuk jenis baru
+
+const INFO = {
+  next: { title: "Buka halaman berikutnya", hint: "Tombol membawa tamu ke halaman selanjutnya. Tidak ada yang perlu diisi." },
+  maps: { title: "Link Google Maps", hint: "Tempel link lokasi dari Google Maps (tombol Bagikan → Salin link).", ph: "https://maps.app.goo.gl/…", icon: "i-lucide-map-pin", type: "url" },
+  ig: { title: "Akun Instagram", hint: "Cukup username, atau tempel link profilnya.", ph: "username", icon: "i-lucide-at-sign", type: "text" },
+  wa: { title: "Nomor WhatsApp", hint: "Tamu akan diarahkan ke chat dengan nomor ini. Awali dengan 08… atau 62…", ph: "mis. 0812xxxx", icon: "i-lucide-phone", type: "tel" },
+  link: { title: "Alamat link", hint: "Hanya link yang diawali http:// atau https://.", ph: "https://…", icon: "i-lucide-link", type: "url" },
+  savedate: { title: "Detail acara", hint: "Tamu menyimpan acara ini ke Google Kalender dengan satu ketukan." }
+};
+
+const info = computed(() => INFO[props.draft.action] || INFO.next);
+const showUrl = computed(() => ["maps", "ig", "wa", "link"].includes(props.draft.action));
+
+// peringatan format (tidak memblokir Simpan, hanya memberi tahu)
+const warn = computed(() => {
+  const v = String(props.draft.url ?? "").trim();
+  if (!v) return "";
+  const a = props.draft.action;
+  if (a === "wa" && !/^\+?[\d\s\-()]{8,}$/.test(v)) return "Nomor WhatsApp hanya berisi angka (minimal 8 digit).";
+  if ((a === "maps" || a === "link") && !/^https?:\/\//i.test(v)) return "Link harus diawali http:// atau https://";
+  return "";
+});
+const needStart = computed(() => props.draft.action === "savedate" && !props.draft.sdStart);
+
+function pick(v) {
+  if (props.locked) return;
+  props.draft.action = v;
 }
 </script>
 
 <template>
-  <div class="bt">
-    <div v-if="!locked" class="bt-chips" role="radiogroup" aria-label="Tujuan tombol">
-      <button v-for="t in BTN_TARGETS" :key="t.value" type="button" role="radio" class="bt-chip" :class="{ on: draft.action === t.value }" :aria-checked="draft.action === t.value" @click="setKind(t.value)">
-        <UIcon :name="t.icon" /><span>{{ t.label }}</span>
+  <div class="btf">
+    <p class="btf-lbl">Jenis tujuan</p>
+    <div class="btf-grid" role="radiogroup" aria-label="Jenis tujuan tombol">
+      <button
+        v-for="t in BTN_TARGETS"
+        :key="t.value"
+        type="button"
+        role="radio"
+        class="btf-tile"
+        :class="{ on: draft.action === t.value }"
+        :aria-checked="draft.action === t.value"
+        :disabled="locked && draft.action !== t.value"
+        @click="pick(t.value)"
+      >
+        <UIcon :name="t.icon" class="btf-ico" />
+        <span class="btf-name">{{ t.label }}</span>
       </button>
     </div>
 
-    <template v-if="draft.action === 'maps'">
-      <input v-model="draft.url" type="text" class="bt-input" placeholder="Link Google Maps, atau nama tempat / alamat" maxlength="300" />
-      <p class="bt-hint">Tamu langsung dibawa ke Google Maps. Boleh tempel link (maps.app.goo.gl/…) atau cukup ketik nama tempat.</p>
-    </template>
-    <template v-else-if="draft.action === 'ig'">
-      <input v-model="draft.url" type="text" class="bt-input" placeholder="Username Instagram, mis. @namakamu" maxlength="60" />
-    </template>
-    <template v-else-if="draft.action === 'wa'">
-      <input v-model="draft.url" type="tel" class="bt-input" placeholder="Nomor WhatsApp, mis. 0812xxxx" />
-    </template>
-    <template v-else-if="draft.action === 'link'">
-      <input v-model="draft.url" type="url" class="bt-input" placeholder="https://…" />
-    </template>
-    <template v-else-if="draft.action === 'savedate'">
-      <input v-model="draft.sdTitle" type="text" class="bt-input" placeholder="Judul acara (kosong = teks tombol)" maxlength="120" />
-      <label class="bt-lbl">Mulai</label>
-      <input v-model="draft.sdStart" type="datetime-local" class="bt-input" />
-      <label class="bt-lbl">Selesai <span>(opsional, default 2 jam)</span></label>
-      <input v-model="draft.sdEnd" type="datetime-local" class="bt-input" />
-      <input v-model="draft.sdPlace" type="text" class="bt-input" placeholder="Lokasi acara" maxlength="200" />
-      <input v-model="draft.sdNote" type="text" class="bt-input" placeholder="Catatan (opsional)" maxlength="300" />
-      <p class="bt-hint">Tamu menekan tombol → acara ini otomatis siap disimpan ke Google Kalender mereka. Tombol baru tampil di undangan bila tanggal mulai sudah diisi.</p>
-    </template>
-    <p v-else class="bt-hint">Tombol membawa tamu ke halaman berikutnya.</p>
+    <p v-if="locked" class="btf-lock"><UIcon name="i-lucide-lock" /> Tujuan ini terhubung ke data undangan — jenisnya tetap, hanya isinya yang bisa diubah.</p>
+
+    <div class="btf-card">
+      <p class="btf-title">{{ info.title }}</p>
+
+      <template v-if="showUrl">
+        <label class="btf-field" :class="{ bad: warn }">
+          <UIcon :name="info.icon" class="btf-fico" />
+          <input v-model="draft.url" :type="info.type" :inputmode="draft.action === 'wa' ? 'tel' : undefined" :placeholder="info.ph" autocomplete="off" autocapitalize="off" spellcheck="false" />
+        </label>
+        <p v-if="warn" class="btf-warn"><UIcon name="i-lucide-circle-alert" /> {{ warn }}</p>
+        <p v-else class="btf-hint">{{ info.hint }}</p>
+      </template>
+
+      <template v-else-if="draft.action === 'savedate'">
+        <label class="btf-fl">Nama acara
+          <input v-model="draft.sdTitle" class="btf-in" type="text" placeholder="mis. Pernikahan Anindya & Raka" />
+        </label>
+        <div class="btf-two">
+          <label class="btf-fl">Mulai <b>*</b>
+            <input v-model="draft.sdStart" class="btf-in" :class="{ bad: needStart }" type="datetime-local" />
+          </label>
+          <label class="btf-fl">Selesai
+            <input v-model="draft.sdEnd" class="btf-in" type="datetime-local" />
+          </label>
+        </div>
+        <p v-if="needStart" class="btf-warn"><UIcon name="i-lucide-circle-alert" /> Waktu mulai wajib diisi agar tombol berfungsi.</p>
+        <p v-else class="btf-hint">Selesai dikosongkan = otomatis 2 jam setelah mulai.</p>
+        <label class="btf-fl">Tempat
+          <input v-model="draft.sdPlace" class="btf-in" type="text" placeholder="mis. Gedung Serbaguna, Banjarbaru" />
+        </label>
+        <label class="btf-fl">Catatan
+          <textarea v-model="draft.sdNote" class="btf-in" rows="2" placeholder="Opsional"></textarea>
+        </label>
+      </template>
+
+      <p v-else class="btf-hint">{{ info.hint }}</p>
+    </div>
   </div>
 </template>
 
 <style scoped>
-.bt { display: flex; flex-direction: column; gap: 8px; width: 100%; }
-.bt-chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
-.bt-chips::-webkit-scrollbar { display: none; }
-.bt-chip { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 0 12px; border-radius: 999px; border: 1px solid #cbd5e1; background: #fff; color: #475569; font-size: 13px; font-weight: 600; -webkit-tap-highlight-color: transparent; }
-.bt-chip.on { background: #ccfbf1; border-color: #0f766e; color: #0f766e; }
-.bt-input { width: 100%; height: 38px; border: 1px solid #cbd5e1; border-radius: 10px; padding: 0 12px; font-size: 14px; background: #fff; color: #1a2e45; box-sizing: border-box; }
-@media (max-width: 640px) { .bt-input { font-size: 16px; } }
-.bt-lbl { font-size: 12px; font-weight: 700; color: #1a2e45; margin-bottom: -4px; }
-.bt-lbl span { font-weight: 400; color: #64748b; }
-.bt-hint { margin: 0; font-size: 12px; line-height: 1.4; color: #64748b; }
+.btf { display: flex; flex-direction: column; gap: 12px; color: #1a2e45; }
+.btf-lbl { margin: 0; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #64748b; }
+
+.btf-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.btf-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 64px; padding: 8px 4px; border-radius: 12px; border: 1.5px solid #e2e8f0; background: #fff; color: #475569; transition: border-color .12s, background .12s, color .12s, box-shadow .12s; }
+.btf-tile:active { transform: scale(.97); }
+.btf-tile.on { border-color: #0f766e; background: #f0fdfa; color: #0f766e; box-shadow: 0 0 0 3px rgba(15, 118, 110, .12); }
+.btf-tile:disabled { opacity: .4; }
+.btf-ico { width: 20px; height: 20px; }
+.btf-name { font-size: 12.5px; font-weight: 600; line-height: 1.15; text-align: center; }
+
+.btf-lock { display: flex; gap: 6px; align-items: flex-start; margin: 0; padding: 8px 10px; border-radius: 10px; background: #f1f5f9; color: #475569; font-size: 12px; line-height: 1.4; }
+
+.btf-card { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 14px; background: #f8fafc; border: 1px solid #e2e8f0; }
+.btf-title { margin: 0; font-size: 14px; font-weight: 700; color: #1a2e45; }
+.btf-hint { margin: 0; font-size: 12px; line-height: 1.45; color: #64748b; }
+.btf-warn { display: flex; gap: 6px; align-items: flex-start; margin: 0; font-size: 12px; line-height: 1.45; color: #dc2626; }
+
+.btf-field { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 14px; border-radius: 12px; border: 1.5px solid #cbd5e1; background: #fff; transition: border-color .12s, box-shadow .12s; }
+.btf-field:focus-within { border-color: #0f766e; box-shadow: 0 0 0 3px rgba(15, 118, 110, .15); }
+.btf-field.bad { border-color: #ef4444; }
+.btf-field.bad:focus-within { box-shadow: 0 0 0 3px rgba(239, 68, 68, .15); }
+.btf-fico { flex: none; width: 18px; height: 18px; color: #94a3b8; }
+.btf-field input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; font-size: 16px; color: #0f172a; }
+.btf-field input::placeholder, .btf-in::placeholder { color: #94a3b8; }
+
+.btf-fl { display: flex; flex-direction: column; gap: 5px; font-size: 12px; font-weight: 600; color: #475569; }
+.btf-fl b { color: #dc2626; }
+.btf-in { width: 100%; min-height: 46px; padding: 10px 12px; border-radius: 12px; border: 1.5px solid #cbd5e1; background: #fff; font-size: 16px; font-weight: 400; color: #0f172a; outline: 0; resize: none; transition: border-color .12s, box-shadow .12s; }
+.btf-in:focus { border-color: #0f766e; box-shadow: 0 0 0 3px rgba(15, 118, 110, .15); }
+.btf-in.bad { border-color: #ef4444; }
+.btf-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 380px) { .btf-two { grid-template-columns: 1fr; } }
 </style>

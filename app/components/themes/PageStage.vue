@@ -26,6 +26,7 @@ const props = defineProps({
   still: { type: Boolean, default: false }, // true = semua animasi dihentikan (dipakai saat mengetik teks langsung: tidak perlu menunggu animasi/delay)
   typing: { type: Boolean, default: true }, // dipakai bersama `inline`: false = teks terpilih tapi keyboard belum muncul
   inline: { type: String, default: "" }, // id elemen teks yang sedang diketik langsung di halaman (tanpa modal)
+  giftParts: { type: Boolean, default: false }, // true = tiap bagian kartu gift (bank · chip · logo · nomor · atas nama) bisa dipilih & digeser sendiri-sendiri (editor gift)
   thumb: { type: Boolean, default: false }, // true = tampilan mini (pemilih layout): peta digambar tiruan, tanpa iframe
   designer: { type: Boolean, default: false }, // true = dekorasi bisa diklik/digeser (mode desainer tema)
   grow: { type: Boolean, default: false }, // true = tinggi mengikuti isi (dipakai tampilan tamu mode scroll)
@@ -251,6 +252,12 @@ const photoStyle = (el) => ({ width: "100%", height: "100%", borderRadius: radiu
 // ── tombol ──
 // kartu gift boleh lebih sempit dari lebar penuh (el.w = persen) supaya tidak keluar dari lengkung panel
 const giftWrapStyle = (el) => ({ ...rsvpWrapStyle(el), ...(!bwOf(el) && Number(el.w) > 0 && Number(el.w) < 100 ? { width: `${el.w}%`, marginLeft: "auto", marginRight: "auto" } : {}) });
+// Kartu gift: ketuk LOGO → "gift:logo", ketuk TEKS → "gift:bank|number|holder" (dibaca dari data-gc di PageGiftCard), selain itu → kartu.
+function onGiftTap(el, e) {
+  const t = e.target instanceof Element ? e.target : null;
+  const part = t && !t.closest("button") ? t.closest("[data-gc]")?.dataset.gc || "" : "";
+  emit("edit", el.id, part ? `gift:${part}` : undefined);
+}
 // posisi geser (ElementHandles): offset dx/dy dalam px koordinat halaman. Pakai properti `translate` (terpisah dari `transform` milik animasi masuk)
 const posStyle = (el) => ({
   ...(Number(el.dx) || Number(el.dy) ? { translate: `${Number(el.dx) || 0}px ${Number(el.dy) || 0}px` } : {}),
@@ -396,8 +403,8 @@ const showBtn = (el) => props.editable || el.action === "next" || !!buttonHref(e
             <PageCountdown :el="el" :editable="editable" />
           </div>
           <div v-else-if="el.type === 'giftcard'" class="ps-box" :data-eid="el.id" :data-etype="el.type" :data-locked="el.locked ? '1' : null" :class="[{ editable }, animCls(el)]" :style="giftWrapStyle(el)"
-            @click="editable && emit('edit', el.id)">
-            <PageGiftCard :el="el" :editable="editable" />
+            @click="editable && onGiftTap(el, $event)">
+            <PageGiftCard :el="el" :editable="editable" :parts="giftParts && editable" :editing="editable ? inline : ''" />
           </div>
           <div v-else-if="el.type === 'map'" class="ps-box" :data-eid="el.id" :data-etype="el.type" :data-locked="el.locked ? '1' : null" :class="[{ editable }, animCls(el)]" :style="rsvpWrapStyle(el)"
             @click="editable && emit('edit', el.id)">

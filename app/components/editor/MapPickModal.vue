@@ -1,7 +1,7 @@
 <script setup>
 // components/editor/MapPickModal.vue
 // Modal pengaturan LOKASI peta (Leaflet): cari tempat / alamat / koordinat / link Google Maps, ketuk peta, atau geser pin. Alamat & koordinat terisi otomatis.
-// Bentuk, ukuran (zoom & tinggi), dan animasi peta ada di bar alat bawah (ElementToolSheet).
+// Bentuk, ukuran (zoom & tinggi), dan animasi peta ada di bar alat bawah (tools/MapToolSheet).
 // Perubahan baru ditulis ke elemen peta saat "Pakai lokasi ini" ditekan; "Batal" / klik luar = tidak ada yang berubah.
 import { ref, watch } from "vue";
 import MapPicker from "~/components/editor/MapPicker.vue";

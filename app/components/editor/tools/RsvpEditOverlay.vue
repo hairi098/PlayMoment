@@ -1,0 +1,42 @@
+<script setup>
+// components/editor/tools/RsvpEditOverlay.vue
+// Edit RSVP langsung di halaman: bar alat Teks · Tampilan · Opsi · (desainer: Warna) · Animasi.
+// Sebelum selesai / pindah: teks tombol kosong → "Kirim RSVP"; mode "tombol dulu" tanpa teks pembuka → "Konfirmasi Kehadiran".
+import { ref, computed, watch, onBeforeUnmount } from "vue";
+import { PAGE_STAGE } from "~/utils/page-defaults";
+import ElementEditShell from "~/components/editor/tools/ElementEditShell.vue";
+import RsvpToolSheet from "~/components/editor/tools/RsvpToolSheet.vue";
+
+const props = defineProps({
+  page: { type: Object, required: true },
+  el: { type: Object, required: true }, // RSVP yang sedang diedit (objek reaktif di store)
+  data: { type: Object, default: () => ({}) },
+  designer: { type: Boolean, default: false },
+  stageHeight: { type: Number, default: PAGE_STAGE.height }
+});
+const emit = defineEmits(["close", "edit", "delete", "duplicate"]);
+
+const tool = ref("");
+const picked = ref(true);
+watch(() => props.el, (_n, old) => { finish(old); tool.value = ""; });
+watch(tool, (v) => { if (v) picked.value = true; });
+
+function finish(e = props.el) {
+  if (!e) return;
+  if (!String(e.label ?? "").trim()) e.label = "Kirim RSVP";
+  if (e.display === "button" && !String(e.openLabel ?? "").trim()) e.openLabel = "Konfirmasi Kehadiran";
+}
+onBeforeUnmount(() => finish());
+function deselect() { document.activeElement?.blur?.(); finish(); }
+function done() { document.activeElement?.blur?.(); finish(); emit("close"); }
+const tick = computed(() => `${tool.value}`);
+</script>
+
+<template>
+  <ElementEditShell v-model:picked="picked" name="RSVP" :page="page" :el="el" :data="data" :designer="designer" :stage-height="stageHeight" :tick="tick"
+    @close="emit('close')" @edit="(id, part) => emit('edit', id, part)" @delete="emit('delete')" @duplicate="emit('duplicate')" @deselect="deselect" @done="done">
+    <template #sheet>
+      <RsvpToolSheet v-model:tool="tool" :el="el" :designer="designer" />
+    </template>
+  </ElementEditShell>
+</template>

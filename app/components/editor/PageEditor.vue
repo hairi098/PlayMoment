@@ -434,10 +434,15 @@ function endGo() { gedit.value = null; arrange.value = null; selectedId.value = 
 function delGo() { delById(gedit.value?.id); }
 const oedit = ref(null);
 const oEl = computed(() => (oedit.value ? page.value?.elements.find((e) => e.id === oedit.value) || null : null));
-const OVERLAY_TYPES = ["image", "button", "countdown", "map", "rsvp"];
-const overlayOk = (el, part) => !part && compactMq.value && !!el && OVERLAY_TYPES.includes(el.type);
+const OVERLAY_TYPES = ["image", "button", "countdown", "map", "rsvp", "giftcard"];
+// Kartu gift: ketuk TEKS (bank / nomor / atas nama) → edit teks langsung; ketuk LOGO → edit foto; ketuk bagian kartu lain → alat kartu. Dikirim PageStage sebagai part "gift:<bagian>".
+const ogift = ref("");
+const isGiftPart = (el, part) => el?.type === "giftcard" && String(part || "").startsWith("gift:");
+const overlayOk = (el, part) => (!part || isGiftPart(el, part)) && compactMq.value && !!el && OVERLAY_TYPES.includes(el.type);
 function openEdit(id, part = "") {
   const el = page.value?.elements.find((e) => e.id === id);
+  const gp = isGiftPart(el, part) ? part : "";
+  if (gp && !compactMq.value) part = ""; // desktop: tetap modal kartu gift
   if (!part && inlineOk(el)) {
     arrange.value = null;
     oedit.value = null;
@@ -450,6 +455,7 @@ function openEdit(id, part = "") {
     tedit.value = null;
     gedit.value = null;
     selectedId.value = "";
+    ogift.value = gp;
     oedit.value = id;
     return;
   }
@@ -469,6 +475,7 @@ function openEdit(id, part = "") {
 function endText() { tedit.value = null; }
 function endOv() {
   oedit.value = null;
+  ogift.value = "";
   selectedId.value = ""; // tanpa bar "Edit Foto/Tombol": ketuk elemennya lagi untuk membuka bar alat
   emit("persist");
 }
@@ -484,15 +491,13 @@ function dupEl(id) {
   return copy.id;
 }
 function dupText() { const n = dupEl(tedit.value); if (n) tedit.value = n; }
-// ── Elemen non-teks di HP: foto, tombol, peta, countdown → ketuk 1× LANGSUNG membuka editornya (bar alat). Hanya kartu gift yang ketuk 1× = TERPILIH
-//    (digeser / duplikat / hapus) lalu ketuk lagi / tombol "Edit" untuk membuka editor. Teks punya alur sendiri (overlay edit teks). ──
+// ── Elemen non-teks di HP: foto, tombol, peta, countdown, RSVP, kartu gift → ketuk 1× LANGSUNG membuka editornya (bar alat). Teks punya alur sendiri (overlay edit teks). ──
 const SELECT_TYPES = ["image", "button", "map", "countdown", "giftcard", "gallery"];
 const SEL_NAMES = { image: "Foto", button: "Tombol", map: "Peta", countdown: "Hitung mundur", giftcard: "Kartu gift", gallery: "Galeri" };
 const selectedId = ref("");
 const selEl = computed(() => (selectedId.value ? page.value?.elements.find((e) => e.id === selectedId.value) || null : null));
 function onPick(id, part) {
   const el = page.value?.elements.find((e) => e.id === id);
-  if (compactMq.value && !modalOpen.value && !arrange.value && el && el.type === "giftcard" && selectedId.value !== id) { selectedId.value = id; return; } // foto, tombol, peta, countdown: langsung buka editor (tanpa tombol "Edit")
   openEdit(id, part);
 }
 const onAreaClick = (e) => { if (selectedId.value && !e.target.closest?.("[data-eid], .eh-root")) selectedId.value = ""; };
@@ -1532,7 +1537,7 @@ function togglePanel() {
     <!-- EDIT TEKS LANGSUNG (ala Canva) -->
     <InlineTextOverlay v-if="tEl" :page="page" :el="tEl" :data="store.undangan" :designer="designer" :stage-height="stageH" @close="endText" @delete="delText" @duplicate="dupText" @edit="openEdit" />
     <!-- EDIT TOMBOL & FOTO (HP/tablet): gaya yang sama dengan edit teks -->
-    <ElementToolOverlay v-if="oEl" :page="page" :el="oEl" :data="store.undangan" :designer="designer" :stage-height="stageH" @close="endOv" @delete="delOv" @duplicate="dupOv" @edit="openEdit" />
+    <ElementToolOverlay v-if="oEl" :page="page" :el="oEl" :gift-part="oEl.type === 'giftcard' ? ogift : undefined" :data="store.undangan" :designer="designer" :stage-height="stageH" @close="endOv" @delete="delOv" @duplicate="dupOv" @edit="openEdit" />
     <!-- EDIT GALERI (HP/tablet): tanpa modal -->
     <GalleryToolOverlay v-if="gEl" :page="page" :el="gEl" :data="store.undangan" :designer="designer" :stage-height="stageH" :slot0="gedit.slot" @close="endGo" @delete="delGo" @edit="openEdit" />
 

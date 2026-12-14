@@ -1,6 +1,6 @@
 <script setup>
 // components/editor/ButtonTargetModal.vue
-// Modal pengisian TUJUAN tombol (Lanjut / Maps / Instagram / WhatsApp / Simpan Tanggal / Link) — dipakai dari bar alat "Tujuan" (ElementToolSheet).
+// Modal pengisian TUJUAN tombol (Lanjut / Maps / Instagram / WhatsApp / Simpan Tanggal / Link) — dipakai dari bar alat "Tujuan" (tools/ButtonToolSheet).
 // Teks tombol TIDAK diedit di sini: diketik langsung di halaman seperti elemen teks.
 // Isian ditampung di salinan (draft); baru ditulis ke tombol saat "Simpan" ditekan. "Batal" / klik luar = tidak ada yang berubah.
 import { reactive, watch } from "vue";
@@ -56,4 +56,6 @@ const modalUi = {
 .btm-cancel { height: 44px; padding: 0 18px; border-radius: 12px; background: #e2e8f0; color: #1a2e45; font-weight: 600; font-size: 14px; }
 .btm-ok { height: 44px; padding: 0 20px; border-radius: 12px; background: #0f766e; color: #fff; font-weight: 700; font-size: 14px; }
 .btm-ok:active { background: #115e59; }
+.btm-cancel:active { background: #cbd5e1; }
+@media (max-width: 480px) { .btm-foot button { flex: 1; } }
 </style>

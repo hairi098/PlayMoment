@@ -1,0 +1,60 @@
+/* Gaya bersama semua bar alat elemen (tools/*ToolSheet.vue) — dipakai lewat <style scoped src="./tool-sheet.css"> */
+.ts { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.ts-panel { display: flex; flex-direction: column; gap: 12px; min-height: 84px; max-height: 26dvh; overflow-y: auto; padding: 2px; }
+.ts-input { width: 100%; box-sizing: border-box; height: 44px; border: 1px solid #cbd5e1; border-radius: 12px; padding: 0 12px; font-size: 16px; color: #1a2e45; background: #fff; }
+.ts-hint { margin: 0; font-size: 12px; line-height: 1.45; color: #64748b; }
+.ts-select { width: 100%; box-sizing: border-box; height: 44px; border: 1px solid #cbd5e1; border-radius: 12px; padding: 0 10px; font-size: 16px; color: #1a2e45; background: #fff; }
+.ts-hint.bad { color: #b42318; }
+.ts-rowtxt { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.ts-rowtxt b { font-size: 14px; font-weight: 600; color: #1a2e45; }
+.ts-rowtxt small { font-size: 12px; line-height: 1.35; color: #64748b; }
+.ts-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ts-opt { min-height: 56px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; padding: 8px 12px; border-radius: 12px; border: 1px solid #cbd5e1; background: #fff; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.ts-opt b { font-size: 13px; font-weight: 700; color: #1a2e45; }
+.ts-opt small { font-size: 11.5px; line-height: 1.3; color: #64748b; }
+.ts-opt.on { background: #ccfbf1; border-color: #0f766e; }
+.ts-opt.on b { color: #0f766e; }
+.ts-loc { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; background: #f8fafc; border: 1px solid #e2e8f0; }
+.ts-pin { flex: none; width: 38px; height: 38px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: #e2e8f0; color: #64748b; font-size: 20px; }
+.ts-pin.on { background: #ccfbf1; color: #0f766e; }
+.ts-loc-txt { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.ts-loc-txt b { font-size: 14px; font-weight: 700; color: #1a2e45; }
+.ts-loc-txt small { font-size: 12px; color: #64748b; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ts-lbl { font-size: 12px; font-weight: 600; color: #64748b; }
+.ts-lbl.w { flex: none; width: 48px; }
+.ts-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.ts-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.ts-num { height: 40px; box-sizing: border-box; border: 1px solid #cbd5e1; border-radius: 10px; padding: 0 10px; font-size: 16px; color: #1a2e45; background: #fff; min-width: 0; width: 70px; text-align: center; }
+.ts-num.wide { width: 100%; }
+.ts-size { display: flex; align-items: center; gap: 10px; }
+.ts-size.off { opacity: .45; }
+.ts-range { flex: 1; min-width: 0; height: 32px; accent-color: #0f766e; }
+.ts-step { flex: none; width: 40px; height: 40px; min-height: 44px; border-radius: 10px; border: 1px solid #cbd5e1; background: #fff; font-size: 22px; line-height: 1; color: #1a2e45; cursor: pointer; }
+.ts-step:active { background: #f1f5f9; }
+.ts-val { flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: #64748b; }
+.ts-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.ts-chip { min-width: 44px; height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid #cbd5e1; background: #fff; font-size: 14px; font-weight: 600; color: #1a2e45; cursor: pointer; }
+.ts-chip.wide { height: 38px; padding: 0 14px; font-size: 13px; }
+.ts-chip.on { background: #ccfbf1; border-color: #0f766e; color: #0f766e; }
+.ts-row { display: flex; align-items: center; gap: 8px; }
+.ts-gap { flex: 1; }
+
+/* foto: kotak contoh + tombol ganti / hapus */
+.ts-photo { display: flex; align-items: center; gap: 14px; }
+.ts-thumb { flex: none; height: 84px; max-width: 120px; display: inline-flex; align-items: center; justify-content: center; overflow: hidden; background: #f1f5f9; border: 1px solid #e2e8f0; color: #94a3b8; font-size: 26px; }
+.ts-thumb.framed { background: transparent; border: 0; overflow: visible; }
+.ts-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ts-photo-act { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.ts-photo-act.row { flex-direction: row; flex: none; }
+.ts-sum { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 2px 2px 6px; }
+.ts-sum b { font-size: 14px; color: #1a2e45; }
+.ts-sum small { font-size: 12px; color: #64748b; overflow-wrap: anywhere; }
+.ts-main { min-height: 44px; flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 14px; border-radius: 12px; border: 0; background: #ccfbf1; color: #0f766e; font-size: 14px; font-weight: 700; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.ts-main:active { background: #99f6e4; }
+.ts-ghost { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 14px; border-radius: 12px; border: 1px solid #cbd5e1; background: #fff; color: #475569; font-size: 13px; font-weight: 600; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.ts-ghost:active { background: #f1f5f9; }
+.ts-switch { flex: none; width: 50px; height: 30px; border-radius: 999px; border: 0; background: #cbd5e1; padding: 3px; display: inline-flex; align-items: center; transition: background-color .2s; cursor: pointer; }
+.ts-switch i { width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(15, 23, 42, .3); transition: transform .2s; }
+.ts-switch.on { background: #0f766e; }
+.ts-switch.on i { transform: translateX(20px); }
+@media (prefers-reduced-motion: reduce) { .ts-switch, .ts-switch i { transition: none; } }
