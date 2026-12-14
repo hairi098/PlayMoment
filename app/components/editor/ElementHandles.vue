@@ -8,6 +8,7 @@
 // Putar: tombol ⟳ (menempel ke 0° / 45° / 90°; tidak untuk peta, RSVP, kartu gift).
 // Geser ala editor profesional: smart guides — menempel (snap) ke tengah/tepi halaman DAN ke tepi/tengah elemen lain, garis bantu magenta horizontal + vertikal, getar halus saat menempel.
 // Saat menyeret/ubah ukuran/putar: tombol & bar disembunyikan sementara (tidak menutupi), dan muncul label langsung (ukuran "W × H" / sudut "45°").
+// Kunci: tombol gembok di bar → el.locked = true: tidak bisa digeser / diubah ukuran / diputar (bingkai putus-putus + lencana gembok); buka kunci lewat tombol yang sama.
 // Putar: tahan Shift = kelipatan 15°. Papan ketik: tombol panah = geser 1px, Shift+panah = 10px.
 // Saat menyeret hanya style DOM yang diubah (ringan); nilai ditulis ke data SEKALI saat jari dilepas (autosave tidak dipicu berulang).
 import { ref, onMounted, onBeforeUnmount, watch, computed, nextTick } from "vue";
@@ -71,7 +72,14 @@ onBeforeUnmount(() => { clearInterval(timer); cancelAnimationFrame(raf); window.
 watch(() => [props.id, props.scale, props.tick], () => { measure(); measureSoon(); });
 
 const BH = 48, MS = 44;
-const BW = computed(() => (props.actions ? (offset.value ? 136 : 92) : 0));
+const locked = computed(() => !!props.el?.locked);
+const BW = computed(() => (props.actions ? ((props.el ? 3 : 2) + (offset.value && !locked.value ? 1 : 0)) * 44 + 4 : 0)); // Duplikat · Kunci · (Kembalikan) · Hapus
+function toggleLock() {
+  if (!props.el) return;
+  props.el.locked = !props.el.locked;
+  navigator.vibrate?.(8);
+  measureSoon();
+}
 const clamp = (v, a, b) => Math.min(Math.max(v, a), Math.max(a, b));
 const above = computed(() => !box.value || box.value.y - BH - 8 >= 4);
 const barStyle = computed(() => {
@@ -203,7 +211,7 @@ function finish() {
 }
 // tombol ✥
 function down(e) {
-  if (!begin(e.clientX, e.clientY)) return;
+  if (locked.value || !begin(e.clientX, e.clientY)) return;
   e.preventDefault();
   e.stopPropagation();
   e.currentTarget.setPointerCapture?.(e.pointerId);
@@ -226,6 +234,7 @@ function bodyDown(e) {
     if (!props.anyDrag || NO_DRAG.includes(hit.dataset.etype)) return;
     eid = hit.dataset.eid;
   }
+  if (eid === props.id ? props.el?.locked : hit?.dataset.locked) return; // elemen terkunci: tidak bisa diseret
   const t = targets(eid);
   if (!t || !t.w.contains(e.target)) return;
   pending = { x: e.clientX, y: e.clientY, id: e.pointerId, started: false, eid };
@@ -256,9 +265,9 @@ function bodyUp() {
 // elemen terpilih tidak boleh ikut menggulir halaman saat disentuh-seret
 function lockTouch(on) {
   const t = targets();
-  if (t) t.w.style.touchAction = on ? "none" : "";
+  if (t) t.w.style.touchAction = on && !locked.value ? "none" : "";
 }
-watch(() => [props.id, props.bodyDrag, box.value ? 1 : 0], () => lockTouch(props.bodyDrag), { flush: "post" });
+watch(() => [props.id, props.bodyDrag, locked.value, box.value ? 1 : 0], () => lockTouch(props.bodyDrag), { flush: "post" });
 onMounted(() => cont?.addEventListener("pointerdown", bodyDown, true));
 onBeforeUnmount(() => { cont?.removeEventListener("pointerdown", bodyDown, true); lockTouch(false); bodyUp(); });
 
@@ -277,7 +286,7 @@ const SZ = {
   giftcard: { w: "bw", h: null, wr: [200, 640], hr: [0, 0] } // tinggi kartu mengikuti lebar
 };
 const cfgOf = (e) => SZ[e?.type] || SZ.text;
-const canTransform = computed(() => !!props.el && props.transform && !foreign.value && !NO_RESIZE.includes(props.el.type));
+const canTransform = computed(() => !!props.el && props.transform && !foreign.value && !locked.value && !NO_RESIZE.includes(props.el.type));
 const canRotate = computed(() => canTransform.value && !NO_ROTATE.includes(props.el.type));
 // semua elemen yang punya tinggi (termasuk teks) mendapat garis tepi atas/bawah; teks: kotak bisa ditinggikan, tapi tidak lebih pendek dari isinya
 const hasH = computed(() => !!cfgOf(props.el).h);
@@ -439,7 +448,7 @@ function flushNudge() {
 }
 function onKey(e) {
   const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
-  if (!d || !box.value || foreign.value || drag || rs || rt) return;
+  if (!d || !box.value || foreign.value || locked.value || drag || rs || rt) return;
   const a = document.activeElement;
   if (a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable)) return;
   e.preventDefault();
@@ -486,7 +495,8 @@ function resetPos() {
 <template>
   <div ref="root" class="eh-root" :class="act ? ['busy', 'a-' + act] : ''">
     <template v-if="box && !foreign">
-      <div class="eh-frame" :class="{ small }" :style="frameStyle">
+      <div class="eh-frame" :class="{ small, locked }" :style="frameStyle">
+        <span v-if="locked" class="eh-lockbadge"><UIcon name="i-lucide-lock" /></span>
         <template v-if="canTransform">
           <!-- garis tepi: tarik lebar / tinggi saja (dilonjongkan) -->
           <template v-for="c in ['t', 'r', 'b', 'l']" :key="c">
@@ -500,11 +510,12 @@ function resetPos() {
       <div v-if="tagText" class="eh-tag" :style="tagStyle">{{ tagText }}</div>
       <div v-if="actions" class="eh-bar" :style="{ ...barStyle, width: BW + 'px' }" role="toolbar" aria-label="Aksi elemen" @pointerdown.stop @mousedown.prevent>
         <button type="button" aria-label="Duplikat" title="Duplikat" @click.stop="emit('duplicate')"><UIcon name="i-lucide-copy-plus" /></button>
-        <button v-if="offset" type="button" aria-label="Kembalikan posisi & ukuran" title="Kembalikan posisi & ukuran" @click.stop="resetPos"><UIcon name="i-lucide-rotate-ccw" /></button>
+        <button v-if="el" type="button" :class="{ on: locked }" :aria-label="locked ? 'Buka kunci' : 'Kunci elemen'" :title="locked ? 'Buka kunci' : 'Kunci elemen (tidak bisa digeser)'" @click.stop="toggleLock"><UIcon :name="locked ? 'i-lucide-lock' : 'i-lucide-lock-open'" /></button>
+        <button v-if="offset && !locked" type="button" aria-label="Kembalikan posisi & ukuran" title="Kembalikan posisi & ukuran" @click.stop="resetPos"><UIcon name="i-lucide-rotate-ccw" /></button>
         <button type="button" class="danger" aria-label="Hapus" title="Hapus" @click.stop="emit('delete')"><UIcon name="i-lucide-trash-2" /></button>
       </div>
       <button v-if="canRotate" type="button" class="eh-move eh-rot" :style="rotStyle" aria-label="Putar elemen" title="Putar elemen" @pointerdown="rtDown" @pointermove="rtMove" @pointerup="rtUp" @pointercancel="rtUp" @mousedown.prevent><UIcon name="i-lucide-rotate-cw" /></button>
-      <button type="button" class="eh-move" :style="moveStyleShift" aria-label="Geser elemen" title="Geser elemen" @pointerdown="down" @pointermove="moveEv" @pointerup="up" @pointercancel="up" @mousedown.prevent><UIcon name="i-lucide-move" /></button>
+      <button v-if="!locked" type="button" class="eh-move" :style="moveStyleShift" aria-label="Geser elemen" title="Geser elemen" @pointerdown="down" @pointermove="moveEv" @pointerup="up" @pointercancel="up" @mousedown.prevent><UIcon name="i-lucide-move" /></button>
     </template>
   </div>
 </template>
@@ -546,6 +557,9 @@ function resetPos() {
 .eh-bar button { flex: 1 1 0; height: 40px; display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; color: #1a2e45; font-size: 19px; -webkit-tap-highlight-color: transparent; }
 .eh-bar button:active { background: #e2e8f0; }
 .eh-bar button.danger { color: #dc2626; }
+.eh-bar button.on { background: #ede9fe; color: #6d28d9; }
+.eh-frame.locked { border-style: dashed; border-color: #64748b; }
+.eh-lockbadge { position: absolute; right: -11px; top: -11px; width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: #64748b; color: #fff; font-size: 12px; box-shadow: 0 1px 4px rgba(15, 23, 42, .35); }
 .eh-move { position: absolute; width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: #fff; color: #1a2e45; font-size: 21px; box-shadow: 0 4px 16px rgba(15, 23, 42, .28); pointer-events: auto; touch-action: none; cursor: grab; -webkit-tap-highlight-color: transparent; }
 .eh-rot { cursor: grab; }
 .eh-move:active { cursor: grabbing; background: #ede9fe; color: #6d28d9; }

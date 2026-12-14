@@ -380,7 +380,7 @@ const showBtn = (el) => props.editable || el.action === "next" || !!buttonHref(e
     <div class="ps-flow" :style="flowStyle">
       <div ref="innerEl" class="ps-inner">
         <template v-for="el in flowEls" :key="el.id">
-          <div v-if="el.type === 'image'" class="ps-img" :data-eid="el.id" :data-etype="el.type" :class="[{ editable }, animCls(el)]" :style="imageWrapStyle(el)"
+          <div v-if="el.type === 'image'" class="ps-img" :data-eid="el.id" :data-etype="el.type" :data-locked="el.locked ? '1' : null" :class="[{ editable }, animCls(el)]" :style="imageWrapStyle(el)"
             @click="editable && emit('edit', el.id)">
             <div v-if="hasSrc(el) || editable" :style="frameStyle(el)">
               <PageGallery v-if="el.look" :el="lookEl(el)" :editable="editable" fill />
@@ -391,33 +391,33 @@ const showBtn = (el) => props.editable || el.action === "next" || !!buttonHref(e
               <img v-if="safeUrl(el.frameUrl)" :src="safeUrl(el.frameUrl)" alt="" class="ps-frame-img" draggable="false" />
             </div>
           </div>
-          <div v-else-if="el.type === 'countdown'" class="ps-box" :data-eid="el.id" :data-etype="el.type" :class="[{ editable }, animCls(el)]" :style="rsvpWrapStyle(el)"
+          <div v-else-if="el.type === 'countdown'" class="ps-box" :data-eid="el.id" :data-etype="el.type" :data-locked="el.locked ? '1' : null" :class="[{ editable }, animCls(el)]" :style="rsvpWrapStyle(el)"
             @click="editable && emit('edit', el.id)">
             <PageCountdown :el="el" :editable="editable" />
           </div>
-          <div v-else-if="el.type === 'giftcard'" class="ps-box" :data-eid="el.id" :data-etype="el.type" :class="[{ editable }, animCls(el)]" :style="giftWrapStyle(el)"
+          <div v-else-if="el.type === 'giftcard'" class="ps-box" :data-eid="el.id" :data-etype="el.type" :data-locked="el.locked ? '1' : null" :class="[{ editable }, animCls(el)]" :style="giftWrapStyle(el)"
             @click="editable && emit('edit', el.id)">
             <PageGiftCard :el="el" :editable="editable" />
           </div>
-          <div v-else-if="el.type === 'map'" class="ps-box" :data-eid="el.id" :data-etype="el.type" :class="[{ editable }, animCls(el)]" :style="rsvpWrapStyle(el)"
+          <div v-else-if="el.type === 'map'" class="ps-box" :data-eid="el.id" :data-etype="el.type" :data-locked="el.locked ? '1' : null" :class="[{ editable }, animCls(el)]" :style="rsvpWrapStyle(el)"
             @click="editable && emit('edit', el.id)">
             <PageMap :el="el" :editable="editable" :thumb="thumb" />
           </div>
-          <div v-else-if="el.type === 'gallery'" class="ps-box" :data-eid="el.id" :data-etype="el.type" :class="[{ editable }]" :style="{ marginTop: `${el.mt || 0}px`, ...posStyle(el) }"
+          <div v-else-if="el.type === 'gallery'" class="ps-box" :data-eid="el.id" :data-etype="el.type" :data-locked="el.locked ? '1' : null" :class="[{ editable }]" :style="{ marginTop: `${el.mt || 0}px`, ...posStyle(el) }"
             @click="editable && emit('edit', el.id)">
             <PageGallery :el="el" :editable="editable" :pick="editable" :demo="demo" :animate="animate" :running="running" :samples="data?.galeri" :arrange="arrange?.id === el.id ? arrange.sel : -1" :crop="arrange?.id === el.id && arrange.crop ? arrange.sel : -1" @rects="emit('gallery-rects', { id: el.id, rects: $event })" @slot="emit('edit-slot', { id: el.id, slot: $event })" @crop="emit('gallery-crop', { id: el.id, ...$event })" @crop-open="emit('gallery-cropmode', { id: el.id, slot: $event })" />
           </div>
-          <div v-else-if="el.type === 'rsvp'" class="ps-rsvp" :data-eid="el.id" :data-etype="el.type" :class="[{ editable }, animCls(el)]" :style="rsvpWrapStyle(el)"
+          <div v-else-if="el.type === 'rsvp'" class="ps-rsvp" :data-eid="el.id" :data-etype="el.type" :data-locked="el.locked ? '1' : null" :class="[{ editable }, animCls(el)]" :style="rsvpWrapStyle(el)"
             @click="editable && emit('edit', el.id)">
             <PageRsvp :el="el" :editable="editable" :guest="guest" />
           </div>
-          <div v-else-if="el.type === 'button' && showBtn(el)" class="ps-btnwrap" :data-eid="el.id" :data-etype="el.type" :class="[{ editable }, animCls(el)]" :style="btnWrapStyle(el)">
+          <div v-else-if="el.type === 'button' && showBtn(el)" class="ps-btnwrap" :data-eid="el.id" :data-etype="el.type" :data-locked="el.locked ? '1' : null" :class="[{ editable }, animCls(el)]" :style="btnWrapStyle(el)">
             <div v-if="editable && inline === el.id" :style="btnInlineStyle(el)">
               <InlineText :el="el" :model="btnModel(el)" :typing="typing" @activate="emit('inline-activate')" />
             </div>
             <button v-else type="button" :style="btnStyle(el)" @click="onBtn(el)"><svg v-if="el.ig" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.5" cy="6.5" r="0.6" fill="currentColor" /></svg>{{ labelOf(el) }}</button>
           </div>
-          <div v-else-if="el.type !== 'button'" class="ps-el" :data-eid="el.id" :data-etype="el.type" :class="[{ editable }, animCls(el)]" :style="textStyle(el)" @click="editable && emit('edit', el.id)">
+          <div v-else-if="el.type !== 'button'" class="ps-el" :data-eid="el.id" :data-etype="el.type" :data-locked="el.locked ? '1' : null" :class="[{ editable }, animCls(el)]" :style="textStyle(el)" @click="editable && emit('edit', el.id)">
             <InlineText v-if="editable && inline === el.id" :el="el" :typing="typing" :guest-mode="!designer" @activate="emit('inline-activate')" />
             <CurvedText v-else-if="isCurved(el)" :el="el" :text="shown(el) || ' '" />
             <template v-else>{{ shown(el) || "\u00A0" }}</template>
