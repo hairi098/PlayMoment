@@ -243,7 +243,8 @@ const TOOLS = [
 
 function done() { document.activeElement?.blur?.(); emit("close"); }
 // ketuk di luar galeri (latar halaman, area kosong) = batalkan pilihan galeri saja (tetap di mode edit)
-function deselect() { document.activeElement?.blur?.(); tool.value = ""; picked.value = false; }
+function deselect() { document.activeElement?.blur?.(); picked.value = false; } // bar alat TETAP, hanya mode atur-frame di halaman yang berhenti
+watch(tool, (v) => { if (v) picked.value = true; }); // ketuk alat di bar = galeri terpilih lagi
 useTapOutside(canvasBox, deselect, { ignore: props.designer ? ".ps-layer" : "" });
 </script>
 
@@ -251,10 +252,10 @@ useTapOutside(canvasBox, deselect, { ignore: props.designer ? ".ps-layer" : "" }
   <Teleport to="body">
     <div class="go-ov" :style="ovStyle">
       <div class="go-top" @mousedown.prevent>
-        <span class="go-name">{{ picked ? "Galeri" : "Edit Halaman" }} <small v-if="picked && n > 1">· frame {{ sel + 1 }}/{{ n }}</small></span>
+        <span class="go-name">Galeri <small v-if="n > 1">· frame {{ sel + 1 }}/{{ n }}</small></span>
         <span class="go-acts">
-          <button v-if="picked" type="button" class="go-ic" aria-label="Urungkan" title="Urungkan" :disabled="!canUndo" @click="undo"><UIcon name="i-lucide-undo-2" /></button>
-          <button v-if="picked" type="button" class="go-ic danger" aria-label="Hapus galeri" title="Hapus galeri" @click="emit('delete')"><UIcon name="i-lucide-trash-2" /></button>
+          <button type="button" class="go-ic" aria-label="Urungkan" title="Urungkan" :disabled="!canUndo" @click="undo"><UIcon name="i-lucide-undo-2" /></button>
+          <button type="button" class="go-ic danger" aria-label="Hapus galeri" title="Hapus galeri" @click="emit('delete')"><UIcon name="i-lucide-trash-2" /></button>
           <button type="button" class="go-done" aria-label="Selesai" @click="done"><UIcon name="i-lucide-check" /><span>Selesai</span></button>
         </span>
       </div>
@@ -269,8 +270,7 @@ useTapOutside(canvasBox, deselect, { ignore: props.designer ? ".ps-layer" : "" }
       </div>
 
       <div class="go-sheet">
-        <p v-if="!picked" class="go-hint idle">Ketuk elemen di halaman untuk memilih dan mengedit</p>
-        <div v-if="picked && tool" class="go-panel">
+        <div v-if="tool" class="go-panel">
           <!-- LAYOUT -->
           <template v-if="tool === 'layout'">
             <GalleryLayoutCards inline model-value="" @update:model-value="onLayout" />
@@ -324,7 +324,7 @@ useTapOutside(canvasBox, deselect, { ignore: props.designer ? ".ps-layer" : "" }
             </div>
           </template>
         </div>
-        <EditToolBar v-if="picked" v-model="tool" toggle :tools="TOOLS" label="Alat edit galeri" />
+        <EditToolBar v-model="tool" toggle :tools="TOOLS" label="Alat edit galeri" />
       </div>
     </div>
     <MediaPicker v-model:open="pickerOpen" multiple :max="pickerMax" @select-many="onMany" @select="(u) => onMany([u])" />
@@ -349,7 +349,6 @@ useTapOutside(canvasBox, deselect, { ignore: props.designer ? ".ps-layer" : "" }
 .go-clip { position: absolute; inset: 0; border-radius: 16px; overflow: hidden; }
 .go-sheet { flex: 0 1 auto; background: #fff; border-top: 1px solid #e2e8f0; padding: 4px 10px calc(4px + env(safe-area-inset-bottom, 0px)); max-height: 46%; overflow-y: auto; }
 .go-panel { display: flex; flex-direction: column; gap: 12px; min-height: 84px; max-height: 26dvh; overflow-y: auto; padding: 8px 2px 10px; }
-.go-hint.idle { padding: 14px 8px; text-align: center; font-size: 13px; }
 .go-hint { margin: 0; font-size: 12px; line-height: 1.45; color: #64748b; }
 .go-row { display: flex; gap: 8px; }
 .go-main { flex: 1; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 14px; border-radius: 12px; border: 0; background: #ccfbf1; color: #0f766e; font-size: 14px; font-weight: 700; }

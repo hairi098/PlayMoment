@@ -73,6 +73,7 @@ watch([ch, scale, mT], revealSoon);
 // Pilih alat lain = keyboard menutup & panel alat terbuka.
 const tool = ref("");
 const typing = computed(() => tool.value === "edit");
+watch(tool, (v) => { if (v) picked.value = true; }); // ketuk alat di bar = teks terpilih lagi
 function startTyping() { tool.value = "edit"; openKeyboard(); } // dipanggil dari ketukan → keyboard harus dibuka langsung (iOS)
 // ketukan pada deretan alat: "Edit" membuka keyboard, alat lain menutupnya (sinkron di dalam ketukan, bukan lewat watch)
 function onSheetClick(e) {
@@ -97,7 +98,7 @@ function onMove({ id, dx, dy }) {
   if (t) { t.dx = dx; t.dy = dy; }
 }
 // ketuk di luar teks (latar halaman, area kosong) = batalkan pilihan teks saja (keyboard ditutup), tetap di mode edit
-function outside() { tool.value = ""; closeKeyboard(); document.activeElement?.blur?.(); picked.value = false; }
+function outside() { if (typing.value) tool.value = ""; closeKeyboard(); document.activeElement?.blur?.(); picked.value = false; } // bar alat TETAP
 useTapOutside(canvasBox, outside, { ignore: props.designer ? ".ps-layer" : "" });
 const handleTick = computed(() => `${props.el.text}|${props.el.size}|${props.el.font}|${props.el.bold}|${tool.value}|${scale.value}`);
 </script>
@@ -106,7 +107,7 @@ const handleTick = computed(() => `${props.el.text}|${props.el.size}|${props.el.
   <Teleport to="body">
     <div class="tx-ov" :style="ovStyle" @input.capture="revealSoon">
       <div class="tx-top" @mousedown.prevent>
-        <span class="tx-name">{{ !picked ? "Edit Halaman" : isGuest ? "Nama Tamu" : "Teks" }}<small v-if="picked && isGuest" class="tx-sub">otomatis diganti nama tamu</small></span>
+        <span class="tx-name">{{ isGuest ? "Nama Tamu" : "Teks" }}<small v-if="isGuest" class="tx-sub">otomatis diganti nama tamu</small></span>
         <button type="button" class="tx-done" aria-label="Selesai" @click="done"><UIcon name="i-lucide-check" /><span>Selesai</span></button>
       </div>
 
@@ -118,8 +119,7 @@ const handleTick = computed(() => `${props.el.text}|${props.el.size}|${props.el.
       </div>
 
       <div v-show="!typing" class="tx-sheet" @mousedown="keepFocus" @click.capture="onSheetClick"> <!-- keyboard muncul → nav disembunyikan; centang di kanan atas menutup keyboard -->
-        <p v-if="!picked" class="tx-hint">Ketuk elemen di halaman untuk memilih dan mengedit</p>
-        <TextToolSheet v-else v-model:tool="tool" :draft="el" :designer="designer" no-spacing inline />
+        <TextToolSheet v-model:tool="tool" :draft="el" :designer="designer" no-spacing inline />
       </div>
     </div>
   </Teleport>
@@ -134,7 +134,6 @@ const handleTick = computed(() => `${props.el.text}|${props.el.size}|${props.el.
 .tx-stagewrap { position: relative; flex-shrink: 0; margin: auto; border-radius: 16px; box-shadow: 0 6px 24px rgba(15, 23, 42, .18); background: #fff; }
 .tx-clip { position: absolute; inset: 0; border-radius: 16px; overflow: hidden; }
 .tx-sheet { flex: 0 0 auto; background: #fff; border-top: 1px solid #e2e8f0; padding: 4px 10px calc(4px + env(safe-area-inset-bottom, 0px)); max-height: 42dvh; overflow-y: auto; }
-.tx-hint { margin: 0; padding: 14px 8px; text-align: center; font-size: 13px; color: #64748b; }
 .tx-done { flex: 0 0 auto; height: 38px; padding: 0 16px 0 12px; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; background: #0f766e; border: 0; color: #fff; font-size: 14px; font-weight: 700; -webkit-tap-highlight-color: transparent; }
 .tx-done:active { background: #115e59; }
 .tx-done :deep(svg) { width: 18px; height: 18px; }

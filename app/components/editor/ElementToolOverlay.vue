@@ -74,6 +74,7 @@ const tool = ref(firstTool());
 // picked=false: ketuk area kosong = hanya membatalkan pilihan elemen, mode edit (halaman + bar) tetap terbuka. Keluar lewat "Selesai" / Back.
 const picked = ref(true);
 watch(() => props.el, (_n, old) => { finish(old); tool.value = firstTool(); picked.value = true; });
+watch(tool, (v) => { if (v) picked.value = true; }); // ketuk alat di bar = elemen terpilih lagi
 function onStageEdit(id, part) { if (id === props.el.id) picked.value = true; emit("edit", id, part); } // pindah ke elemen lain (ketuk di halaman) → rapikan yang lama, mulai dari awal
 
 // ── Media: dibuka dari sini; foto terpilih langsung tampil di halaman ──
@@ -126,7 +127,7 @@ function done() {
 }
 onBeforeUnmount(finish);
 // ketuk di luar elemen (latar halaman, area kosong) = batalkan pilihan elemen saja (tetap di mode edit)
-function deselect() { document.activeElement?.blur?.(); finish(); tool.value = ""; picked.value = false; }
+function deselect() { document.activeElement?.blur?.(); finish(); picked.value = false; } // bar alat TETAP, hanya bingkai elemen yang hilang
 useTapOutside(canvasBox, deselect, { ignore: props.designer ? ".ps-layer" : "" });
 
 // ── geser elemen: ditulis ke data sekali saat jari dilepas (lihat ElementHandles) ──
@@ -144,7 +145,7 @@ const handleTick = computed(() => {
   <Teleport to="body">
     <div class="eo-ov" :style="ovStyle">
       <div class="eo-top" @mousedown.prevent>
-        <span class="eo-name">{{ picked ? NAMES[kind] : "Edit Halaman" }}</span>
+        <span class="eo-name">{{ NAMES[kind] }}</span>
         <button type="button" class="eo-done" aria-label="Selesai" @click="done"><UIcon name="i-lucide-check" /><span>Selesai</span></button>
       </div>
 
@@ -156,8 +157,7 @@ const handleTick = computed(() => {
       </div>
 
       <div class="eo-sheet">
-        <p v-if="!picked" class="eo-hint">Ketuk elemen di halaman untuk memilih dan mengedit</p>
-        <ElementToolSheet v-else v-model:tool="tool" :el="el" :data="data" :kind="kind" :designer="designer" @pick="onPick" @crop="cropOpen = true" @map="mapOpen = true" />
+        <ElementToolSheet v-model:tool="tool" :el="el" :data="data" :kind="kind" :designer="designer" @pick="onPick" @crop="cropOpen = true" @map="mapOpen = true" />
       </div>
     </div>
     <MediaPicker v-model:open="pickerOpen" @select="onPicked" />
@@ -174,7 +174,6 @@ const handleTick = computed(() => {
 .eo-stagewrap { touch-action: none; position: relative; flex-shrink: 0; margin: auto; border-radius: 16px; box-shadow: 0 6px 24px rgba(15, 23, 42, .18); background: #fff; }
 .eo-clip { position: absolute; inset: 0; border-radius: 16px; overflow: hidden; }
 .eo-sheet { flex: 0 1 auto; background: #fff; border-top: 1px solid #e2e8f0; padding: 4px 10px calc(4px + env(safe-area-inset-bottom, 0px)); max-height: 46%; overflow-y: auto; }
-.eo-hint { margin: 0; padding: 14px 8px; text-align: center; font-size: 13px; color: #64748b; }
 .eo-done { flex: 0 0 auto; height: 38px; padding: 0 16px 0 12px; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; background: #0f766e; border: 0; color: #fff; font-size: 14px; font-weight: 700; -webkit-tap-highlight-color: transparent; }
 .eo-done:active { background: #115e59; }
 .eo-done :deep(svg) { width: 18px; height: 18px; }
