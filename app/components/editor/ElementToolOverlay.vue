@@ -4,7 +4,8 @@
 //  • halaman asli ditampilkan UTUH di atas bar alat (tidak terpotong), elemen terpilih diberi bingkai + Duplikat · Hapus · ✥ Geser
 //  • bar alat di bawah (ElementToolSheet): Tombol = Teks · Tujuan · Font · Ukuran · Warna · Animasi, Foto = Foto · Bentuk · Animasi,
 //    Countdown = Waktu · Font · Ukuran · Warna · Animasi, Peta = Lokasi · Tampilan · Animasi, RSVP = Teks · Tampilan · Opsi · Animasi
-//  • modal hanya untuk fitur berat: Media (foto) dan pemilih titik peta
+//  • modal hanya untuk fitur berat: Media (foto), pemilih titik peta, dan pengisian tujuan tombol
+//  • teks tombol diketik langsung di halaman (seperti elemen teks): ketuk "Teks" → keyboard muncul, bar alat disembunyikan, centang = tutup keyboard
 //  • semua perubahan langsung ke data (simpan otomatis) — tidak ada tombol Simpan / Batal; centang di kanan atas = selesai
 //  • tombol Back HP menutup mode ini; Media dibuka dari sini (di atas halaman), foto terpilih langsung tampil
 import { ref, computed, watch, onMounted, onBeforeUnmount } from "vue";
@@ -18,6 +19,8 @@ import ElementHandles from "~/components/editor/ElementHandles.vue";
 import MediaPicker from "~/components/editor/MediaPicker.vue";
 import PhotoCropModal from "~/components/editor/PhotoCropModal.vue";
 import MapPickModal from "~/components/editor/MapPickModal.vue";
+import ButtonTargetModal from "~/components/editor/ButtonTargetModal.vue";
+import { openKeyboard, closeKeyboard } from "~/utils/inline-kb";
 
 const props = defineProps({
   page: { type: Object, required: true },
@@ -71,6 +74,17 @@ const firstTool = () => {
   return "";
 };
 const tool = ref(firstTool());
+// Tombol: alat "Teks" = mengetik langsung di halaman (keyboard muncul, bar alat disembunyikan sampai centang ditekan)
+const typing = computed(() => kind.value === "button" && tool.value === "teks");
+function startTyping() { tool.value = "teks"; openKeyboard(); } // dipanggil dari ketukan → keyboard harus dibuka langsung (iOS)
+// ketukan pada deretan alat: "Teks" membuka keyboard, alat lain menutupnya (sinkron di dalam ketukan, bukan lewat watch)
+function onSheetClick(e) {
+  if (kind.value !== "button") return;
+  const b = e.target.closest?.("[data-tool]");
+  if (!b) return;
+  if (b.dataset.tool === "teks") openKeyboard(); else closeKeyboard();
+}
+function keepFocus(e) { if (kind.value === "button" && !e.target.closest?.("input, textarea, select")) e.preventDefault(); }
 // picked=false: ketuk area kosong = hanya membatalkan pilihan elemen, mode edit (halaman + bar) tetap terbuka. Keluar lewat "Selesai" / Back.
 const picked = ref(true);
 watch(() => props.el, (_n, old) => { finish(old); tool.value = firstTool(); picked.value = true; });
@@ -90,6 +104,8 @@ function onPicked(url) {
 
 // ── Peta: pemilih titik dibuka dari sini (modal, karena butuh layar luas) ──
 const mapOpen = ref(false);
+// ── Tombol: tujuan diisi lewat modal ──
+const targetOpen = ref(false);
 
 // ── Crop foto (modal): hasil crop menggantikan foto elemen ini; rasio awal = rasio kotak foto ──
 const cropOpen = ref(false);
@@ -121,13 +137,14 @@ function finish(e = props.el) {
   if (e.type === "countdown" && !String(e.tz || "").trim()) e.tz = "WIB";
 }
 function done() {
+  if (typing.value) { tool.value = ""; closeKeyboard(); return; } // sedang mengetik: tutup keyboard dulu (bar alat muncul lagi)
   document.activeElement?.blur?.();
   finish();
   emit("close");
 }
 onBeforeUnmount(finish);
 // ketuk di luar elemen (latar halaman, area kosong) = batalkan pilihan elemen saja (tetap di mode edit)
-function deselect() { document.activeElement?.blur?.(); finish(); picked.value = false; } // bar alat TETAP, hanya bingkai elemen yang hilang
+function deselect() { if (typing.value) tool.value = ""; closeKeyboard(); document.activeElement?.blur?.(); finish(); picked.value = false; } // bar alat TETAP, hanya bingkai elemen yang hilang
 useTapOutside(canvasBox, deselect, { ignore: props.designer ? ".ps-layer" : "" });
 
 // ── geser elemen: ditulis ke data sekali saat jari dilepas (lihat ElementHandles) ──
@@ -137,7 +154,7 @@ function onMove({ id, dx, dy }) {
 }
 const handleTick = computed(() => {
   const e = props.el;
-  return `${e.label}|${e.size}|${e.font}|${e.src}|${e.look}|${e.shape}|${e.w}|${e.h}|${e.frame}|${e.display}|${e.openLabel}|${e.showWishes}|${e.target}|${e.zoom}|${e.lat}|${e.lng}|${tool.value}|${scale.value}`;
+  return `${e.label}|${e.size}|${e.font}|${e.src}|${e.look}|${e.shape}|${e.w}|${e.h}|${e.frame}|${e.display}|${e.openLabel}|${e.showWishes}|${e.target}|${typing.value}|${e.zoom}|${e.lat}|${e.lng}|${tool.value}|${scale.value}`;
 });
 </script>
 
@@ -150,19 +167,20 @@ const handleTick = computed(() => {
       </div>
 
       <div ref="canvasBox" class="eo-canvas">
-        <div class="eo-stagewrap" :style="{ width: PAGE_STAGE.width * scale + 'px', height: pageH * scale + 'px' }">
-          <div class="eo-clip"><PageStage :page="page" :scale="scale" :height="stageHeight" :data="data" :designer="designer" editable still active @edit="onStageEdit" @measure="mT = $event" /></div>
-          <ElementHandles v-if="picked" :id="el.id" :el="el" :scale="scale" :tick="handleTick" body-drag any-drag @select="(id) => emit('edit', id)" @move="onMove" @duplicate="emit('duplicate')" @delete="emit('delete')" />
+        <div class="eo-stagewrap" :style="{ width: PAGE_STAGE.width * scale + 'px', height: pageH * scale + 'px', touchAction: typing ? undefined : 'none' }">
+          <div class="eo-clip"><PageStage :page="page" :scale="scale" :height="stageHeight" :data="data" :designer="designer" editable still active :inline="kind === 'button' && picked ? el.id : ''" :typing="typing" @inline-activate="startTyping" @edit="onStageEdit" @measure="mT = $event" /></div>
+          <ElementHandles v-if="picked" :id="el.id" :el="el" :transform="!typing" :scale="scale" :tick="handleTick" :body-drag="!typing" :any-drag="!typing" @select="(id) => emit('edit', id)" @move="onMove" @duplicate="emit('duplicate')" @delete="emit('delete')" />
         </div>
       </div>
 
-      <div class="eo-sheet">
-        <ElementToolSheet v-model:tool="tool" :el="el" :data="data" :kind="kind" :designer="designer" @pick="onPick" @crop="cropOpen = true" @map="mapOpen = true" />
+      <div v-show="!typing" class="eo-sheet" @mousedown="keepFocus" @click.capture="onSheetClick"> <!-- keyboard muncul → bar alat disembunyikan; centang di kanan atas menutup keyboard -->
+        <ElementToolSheet v-model:tool="tool" :el="el" :data="data" :kind="kind" :designer="designer" @pick="onPick" @crop="cropOpen = true" @map="mapOpen = true" @target="targetOpen = true" />
       </div>
     </div>
     <MediaPicker v-model:open="pickerOpen" @select="onPicked" />
     <PhotoCropModal v-model:open="cropOpen" :src="cropSrc" :ratio="cropRatio" @done="onCropped" />
     <MapPickModal v-if="kind === 'map'" v-model:open="mapOpen" :el="el" />
+    <ButtonTargetModal v-if="kind === 'button'" v-model:open="targetOpen" :el="el" :data="data" />
   </Teleport>
 </template>
 

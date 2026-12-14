@@ -3,7 +3,7 @@
 // Penanda elemen terpilih ala Canva: bingkai, bar kecil di atas (Duplikat · Hapus) dan tombol Geser (✥) di bawah.
 // Dipasang sebagai ANAK dari pembungkus halaman yang `position: relative` & TIDAK di-scale; mencari elemen lewat [data-eid].
 // Geser: posisi elemen disimpan sebagai offset dx/dy (px koordinat halaman, dipakai lewat CSS `translate`) → tampil sama di semua layar.
-// Ubah ukuran (semua elemen kecuali galeri & dekorasi): 4 titik di sudut = perbesar/perkecil proporsional (huruf ikut), 4 garis di tepi = tarik lebar atau tinggi saja (dilonjongkan).
+// Ubah ukuran (semua elemen kecuali galeri & dekorasi): 4 titik di sudut = perbesar/perkecil proporsional (huruf ikut), garis di tepi = tarik lebar atau tinggi saja (dilonjongkan; teks hanya lebar karena tingginya mengikuti isi).
 // Sisi/sudut yang berlawanan tetap diam saat ditarik (seperti Canva). Ukuran disimpan di el.bw / el.bh (foto: w/h, peta: h) → tampilan tamu identik.
 // Putar: tombol ⟳ (menempel ke 0° / 45° / 90°; tidak untuk peta, RSVP, kartu gift).
 // Saat menyeret hanya style DOM yang diubah (ringan); nilai ditulis ke data SEKALI saat jari dilepas (autosave tidak dipicu berulang).
@@ -229,7 +229,8 @@ const SZ = {
 const cfgOf = (e) => SZ[e?.type] || SZ.text;
 const canTransform = computed(() => !!props.el && props.transform && !foreign.value && !NO_RESIZE.includes(props.el.type));
 const canRotate = computed(() => canTransform.value && !NO_ROTATE.includes(props.el.type));
-const hasH = computed(() => !!cfgOf(props.el).h);
+// teks: tingginya mengikuti isi (tidak bisa "digepengkan"), jadi garis tepi atas/bawah tidak ditampilkan — hanya lebar (kiri/kanan) + titik sudut
+const hasH = computed(() => !!cfgOf(props.el).h && cfgOf(props.el) !== SZ.text);
 const clampN = (v, a, b) => Math.min(b, Math.max(a, v));
 
 // panjang area sentuh garis tepi menyesuaikan panjang sisi (elemen pendek → area sentuh sudut tidak tertutup)
@@ -238,6 +239,8 @@ const fdim = computed(() => {
   if (!b) return { w: 0, h: 0 };
   return b.rot ? { w: b.fw + 6, h: b.fh + 6 } : { w: b.w + 6, h: b.h + 6 };
 });
+// bingkai pendek: titik sudut digeser keluar supaya tidak menumpuk dengan garis tepi
+const small = computed(() => fdim.value.h > 0 && fdim.value.h < 46);
 function edgeStyle(c) {
   const { w, h } = fdim.value;
   if (c === "t" || c === "b") {
@@ -384,7 +387,7 @@ function resetPos() {
 <template>
   <div ref="root" class="eh-root">
     <template v-if="box && !foreign">
-      <div class="eh-frame" :style="frameStyle">
+      <div class="eh-frame" :class="{ small }" :style="frameStyle">
         <template v-if="canTransform">
           <!-- garis tepi: tarik lebar / tinggi saja (dilonjongkan) -->
           <template v-for="c in ['t', 'r', 'b', 'l']" :key="c">
@@ -421,6 +424,10 @@ function resetPos() {
 .eh-corner.tr { right: -16px; top: -16px; cursor: nesw-resize; }
 .eh-corner.bl { left: -16px; bottom: -16px; cursor: nesw-resize; }
 .eh-corner.br { right: -16px; bottom: -16px; cursor: nwse-resize; }
+.eh-frame.small .eh-corner.tl { left: -28px; top: -28px; }
+.eh-frame.small .eh-corner.tr { right: -28px; top: -28px; }
+.eh-frame.small .eh-corner.bl { left: -28px; bottom: -28px; }
+.eh-frame.small .eh-corner.br { right: -28px; bottom: -28px; }
 .eh-guide { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1.5px dashed #7c3aed; pointer-events: none; }
 .eh-bar { position: absolute; display: flex; gap: 2px; padding: 4px; height: 48px; box-sizing: border-box; border-radius: 14px; background: #fff; box-shadow: 0 4px 16px rgba(15, 23, 42, .28); pointer-events: auto; }
 .eh-bar button { flex: 1 1 0; height: 40px; display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; color: #1a2e45; font-size: 19px; -webkit-tap-highlight-color: transparent; }

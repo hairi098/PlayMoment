@@ -13,10 +13,9 @@ import EditToolBar from "~/components/editor/EditToolBar.vue";
 import FontField from "~/components/editor/FontField.vue";
 import ColorSwatches from "~/components/editor/ColorSwatches.vue";
 import AnimPicker from "~/components/editor/AnimPicker.vue";
-import ButtonTargetField from "~/components/editor/ButtonTargetField.vue";
 import GalleryFramePicker from "~/components/editor/GalleryFramePicker.vue";
 import PageGallery from "~/components/themes/PageGallery.vue";
-import { IMAGE_SHAPES, MAP_SHAPES, COUNTDOWN_ZONES, safeUrl, tokenKey } from "~/utils/page-defaults";
+import { IMAGE_SHAPES, MAP_SHAPES, COUNTDOWN_ZONES, BTN_TARGETS, safeUrl, buttonTargetProxy } from "~/utils/page-defaults";
 
 const props = defineProps({
   el: { type: Object, required: true }, // elemen tombol / foto / countdown / peta / RSVP (objek reaktif di store)
@@ -24,7 +23,7 @@ const props = defineProps({
   kind: { type: String, default: "button" }, // button | image | countdown | map | rsvp
   designer: { type: Boolean, default: false }
 });
-const emit = defineEmits(["pick", "crop", "map"]); // pick(target): minta induk membuka Media ("src" | "frame"); map: buka pemilih titik di peta (modal)
+const emit = defineEmits(["pick", "crop", "map", "target"]); // pick(target): minta induk membuka Media ("src" | "frame"); map: buka pemilih titik di peta (modal); target: buka modal tujuan tombol
 const store = useUndanganStore();
 const tool = defineModel("tool", { type: String, default: "" });
 
@@ -80,34 +79,16 @@ const BAR_LABEL = { button: "Alat edit tombol", image: "Alat edit foto", countdo
 const clamp = (v, a, b, d) => Math.min(b, Math.max(a, Math.round(Number(v) || d)));
 
 // ───────── TOMBOL ─────────
-// Teks tombol terhubung data (mis. {{nama1}}) → ikut memperbarui data undangan (hanya mode user, sama seperti teks).
-const labelKey = computed(() => {
-  if (props.designer) return "";
-  const k = tokenKey(props.el.label);
-  return k && k !== "nama_tamu" ? k : "";
-});
-const label = computed({
-  get: () => (labelKey.value ? String(props.data[labelKey.value] ?? "") : String(props.el.label ?? "")),
-  set: (v) => {
-    const s = String(v ?? "").slice(0, 40);
-    if (labelKey.value) props.data[labelKey.value] = s;
-    else props.el.label = s;
-  }
-});
+// Teks tombol diketik langsung di halaman (seperti elemen teks); tujuan tombol diisi lewat modal (ButtonTargetModal).
 const bindUrl = computed(() => props.el.bindUrl || "");
-// "draft" tiruan untuk ButtonTargetField: membaca/menulis langsung ke elemen (Instagram = action link + penanda ig)
-const target = {
-  get action() { return props.el.ig ? "ig" : props.el.action || "next"; },
-  set action(k) {
-    if (bindUrl.value) return; // tujuan terikat tema → jenis tidak diubah
-    if (k === "ig") { props.el.action = "link"; props.el.ig = true; } else { props.el.action = k; props.el.ig = false; }
-  },
-  get url() { return bindUrl.value ? String(props.data[bindUrl.value] ?? "") : String(props.el.url ?? ""); },
-  set url(v) { if (bindUrl.value) props.data[bindUrl.value] = v; else props.el.url = v; }
-};
-for (const k of ["sdTitle", "sdStart", "sdEnd", "sdPlace", "sdNote"]) {
-  Object.defineProperty(target, k, { get: () => props.el[k] || "", set: (v) => { props.el[k] = v; }, enumerable: true });
-}
+const target = buttonTargetProxy(props.el, props.data); // pembaca nilai tujuan untuk ringkasan di bar alat
+const targetLabel = computed(() => BTN_TARGETS.find((t) => t.value === target.action)?.label || "Lanjut");
+const targetValue = computed(() => {
+  const a = target.action;
+  if (a === "next") return "Membawa tamu ke halaman berikutnya";
+  if (a === "savedate") return target.sdStart ? `${target.sdTitle || "Acara"} · ${String(target.sdStart).replace("T", " ")}` : "Tanggal mulai belum diisi";
+  return String(target.url || "").trim() || "Belum diisi";
+});
 const bsize = computed({
   get: () => Number(props.el.size) || 16,
   set: (v) => { props.el.size = clamp(v, 10, 40, 16); }
@@ -162,14 +143,11 @@ const previewShape = computed(() => {
     <div v-if="tool" class="ts-panel">
       <!-- ═════════ TOMBOL ═════════ -->
       <template v-if="isBtn">
-        <!-- TEKS -->
-        <template v-if="tool === 'teks'">
-          <input v-model="label" type="text" class="ts-input" placeholder="Teks tombol" maxlength="40" aria-label="Teks tombol" />
-          <p v-if="labelKey" class="ts-hint">Perubahan ini ikut memperbarui data undangan.</p>
+        <!-- TUJUAN (diisi lewat modal) -->
+        <template v-if="tool === 'tujuan'">
+          <div class="ts-sum"><b>{{ targetLabel }}</b><small>{{ targetValue }}</small></div>
+          <button type="button" class="ts-main" @click="emit('target')"><UIcon name="i-lucide-link" /> {{ bindUrl ? "Isi tujuan" : "Atur tujuan" }}</button>
         </template>
-
-        <!-- TUJUAN -->
-        <ButtonTargetField v-else-if="tool === 'tujuan'" :draft="target" :locked="!!bindUrl" />
 
         <!-- FONT -->
         <FontField v-else-if="tool === 'font'" v-model="el.font" :preview-text="el.label" :size="bsize" :color="el.color" />
@@ -445,6 +423,9 @@ const previewShape = computed(() => {
 .ts-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .ts-photo-act { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
 .ts-photo-act.row { flex-direction: row; flex: none; }
+.ts-sum { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 2px 2px 6px; }
+.ts-sum b { font-size: 14px; color: #1a2e45; }
+.ts-sum small { font-size: 12px; color: #64748b; overflow-wrap: anywhere; }
 .ts-main { min-height: 44px; flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 14px; border-radius: 12px; border: 0; background: #ccfbf1; color: #0f766e; font-size: 14px; font-weight: 700; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .ts-main:active { background: #99f6e4; }
 .ts-ghost { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 14px; border-radius: 12px; border: 1px solid #cbd5e1; background: #fff; color: #475569; font-size: 13px; font-weight: 600; cursor: pointer; -webkit-tap-highlight-color: transparent; }

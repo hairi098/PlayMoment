@@ -109,6 +109,24 @@ export const BTN_TARGETS = [
   { value: "link", label: "Link", icon: "i-lucide-link" }
 ];
 
+// Pembaca/penulis "tujuan tombol" untuk satu elemen tombol: Instagram = action link + penanda ig; tujuan terikat tema (bindUrl) menulis ke data undangan.
+export function buttonTargetProxy(el, data = {}) {
+  const bindUrl = () => el.bindUrl || "";
+  const t = {
+    get action() { return el.ig ? "ig" : el.action || "next"; },
+    set action(k) {
+      if (bindUrl()) return; // tujuan terikat tema → jenis tidak diubah
+      if (k === "ig") { el.action = "link"; el.ig = true; } else { el.action = k; el.ig = false; }
+    },
+    get url() { return bindUrl() ? String(data[bindUrl()] ?? "") : String(el.url ?? ""); },
+    set url(v) { if (bindUrl()) data[bindUrl()] = v; else el.url = v; }
+  };
+  for (const k of ["sdTitle", "sdStart", "sdEnd", "sdPlace", "sdNote"]) {
+    Object.defineProperty(t, k, { get: () => el[k] || "", set: (v) => { el[k] = v; }, enumerable: true });
+  }
+  return t;
+}
+
 // Simpan tanggal → tautan "tambah acara" Google Kalender (jam lokal HP tamu). Mulai wajib; selesai kosong = mulai + 2 jam.
 const calPad = (n) => String(n).padStart(2, "0");
 function calParts(v) {

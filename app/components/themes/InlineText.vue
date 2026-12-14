@@ -8,7 +8,8 @@ import { isGuestText, guestSample, guestText } from "~/utils/page-defaults";
 const props = defineProps({
   el: { type: Object, required: true },
   guestMode: { type: Boolean, default: false }, // true = teks {{nama_tamu}} diedit seperti teks biasa (yang diubah hanya teks contohnya; variabel tetap)
-  typing: { type: Boolean, default: true } // false = teks hanya terpilih (keyboard belum muncul); true = mode mengetik
+  typing: { type: Boolean, default: true }, // false = teks hanya terpilih (keyboard belum muncul); true = mode mengetik
+  model: { type: Object, default: null } // { get, set } → mengedit nilai lain (mis. teks tombol = el.label) alih-alih el.text
 });
 const emit = defineEmits(["activate"]);
 const root = ref(null);
@@ -36,7 +37,7 @@ function focusEnd() {
 
 onMounted(() => {
   if (!root.value) return;
-  root.value.textContent = (props.guestMode && isGuestText(props.el.text) ? guestSample(props.el.text) : props.el.text) || "";
+  root.value.textContent = (props.model ? props.model.get() : props.guestMode && isGuestText(props.el.text) ? guestSample(props.el.text) : props.el.text) || "";
   if (props.typing) focusEnd();
 });
 // tombol "Edit" / ketuk 2× → typing true → baru fokus (keyboard muncul); typing false → tutup keyboard
@@ -53,6 +54,7 @@ function onTap() {
 
 function onInput(e) {
   const v = e.target.innerText.replace(/\u00A0/g, " ");
+  if (props.model) { props.model.set(v.replace(/\n+/g, " ")); return; } // teks tombol: satu baris
   props.el.text = props.guestMode && isGuestText(props.el.text) ? guestText(v) : v; // nama tamu: variabel tetap, hanya teks contoh yang berubah
 }
 function onPaste(e) {

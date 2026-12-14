@@ -3,7 +3,7 @@
 // Render satu halaman: latar + dekorasi (layer) + panel (lengkung) + elemen (teks, foto berbingkai, tombol).
 // Dipakai bersama oleh editor & tampilan tamu supaya hasilnya identik. Teks dirender sebagai teks biasa (aman, tanpa v-html).
 import { computed, ref, onMounted, onBeforeUnmount } from "vue";
-import { PAGE_STAGE, applyTokens, safeUrl, hexA, buttonHref, ANIM_NAME, CUSTOM_LOOPS, splitLegacyMaps } from "~/utils/page-defaults";
+import { PAGE_STAGE, applyTokens, safeUrl, hexA, buttonHref, ANIM_NAME, CUSTOM_LOOPS, splitLegacyMaps, tokenKey } from "~/utils/page-defaults";
 import PageRsvp from "~/components/themes/PageRsvp.vue";
 import PageCountdown from "~/components/themes/PageCountdown.vue";
 import PageGiftCard from "~/components/themes/PageGiftCard.vue";
@@ -194,6 +194,12 @@ const bhOf = (el) => (Number(el.bh) > 0 ? Number(el.bh) : 0);
 const widthStyle = (el) => (bwOf(el) ? { width: `${bwOf(el)}px`, maxWidth: "none", boxSizing: "border-box", marginLeft: `calc((100% - ${bwOf(el)}px) / 2)` } : {});
 
 // ── teks ──
+// Teks tanpa lebar manual: kotaknya selebar isinya saja (bukan selebar halaman) → bingkai pilihan di editor pas dengan teksnya.
+// Tampilan tamu sama saja: baris tetap pecah di lebar area isi (max-width 100%) dan posisinya mengikuti rata teks.
+const hugStyle = (el) => ({
+  width: "fit-content", maxWidth: "100%", minWidth: "1em",
+  marginLeft: el.align === "left" ? "0" : "auto", marginRight: el.align === "right" ? "0" : "auto"
+});
 function textStyle(el) {
   ensureFontValue(el.font, !!el.bold); // muat Google Font pilihan (preview & tamu); aman dipanggil berulang / di server
   return {
@@ -205,6 +211,7 @@ function textStyle(el) {
     textAlign: el.align || "center",
     marginTop: `${el.mt || 0}px`,
     ...posStyle(el),
+    ...(!bwOf(el) && !isCurved(el) ? hugStyle(el) : {}),
     ...widthStyle(el),
     ...(bhOf(el) ? { minHeight: `${bhOf(el)}px`, display: "flex", flexDirection: "column", justifyContent: "center" } : {}), // kotak lebih tinggi dari teks → teks di tengah
     ...(isCurved(el) ? {} : fxStyle(el)), // efek teks (Bersinar, Neon, Kerangka, …); teks lengkung memakai efek SVG di CurvedText
@@ -266,6 +273,14 @@ const btnStyle = (el) => ({
   cursor: "pointer",
   border: "none"
 });
+// Teks tombol yang diketik langsung di halaman (InlineText): tombol dengan teks terhubung data ({{nama1}}) menulis ke data undangan
+const btnLabelKey = (el) => { if (props.designer) return ""; const k = tokenKey(el.label); return k && k !== "nama_tamu" ? k : ""; };
+const btnModel = (el) => ({
+  get: () => { const k = btnLabelKey(el); return k ? String(props.data?.[k] ?? "") : String(el.label ?? ""); },
+  set: (v) => { const s = String(v ?? "").slice(0, 40); const k = btnLabelKey(el); if (k) props.data[k] = s; else el.label = s; }
+});
+// saat diketik, tombol dirender sebagai <div> (isi contenteditable tidak bisa diedit di dalam <button>) dengan gaya yang sama
+const btnInlineStyle = (el) => ({ display: "inline-block", boxSizing: "border-box", lineHeight: "normal", textAlign: "center", ...btnStyle(el) });
 function onBtn(el) {
   if (props.editable) return emit("edit", el.id);
   emit("action", { action: el.action, href: buttonHref(el, props.data) });
@@ -397,7 +412,10 @@ const showBtn = (el) => props.editable || el.action === "next" || !!buttonHref(e
             <PageRsvp :el="el" :editable="editable" :guest="guest" />
           </div>
           <div v-else-if="el.type === 'button' && showBtn(el)" class="ps-btnwrap" :data-eid="el.id" :data-etype="el.type" :class="[{ editable }, animCls(el)]" :style="btnWrapStyle(el)">
-            <button type="button" :style="btnStyle(el)" @click="onBtn(el)"><svg v-if="el.ig" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.5" cy="6.5" r="0.6" fill="currentColor" /></svg>{{ labelOf(el) }}</button>
+            <div v-if="editable && inline === el.id" :style="btnInlineStyle(el)">
+              <InlineText :el="el" :model="btnModel(el)" :typing="typing" @activate="emit('inline-activate')" />
+            </div>
+            <button v-else type="button" :style="btnStyle(el)" @click="onBtn(el)"><svg v-if="el.ig" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.5" cy="6.5" r="0.6" fill="currentColor" /></svg>{{ labelOf(el) }}</button>
           </div>
           <div v-else-if="el.type !== 'button'" class="ps-el" :data-eid="el.id" :data-etype="el.type" :class="[{ editable }, animCls(el)]" :style="textStyle(el)" @click="editable && emit('edit', el.id)">
             <InlineText v-if="editable && inline === el.id" :el="el" :typing="typing" :guest-mode="!designer" @activate="emit('inline-activate')" />
