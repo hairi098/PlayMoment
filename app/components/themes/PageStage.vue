@@ -443,8 +443,8 @@ const showBtn = (el) => props.editable || el.action === "next" || !!buttonHref(e
 .ps-inner > * { pointer-events: auto; }
 .ps-stage.auto .ps-flow { overflow: visible; min-height: auto; }
 .ps-el { line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
-.ps-el.editable, .ps-img.editable, .ps-btnwrap.editable, .ps-rsvp.editable, .ps-box.editable { cursor: pointer; border-radius: 4px; outline: 1px solid transparent; outline-offset: 3px; transition: outline-color .15s; }
-.ps-el.editable:hover, .ps-img.editable:hover, .ps-btnwrap.editable:hover, .ps-rsvp.editable:hover, .ps-box.editable:hover { outline-color: rgba(139, 61, 255, .55); }
+.ps-el.editable, .ps-img.editable, .ps-btnwrap.editable, .ps-rsvp.editable, .ps-box.editable { cursor: pointer; border-radius: 4px; outline: 1px dashed transparent; outline-offset: 4px; transition: outline-color .15s; }
+.ps-el.editable:hover, .ps-img.editable:hover, .ps-btnwrap.editable:hover, .ps-rsvp.editable:hover, .ps-box.editable:hover { outline-color: rgba(47, 198, 218, .9); }
 /* 5 detik pertama (class .hint): garis tepi → elemen bisa diedit. Tanpa `animation` supaya animasi masuk tidak tertimpa/terulang */
 .ps-stage.hint .ps-el.editable, .ps-stage.hint .ps-img.editable, .ps-stage.hint .ps-btnwrap.editable, .ps-stage.hint .ps-rsvp.editable, .ps-stage.hint .ps-layer.editable, .ps-stage.hint .ps-box.editable { outline-color: rgba(47, 198, 218, .9); }
 .ps-photo { width: 100%; height: 100%; object-fit: cover; display: block; }

@@ -70,6 +70,6 @@ function onPaste(e) {
 </template>
 
 <style scoped>
-.ps-inline { min-height: 1.5em; white-space: pre-wrap; word-break: break-word; outline: none; caret-color: #8b3dff; cursor: text; -webkit-user-select: text; user-select: text; }
+.ps-inline { min-height: 1.5em; white-space: pre-wrap; word-break: break-word; outline: 2px solid #7c3aed; outline-offset: 4px; border-radius: 4px; caret-color: #7c3aed; cursor: text; -webkit-user-select: text; user-select: text; }
 .ps-inline.idle { cursor: pointer; caret-color: transparent; -webkit-tap-highlight-color: transparent; }
 </style>
