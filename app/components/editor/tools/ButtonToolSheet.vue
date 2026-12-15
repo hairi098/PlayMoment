@@ -35,6 +35,7 @@ const targetLabel = computed(() => BTN_TARGETS.find((t) => t.value === target.ac
 const targetValue = computed(() => {
   const a = target.action;
   if (a === "next") return "Membawa tamu ke halaman berikutnya";
+  if (a === "toggle") return `Menampilkan / menyembunyikan ${target.toggleN} blok di bawah tombol`;
   if (a === "savedate") return target.sdStart ? `${target.sdTitle || "Acara"} · ${String(target.sdStart).replace("T", " ")}` : "Tanggal mulai belum diisi";
   return String(target.url || "").trim() || "Belum diisi";
 });

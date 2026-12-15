@@ -6,7 +6,7 @@ import EditToolBar from "~/components/editor/EditToolBar.vue";
 import GalleryFramePicker from "~/components/editor/GalleryFramePicker.vue";
 import PageGallery from "~/components/themes/PageGallery.vue";
 import AnimPanel from "~/components/editor/tools/AnimPanel.vue";
-import { IMAGE_SHAPES, safeUrl } from "~/utils/page-defaults";
+import { IMAGE_SHAPES, SIDE_MAX, sideCount, safeUrl } from "~/utils/page-defaults";
 
 const props = defineProps({
   el: { type: Object, required: true }, // elemen foto (objek reaktif di store)
@@ -19,10 +19,13 @@ const tool = defineModel("tool", { type: String, default: "" });
 const tools = computed(() => [
   { k: "foto", label: "Ganti", icon: "i-lucide-images" },
   { k: "bentuk", label: "Bentuk", icon: "i-lucide-shapes" },
+  { k: "posisi", label: "Posisi", icon: "i-lucide-panel-left" },
   ...(props.designer ? [{ k: "ukuran", label: "Ukuran", icon: "i-lucide-scaling" }, { k: "bingkai", label: "Bingkai", icon: "i-lucide-frame" }] : []),
   { k: "anim", label: "Animasi", icon: "i-lucide-play" }
 ]);
 
+// Posisi: foto di atas (bawaan) atau di KIRI teks di bawahnya (khusus di dalam Kotak, mis. logo bank + nomor rekening)
+const side = computed({ get: () => sideCount(props.el), set: (v) => { props.el.side = Math.min(SIDE_MAX, Math.max(0, Math.round(Number(v) || 0))); } });
 const clamp = (v, a, b, d) => Math.min(b, Math.max(a, Math.round(Number(v) || d)));
 const bindImg = computed(() => props.el.bind || "");
 const src = computed(() => (bindImg.value ? String(props.data[bindImg.value] ?? "") : String(props.el.src ?? "")));
@@ -64,6 +67,20 @@ const previewShape = computed(() => {
 
       <!-- BENTUK -->
       <GalleryFramePicker v-else-if="tool === 'bentuk'" v-model="look" :photo="photo" allow-none :none-frame="baseFrame" />
+
+      <!-- POSISI -->
+      <template v-else-if="tool === 'posisi'">
+        <div class="ts-opts">
+          <button type="button" class="ts-opt" :class="{ on: side === 0 }" @click="side = 0"><b>Di atas</b><small>Foto berdiri sendiri</small></button>
+          <button type="button" class="ts-opt" :class="{ on: side > 0 }" @click="side = side || 2"><b>Di kiri teks</b><small>Teks di bawahnya jadi di kanan foto</small></button>
+        </div>
+        <div v-if="side > 0" class="ts-size">
+          <button type="button" class="ts-step" aria-label="Kurangi" @click="side = Math.max(1, side - 1)">−</button>
+          <span class="ts-val"><b>{{ side }}</b>&nbsp;elemen di kanan foto</span>
+          <button type="button" class="ts-step" aria-label="Tambah" @click="side = Math.min(SIDE_MAX, side + 1)">+</button>
+        </div>
+        <p class="ts-hint">"Di kiri teks" hanya berlaku bila foto berada di dalam Kotak.</p>
+      </template>
 
       <!-- UKURAN (desainer) -->
       <template v-else-if="tool === 'ukuran'">

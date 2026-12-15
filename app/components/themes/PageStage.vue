@@ -2,8 +2,8 @@
 // components/themes/PageStage.vue
 // Render satu halaman: latar + dekorasi (layer) + panel (lengkung) + elemen (teks, foto berbingkai, tombol).
 // Dipakai bersama oleh editor & tampilan tamu supaya hasilnya identik. Teks dirender sebagai teks biasa (aman, tanpa v-html).
-import { computed, ref, onMounted, onBeforeUnmount } from "vue";
-import { PAGE_STAGE, applyTokens, safeUrl, hexA, buttonHref, ANIM_NAME, CUSTOM_LOOPS, splitLegacyMaps, tokenKey } from "~/utils/page-defaults";
+import { computed, ref, reactive, onMounted, onBeforeUnmount } from "vue";
+import { PAGE_STAGE, applyTokens, safeUrl, hexA, buttonHref, ANIM_NAME, CUSTOM_LOOPS, splitLegacyMaps, splitLegacyGiftBoxes, groupFlow, tokenKey } from "~/utils/page-defaults";
 import PageRsvp from "~/components/themes/PageRsvp.vue";
 import PageCountdown from "~/components/themes/PageCountdown.vue";
 import PageGiftCard from "~/components/themes/PageGiftCard.vue";
@@ -94,7 +94,12 @@ const canAnim = (el) => !props.editable || (!props.thumb && el !== props.page.pa
 const running = computed(() => (props.editable ? seen.value : props.active));
 
 // Peta lama (peta + teks + tombol dalam satu elemen) dipecah di memori untuk tampilan tamu; di editor datanya sudah dimigrasi
-const flowEls = computed(() => (props.editable ? props.page.elements : splitLegacyMaps(props.page.elements)).filter((e) => e.type !== "layer"));
+const flowEls = computed(() => (props.editable ? props.page.elements : splitLegacyGiftBoxes(splitLegacyMaps(props.page.elements))).filter((e) => e.type !== "layer"));
+// Blok urutan isi: elemen biasa = 1 blok; Kotak + elemen yang dibungkusnya = 1 blok (satu bingkai). Lihat groupFlow().
+const blocks = computed(() => groupFlow(flowEls.value));
+// Tombol beraksi "toggle": blok di bawahnya tersembunyi sampai tamu mengetuknya (di editor semua blok tampil supaya bisa diedit).
+const openBy = reactive({});
+const blockShown = (b) => (props.editable ? true : (!!b.box ? b.els.length > 0 : true) && (!b.hideBy || !!openBy[b.hideBy]));
 // Urutan tumpukan TETAP (tidak bisa tertukar): dekorasi paling belakang → panel → isi yang bisa diedit paling depan.
 // Properti `front` pada data lama diabaikan.
 const layers = computed(() => props.page.elements.filter((e) => e.type === "layer"));
@@ -220,6 +225,36 @@ function textStyle(el) {
   };
 }
 
+// ── Kotak: bingkai garis yang membungkus elemen-elemen di dalamnya (elemen tetap berdiri sendiri) ──
+const boxStyle = (el) => {
+  const bwLine = Math.max(0, Number(el.border) || 0);
+  const a = Math.min(1, Math.max(0, Number(el.fillA) || 0));
+  return {
+    boxSizing: "border-box",
+    marginTop: `${el.mt || 0}px`,
+    padding: `${Math.max(0, Number(el.pad) || 0)}px`,
+    border: bwLine ? `${bwLine}px solid ${el.color || "#c9a24d"}` : "none",
+    borderRadius: `${Math.max(0, Number(el.radius) || 0)}px`,
+    background: a > 0 ? hexA(el.fill || "#000000", a) : "transparent",
+    ...(a > 0 ? { backdropFilter: "blur(3px)", WebkitBackdropFilter: "blur(3px)" } : {}),
+    ...(editableMin(el) ? { minHeight: "28px" } : {}),
+    ...posStyle(el),
+    ...widthStyle(el)
+  };
+};
+const gridStyle = (b) => (b.grid ? { display: "grid", gridTemplateColumns: "auto minmax(0, 1fr)", columnGap: "14px", alignItems: "center" } : null);
+const editableMin = (el) => props.editable && !blocks.value.some((b) => b.box === el && b.els.length);
+// Foto di samping teks: kotak menjadi grid 2 kolom (foto | teks); elemen lain membentang penuh
+const cellStyle = (b, el) => {
+  if (!b.grid) return null;
+  const c = b.cells[el.id];
+  if (c?.lead) return { gridColumn: "1", gridRow: `span ${c.lead}`, alignSelf: "center" };
+  if (c?.side) return { gridColumn: "2", minWidth: 0 };
+  return { gridColumn: "1 / -1" };
+};
+// ketuk tepi / area kosong kotak (bukan isinya) → edit kotak
+const onBoxTap = (b, e) => { if (props.editable && b.box && e.target === e.currentTarget) emit("edit", b.box.id); };
+
 // ── foto berbingkai ──
 function radius(el, extra = 0) {
   const w = (Number(el.w) || 190) + extra;
@@ -290,6 +325,7 @@ const btnModel = (el) => ({
 const btnInlineStyle = (el) => ({ display: "inline-block", boxSizing: "border-box", lineHeight: "normal", textAlign: "center", ...btnStyle(el) });
 function onBtn(el) {
   if (props.editable) return emit("edit", el.id);
+  if (el.action === "toggle") { openBy[el.id] = !openBy[el.id]; return; } // tampil / sembunyi blok di bawah tombol (tanpa pindah halaman)
   emit("action", { action: el.action, href: buttonHref(el, props.data) });
 }
 
@@ -357,7 +393,7 @@ const lookEl = (el) => ({ preset: "single", frame: el.look, frames: [], photos: 
 const srcOf = (el) => safeUrl(el.bind ? props.data?.[el.bind] : el.src);
 const hasSrc = (el) => !!srcOf(el);
 // tombol link/WA tanpa tujuan tidak ditampilkan ke tamu
-const showBtn = (el) => props.editable || el.action === "next" || !!buttonHref(el, props.data);
+const showBtn = (el) => props.editable || el.action === "next" || el.action === "toggle" || !!buttonHref(el, props.data);
 </script>
 
 <template>
@@ -386,7 +422,10 @@ const showBtn = (el) => props.editable || el.action === "next" || !!buttonHref(e
     <!-- LAYER 3 (paling depan): teks, foto, tombol -->
     <div class="ps-flow" :style="flowStyle">
       <div ref="innerEl" class="ps-inner">
-        <template v-for="el in flowEls" :key="el.id">
+        <template v-for="b in blocks" :key="b.box ? b.box.id : b.els[0].id">
+         <div v-if="blockShown(b)" :class="b.box ? ['ps-kotak', { editable }] : 'ps-grp'" :data-eid="b.box ? b.box.id : null" :data-etype="b.box ? 'box' : null" :style="b.box ? { ...boxStyle(b.box), ...gridStyle(b) } : null" @click="onBoxTap(b, $event)">
+          <template v-for="el in b.els" :key="el.id">
+          <div :class="b.grid ? 'ps-cell grid' : 'ps-cell'" :style="cellStyle(b, el)">
           <div v-if="el.type === 'image'" class="ps-img" :data-eid="el.id" :data-etype="el.type" :data-locked="el.locked ? '1' : null" :class="[{ editable }, animCls(el)]" :style="imageWrapStyle(el)"
             @click="editable && emit('edit', el.id)">
             <div v-if="hasSrc(el) || editable" :style="frameStyle(el)">
@@ -422,13 +461,16 @@ const showBtn = (el) => props.editable || el.action === "next" || !!buttonHref(e
             <div v-if="editable && inline === el.id" :style="btnInlineStyle(el)">
               <InlineText :el="el" :model="btnModel(el)" :typing="typing" @activate="emit('inline-activate')" />
             </div>
-            <button v-else type="button" :style="btnStyle(el)" @click="onBtn(el)"><svg v-if="el.ig" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.5" cy="6.5" r="0.6" fill="currentColor" /></svg>{{ labelOf(el) }}</button>
+            <button v-else type="button" :style="btnStyle(el)" :aria-expanded="el.action === 'toggle' ? !!openBy[el.id] : null" @click="onBtn(el)"><svg v-if="el.ig" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.5" cy="6.5" r="0.6" fill="currentColor" /></svg>{{ labelOf(el) }}</button>
           </div>
           <div v-else-if="el.type !== 'button'" class="ps-el" :data-eid="el.id" :data-etype="el.type" :data-locked="el.locked ? '1' : null" :class="[{ editable }, animCls(el)]" :style="textStyle(el)" @click="editable && emit('edit', el.id)">
             <InlineText v-if="editable && inline === el.id" :el="el" :typing="typing" :guest-mode="!designer" @activate="emit('inline-activate')" />
             <CurvedText v-else-if="isCurved(el)" :el="el" :text="shown(el) || ' '" />
             <template v-else>{{ shown(el) || "\u00A0" }}</template>
           </div>
+          </div>
+          </template>
+         </div>
         </template>
       </div>
     </div>
@@ -447,13 +489,17 @@ const showBtn = (el) => props.editable || el.action === "next" || !!buttonHref(e
 .ps-inner { margin: auto; width: 100%; }
 /* flow tidak menangkap klik di area kosong → dekorasi di belakangnya tetap bisa diklik/digeser (mode desainer) */
 .ps-flow, .ps-inner { pointer-events: none; }
-.ps-inner > * { pointer-events: auto; }
+.ps-inner > *, .ps-grp > *, .ps-kotak, .ps-kotak > *, .ps-cell > * { pointer-events: auto; }
+.ps-grp, .ps-cell:not(.grid) { display: contents; }
+.ps-cell.grid { min-width: 0; }
+.ps-kotak.editable { cursor: pointer; outline: 1px dashed transparent; outline-offset: 4px; transition: outline-color .15s; }
+.ps-kotak.editable:hover { outline-color: rgba(47, 198, 218, .9); }
 .ps-stage.auto .ps-flow { overflow: visible; min-height: auto; }
 .ps-el { line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
 .ps-el.editable, .ps-img.editable, .ps-btnwrap.editable, .ps-rsvp.editable, .ps-box.editable { cursor: pointer; border-radius: 4px; outline: 1px dashed transparent; outline-offset: 4px; transition: outline-color .15s; }
 .ps-el.editable:hover, .ps-img.editable:hover, .ps-btnwrap.editable:hover, .ps-rsvp.editable:hover, .ps-box.editable:hover { outline-color: rgba(47, 198, 218, .9); }
 /* 5 detik pertama (class .hint): garis tepi → elemen bisa diedit. Tanpa `animation` supaya animasi masuk tidak tertimpa/terulang */
-.ps-stage.hint .ps-el.editable, .ps-stage.hint .ps-img.editable, .ps-stage.hint .ps-btnwrap.editable, .ps-stage.hint .ps-rsvp.editable, .ps-stage.hint .ps-layer.editable, .ps-stage.hint .ps-box.editable { outline-color: rgba(47, 198, 218, .9); }
+.ps-stage.hint .ps-el.editable, .ps-stage.hint .ps-img.editable, .ps-stage.hint .ps-btnwrap.editable, .ps-stage.hint .ps-rsvp.editable, .ps-stage.hint .ps-layer.editable, .ps-stage.hint .ps-box.editable, .ps-stage.hint .ps-kotak.editable { outline-color: rgba(47, 198, 218, .9); }
 .ps-photo { width: 100%; height: 100%; object-fit: cover; display: block; }
 .ps-empty { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; font: 600 13px sans-serif; color: rgba(0, 0, 0, .4); }
 .ps-frame-img { position: absolute; inset: -12%; width: 124%; height: 124%; max-width: none; object-fit: contain; pointer-events: none; }

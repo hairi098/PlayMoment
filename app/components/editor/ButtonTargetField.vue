@@ -4,7 +4,7 @@
 // Props: draft (objek reaktif: action, url, sdTitle, sdStart, sdEnd, sdPlace, sdNote — ditulis langsung), locked (tujuan terikat data undangan → jenis tidak bisa diganti).
 // Pilihan jenis = kisi kartu 3 kolom (tidak ada geser samping / teks terpotong); isian menyesuaikan jenis, lengkap dengan petunjuk & peringatan format.
 import { computed } from "vue";
-import { BTN_TARGETS } from "~/utils/page-defaults";
+import { BTN_TARGETS, TOGGLE_MAX } from "~/utils/page-defaults";
 
 const props = defineProps({
   draft: { type: Object, required: true },
@@ -17,7 +17,8 @@ const INFO = {
   ig: { title: "Akun Instagram", hint: "Cukup username, atau tempel link profilnya.", ph: "username", icon: "i-lucide-at-sign", type: "text" },
   wa: { title: "Nomor WhatsApp", hint: "Tamu akan diarahkan ke chat dengan nomor ini. Awali dengan 08… atau 62…", ph: "mis. 0812xxxx", icon: "i-lucide-phone", type: "tel" },
   link: { title: "Alamat link", hint: "Hanya link yang diawali http:// atau https://.", ph: "https://…", icon: "i-lucide-link", type: "url" },
-  savedate: { title: "Detail acara", hint: "Tamu menyimpan acara ini ke Google Kalender dengan satu ketukan." }
+  savedate: { title: "Detail acara", hint: "Tamu menyimpan acara ini ke Google Kalender dengan satu ketukan." },
+  toggle: { title: "Tampilkan / sembunyikan isi", hint: "Isi di bawah tombol tersembunyi sampai tamu mengetuk tombol ini. Ketuk lagi untuk menyembunyikan. Di editor semuanya tetap tampil supaya bisa diedit." }
 };
 
 const info = computed(() => INFO[props.draft.action] || INFO.next);
@@ -96,6 +97,15 @@ function pick(v) {
         </label>
       </template>
 
+      <template v-else-if="draft.action === 'toggle'">
+        <div class="btf-step">
+          <button type="button" class="btf-stp" aria-label="Kurangi" @click="draft.toggleN = Math.max(1, (Number(draft.toggleN) || 1) - 1)">−</button>
+          <span class="btf-stpv"><b>{{ Number(draft.toggleN) || 1 }}</b> blok di bawah tombol</span>
+          <button type="button" class="btf-stp" aria-label="Tambah" @click="draft.toggleN = Math.min(TOGGLE_MAX, (Number(draft.toggleN) || 1) + 1)">+</button>
+        </div>
+        <p class="btf-hint">{{ info.hint }} Satu Kotak (beserta isinya) dihitung 1 blok; teks, foto, atau tombol lepas masing-masing 1 blok.</p>
+      </template>
+
       <p v-else class="btf-hint">{{ info.hint }}</p>
     </div>
   </div>
@@ -133,6 +143,10 @@ function pick(v) {
 .btf-in { width: 100%; min-height: 46px; padding: 10px 12px; border-radius: 12px; border: 1.5px solid #cbd5e1; background: #fff; font-size: 16px; font-weight: 400; color: #0f172a; outline: 0; resize: none; transition: border-color .12s, box-shadow .12s; }
 .btf-in:focus { border-color: #0f766e; box-shadow: 0 0 0 3px rgba(15, 118, 110, .15); }
 .btf-in.bad { border-color: #ef4444; }
+.btf-step { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.btf-stp { flex: none; width: 44px; height: 44px; border-radius: 12px; border: 1.5px solid #cbd5e1; background: #fff; font-size: 22px; line-height: 1; color: #1a2e45; }
+.btf-stp:active { background: #f1f5f9; }
+.btf-stpv { flex: 1; text-align: center; font-size: 14px; color: #1a2e45; }
 .btf-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 @media (max-width: 380px) { .btf-two { grid-template-columns: 1fr; } }
 </style>

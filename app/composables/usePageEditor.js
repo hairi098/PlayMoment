@@ -3,7 +3,7 @@
 // -> otomatis ikut snapshot/autosave Supabase yang sudah ada (tanpa ubah snapshot).
 import { computed } from "vue";
 import { useUndanganStore } from "~/stores/useUndanganStore";
-import { PAGES_VERSION, buildDefaultPages, buildRsvpPage, buildGiftPage, unlinkTokens, refreshAnimations, blankPage, newPageId, newTextElement, newImageElement, newButtonElement, newInstagramElement, newLayerElement, newRsvpElement, newCountdownElement, newGiftCardElement, newGalleryElement, newMapElement, plainQuoteFrames, upgradeDefaultAnimations, migrateMapParts } from "~/utils/page-defaults";
+import { PAGES_VERSION, buildDefaultPages, buildRsvpPage, buildGiftPage, unlinkTokens, refreshAnimations, blankPage, newPageId, newTextElement, newImageElement, newButtonElement, newInstagramElement, newLayerElement, newRsvpElement, newCountdownElement, newGiftCardElement, newBoxElement, newGalleryElement, newMapElement, plainQuoteFrames, upgradeDefaultAnimations, migrateMapParts, migrateGiftBoxes, groupFlow, boxSpan } from "~/utils/page-defaults";
 
 export function usePageEditor() {
   const store = useUndanganStore();
@@ -35,6 +35,7 @@ export function usePageEditor() {
       if (!(cur.v >= 9)) upgradeDefaultAnimations(items); // animasi bawaan baru utk undangan lama (sekali)
       if (!(cur.v >= 7)) plainQuoteFrames(items); // border emas di halaman Quotes → polos (sekali)
       if (!(cur.v >= 10)) migrateMapParts(items); // peta lama (peta + teks + tombol dalam satu elemen) → 3 elemen terpisah (sekali)
+      if (!(cur.v >= 11)) migrateGiftBoxes(items); // elemen gabungan "Rekening & Alamat" → Kotak + teks + foto + tombol terpisah (sekali)
       cur.v = PAGES_VERSION;
     }
   }
@@ -248,6 +249,23 @@ export function usePageEditor() {
     p.elements.push(el);
     return el.id;
   }
+  // Kotak membungkus elemen tepat di bawahnya: ditaruh di depan (sampai) 2 elemen terakhir halaman supaya langsung terlihat membingkai sesuatu;
+  // halaman kosong → Kotak + satu teks di dalamnya. Jumlah elemen yang dibungkus bisa diubah di alat "Isi".
+  function addBox(pageIndex) {
+    const p = _items()[pageIndex];
+    if (!p) return null;
+    const flow = p.elements.filter((e) => e.type !== "layer" && e.type !== "box");
+    const tail = flow.slice(-2);
+    if (!tail.length) {
+      const el = newBoxElement({ span: 1 });
+      p.elements.push(el, newTextElement({ text: "Isi kotak", mt: 0 }));
+      return el.id;
+    }
+    const el = newBoxElement({ span: tail.length });
+    const at = p.elements.indexOf(tail[0]);
+    p.elements.splice(at, 0, el);
+    return el.id;
+  }
   function addGallery(pageIndex) {
     const p = _items()[pageIndex];
     if (!p) return null;
@@ -276,7 +294,11 @@ export function usePageEditor() {
   function removeElement(pageIndex, id) {
     const p = _items()[pageIndex];
     if (!p) return;
+    // elemen di dalam Kotak dihapus → Kotak menyusut 1 supaya tidak "menelan" elemen lain di bawahnya
+    const owner = groupFlow(p.elements).find((b) => b.box && b.els.some((e) => e.id === id));
+    if (owner) owner.box.span = Math.max(0, boxSpan(owner.box) - 1);
     p.elements = p.elements.filter((e) => e.id !== id);
+    return owner ? owner.box.id : ""; // pemanggil memakainya untuk membatalkan (undo): span Kotak dikembalikan
   }
   function moveElement(pageIndex, id, dir) {
     const els = _items()[pageIndex]?.elements;
@@ -294,6 +316,6 @@ export function usePageEditor() {
     bgAll, setBgAll, setPageBgFx, addBgSlide, addBgSlides, removeBgSlide,
     addPage, duplicatePage, removePage, movePage, renamePage, setPageBg,
     setPagePanel, setPageVisible, reorderPage,
-    addElement, addImage, addButton, addInstagram, addRsvp, addCountdown, addGiftCard, addGallery, addMap, addLayer, updateElement, removeElement, moveElement
+    addElement, addImage, addButton, addInstagram, addRsvp, addCountdown, addGiftCard, addBox, addGallery, addMap, addLayer, updateElement, removeElement, moveElement
   };
 }

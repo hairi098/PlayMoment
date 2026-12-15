@@ -154,10 +154,10 @@ function onSlot(ev) {
   if (fresh || modalOpen.value) editor.value?.openSlotEdit({ id: ev.id, slot: sel }); // pertama kali: panel foto/bentuk/animasi langsung terbuka
 }
 // Teks diketik langsung di halaman (tanpa modal) ala Canva; elemen lain tetap lewat modal
-const NON_TEXT = ["image", "countdown", "giftcard", "map", "gallery", "rsvp", "button"];
+const NON_TEXT = ["image", "countdown", "giftcard", "box", "map", "gallery", "rsvp", "button"];
 // Elemen non-teks di HP: ketuk 1× = terpilih (bisa digeser), "Edit" / ketuk lagi = modal edit
 const SELECT_TYPES = ["image", "button", "map", "countdown", "giftcard", "gallery"];
-const SEL_NAMES = { image: "Foto", button: "Tombol", map: "Peta", countdown: "Hitung mundur", giftcard: "Kartu gift", gallery: "Galeri" };
+const SEL_NAMES = { image: "Foto", button: "Tombol", map: "Peta", countdown: "Hitung mundur", giftcard: "Kartu gift", box: "Kotak", gallery: "Galeri" };
 const sel = ref("");
 const selEl = computed(() => (sel.value ? page.value?.elements?.find((e) => e.id === sel.value) || null : null));
 const isMobile = () => typeof window !== "undefined" && window.innerWidth < 1024;
@@ -370,7 +370,7 @@ function delEl(id) {
   const at = pg?.elements?.findIndex((e) => e.id === id) ?? -1;
   if (at < 0) return;
   const gone = JSON.parse(JSON.stringify(pg.elements[at]));
-  const nm = ({ text: "Teks", image: "Foto", button: "Tombol", rsvp: "RSVP", countdown: "Hitung mundur", giftcard: "Kartu gift", gallery: "Galeri", map: "Peta", layer: "Dekorasi" })[gone.type] || "Elemen";
+  const nm = ({ text: "Teks", image: "Foto", button: "Tombol", rsvp: "RSVP", countdown: "Hitung mundur", giftcard: "Kartu gift", box: "Kotak", gallery: "Galeri", map: "Peta", layer: "Dekorasi" })[gone.type] || "Elemen";
   if (tedit.value === id) endText();
   if (oedit.value === id) oedit.value = null;
   if (gedit.value?.id === id) gedit.value = null;

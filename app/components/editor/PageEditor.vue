@@ -37,7 +37,7 @@ import PageGallery from "~/components/themes/PageGallery.vue";
 import SectionHtmlViewer from "~/components/admin/SectionHtmlViewer.vue";
 import { useAuth } from "~/composables/useAuth";
 import {
-  newElId, PAGE_STAGE, PAGE_FONTS, PAGE_FONT_URL, ANIMATE_CSS_URL, IMAGE_SHAPES, MAP_SHAPES, ENTRANCES, LOOPS, BTN_ACTIONS, COUNTDOWN_ZONES, GIFT_STYLES, GALLERY_PRESETS, GALLERY_FRAMES, galleryCount, galleryN, GALLERY_MAX, galleryFreeRects, galleryFreeHeight, freeNextRect, gridToFree, fillGallerySlots, gallerySlotRoom, GALLERY_ALIGNS, galleryRatio, safeUrl, igUser, tokenKey, hasToken, isGuestText, guestSample, guestText, pageIconName, parseLatLng
+  newElId, PAGE_STAGE, PAGE_FONTS, PAGE_FONT_URL, ANIMATE_CSS_URL, IMAGE_SHAPES, MAP_SHAPES, ENTRANCES, LOOPS, BTN_ACTIONS, COUNTDOWN_ZONES, GIFT_STYLES, GALLERY_PRESETS, GALLERY_FRAMES, galleryCount, galleryN, GALLERY_MAX, galleryFreeRects, galleryFreeHeight, freeNextRect, gridToFree, fillGallerySlots, gallerySlotRoom, GALLERY_ALIGNS, galleryRatio, safeUrl, igUser, tokenKey, hasToken, isGuestText, guestSample, guestText, pageIconName, parseLatLng, groupFlow, boxSpan
 } from "~/utils/page-defaults";
 
 useHead({ link: [{ rel: "stylesheet", href: PAGE_FONT_URL }, ...(ANIMATE_CSS_URL ? [{ rel: "stylesheet", href: ANIMATE_CSS_URL }] : [])] });
@@ -69,7 +69,7 @@ const {
   setPagePanel, setPageVisible, reorderPage, mode, setMode,
   setPageIcon, setPageCustomBg, usePageMainBg, usePageCustomBg, removePageCustomBg,
   bgAll, setBgAll, setPageBgFx, addBgSlide, addBgSlides, removeBgSlide,
-  addElement, addImage, addButton, addInstagram, addRsvp, addCountdown, addGiftCard, addGallery, addMap, addLayer, updateElement, removeElement, moveElement
+  addElement, addImage, addButton, addInstagram, addRsvp, addCountdown, addGiftCard, addBox, addGallery, addMap, addLayer, updateElement, removeElement, moveElement
 } = usePageEditor();
 
 // Tutorial interaktif meminta panel halaman pertama dibuka supaya objek yang dijelaskan terlihat
@@ -418,7 +418,7 @@ function openEditModal(id, part = "") {
 }
 
 // ── Edit teks langsung (ala Canva): ketuk teks → keyboard muncul, halaman mengecil di atas keyboard, bar pengaturan menempel di atas keyboard ──
-const NON_TEXT = ["image", "countdown", "giftcard", "map", "gallery", "rsvp", "button", "layer"];
+const NON_TEXT = ["image", "countdown", "giftcard", "box", "map", "gallery", "rsvp", "button", "layer"];
 const tedit = ref(null);
 const tEl = computed(() => (tedit.value ? page.value?.elements.find((e) => e.id === tedit.value) : null));
 function inlineOk(el) {
@@ -434,11 +434,12 @@ function endGo() { gedit.value = null; arrange.value = null; selectedId.value = 
 function delGo() { delById(gedit.value?.id); }
 const oedit = ref(null);
 const oEl = computed(() => (oedit.value ? page.value?.elements.find((e) => e.id === oedit.value) || null : null));
-const OVERLAY_TYPES = ["image", "button", "countdown", "map", "rsvp", "giftcard"];
+const OVERLAY_TYPES = ["image", "button", "countdown", "map", "rsvp", "giftcard", "box"];
 // Kartu gift: ketuk TEKS (bank / nomor / atas nama) → edit teks langsung; ketuk LOGO → edit foto; ketuk bagian kartu lain → alat kartu. Dikirim PageStage sebagai part "gift:<bagian>".
 const ogift = ref("");
 const isGiftPart = (el, part) => el?.type === "giftcard" && String(part || "").startsWith("gift:");
-const overlayOk = (el, part) => (!part || isGiftPart(el, part)) && compactMq.value && !!el && OVERLAY_TYPES.includes(el.type);
+// Kotak dibuka di overlay di semua ukuran layar (tidak punya modal); jenis lain: overlay hanya di HP/tablet
+const overlayOk = (el, part) => (!part || isGiftPart(el, part)) && (compactMq.value || el?.type === "box") && !!el && OVERLAY_TYPES.includes(el.type);
 function openEdit(id, part = "") {
   const el = page.value?.elements.find((e) => e.id === id);
   const gp = isGiftPart(el, part) ? part : "";
@@ -485,15 +486,25 @@ function dupEl(id) {
   const pg = page.value;
   const at = pg?.elements.findIndex((e) => e.id === id) ?? -1;
   if (at < 0) return "";
-  const copy = JSON.parse(JSON.stringify(pg.elements[at]));
-  copy.id = newElId();
+  const src = pg.elements[at];
+  const clone = (e) => { const c = JSON.parse(JSON.stringify(e)); c.id = newElId(); return c; };
+  if (src.type === "box") { // Kotak diduplikat bersama isinya (elemen yang dibungkus)
+    const blk = groupFlow(pg.elements).find((b) => b.box && b.box.id === id);
+    const copies = [src, ...(blk?.els || [])].map(clone);
+    copies[0].span = (blk?.els || []).length;
+    pg.elements.splice(at + 1 + copies.length - 1, 0, ...copies);
+    return copies[0].id;
+  }
+  const copy = clone(src);
+  const owner = groupFlow(pg.elements).find((b) => b.box && b.els.some((e) => e.id === id));
+  if (owner) owner.box.span = boxSpan(owner.box) + 1; // salinan ikut berada di dalam kotak yang sama
   pg.elements.splice(at + 1, 0, copy);
   return copy.id;
 }
 function dupText() { const n = dupEl(tedit.value); if (n) tedit.value = n; }
 // ── Elemen non-teks di HP: foto, tombol, peta, countdown, RSVP, kartu gift → ketuk 1× LANGSUNG membuka editornya (bar alat). Teks punya alur sendiri (overlay edit teks). ──
 const SELECT_TYPES = ["image", "button", "map", "countdown", "giftcard", "gallery"];
-const SEL_NAMES = { image: "Foto", button: "Tombol", map: "Peta", countdown: "Hitung mundur", giftcard: "Kartu gift", gallery: "Galeri" };
+const SEL_NAMES = { image: "Foto", button: "Tombol", map: "Peta", countdown: "Hitung mundur", giftcard: "Kartu gift", box: "Kotak", rsvp: "RSVP", gallery: "Galeri" };
 const selectedId = ref("");
 const selEl = computed(() => (selectedId.value ? page.value?.elements.find((e) => e.id === selectedId.value) || null : null));
 function onPick(id, part) {
@@ -528,17 +539,19 @@ function delById(id) {
   if (oedit.value === id) oedit.value = null;
   if (gedit.value?.id === id) gedit.value = null;
   if (selectedId.value === id) selectedId.value = "";
-  removeElement(current.value, id);
+  const ownerId = removeElement(current.value, id);
   clearTimeout(snackTimer);
   snack.value = {
     text: `${nm} dihapus`,
-    undo: () => { if (!pg.elements.some((e) => e.id === id)) pg.elements.splice(at, 0, gone); snack.value = null; }
+    undo: () => { if (!pg.elements.some((e) => e.id === id)) { pg.elements.splice(at, 0, gone); const ob = ownerId && pg.elements.find((e) => e.id === ownerId); if (ob) ob.span = boxSpan(ob) + 1; } snack.value = null; }
   };
   snackTimer = setTimeout(() => { snack.value = null; }, 5000);
 }
 function moreText() { const id = tedit.value; endText(); nextTick(() => openEditModal(id)); }
 watch(openId, () => { endText(); oedit.value = null; gedit.value = null; });
 const onAdd = (fn) => { const id = fn(current.value); if (id) openEdit(id); };
+// RSVP: satu form per halaman → kalau halaman ini sudah punya RSVP, langsung buka editornya (tidak menumpuk form kedua)
+const addRsvpOnce = (pageIndex) => page.value?.elements.find((e) => e.type === "rsvp")?.id || addRsvp(pageIndex);
 
 
 // ── efek teks & bentuk lengkung (disimpan di elemen: fx, fxI, fxOff, fxDir, fxBlur, fxTh, fxR, fxSp, fxCol, curve) ──
@@ -689,14 +702,14 @@ function del() {
   const gone = JSON.parse(JSON.stringify(pg.elements[at]));
   if (animSnap?.id === id) Object.assign(gone, animSnap.patch);
   if (liveSnap?.id === id) Object.assign(gone, liveSnap.whole || liveSnap.patch);
-  const nm = ({ text: "Teks", image: "Foto", button: "Tombol", layer: "Dekorasi", rsvp: "RSVP", countdown: "Hitung mundur", giftcard: "Kartu gift", gallery: "Galeri", map: "Peta" })[editingType.value] || "Elemen";
+  const nm = ({ text: "Teks", image: "Foto", button: "Tombol", layer: "Dekorasi", rsvp: "RSVP", countdown: "Hitung mundur", giftcard: "Kartu gift", gallery: "Galeri", map: "Peta", box: "Kotak" })[editingType.value] || "Elemen";
   committed = true;
-  removeElement(current.value, id);
+  const ownerId = removeElement(current.value, id);
   modalOpen.value = false;
   clearTimeout(snackTimer);
   snack.value = {
     text: `${nm} dihapus`,
-    undo: () => { if (!pg.elements.some((e) => e.id === id)) pg.elements.splice(at, 0, gone); snack.value = null; }
+    undo: () => { if (!pg.elements.some((e) => e.id === id)) { pg.elements.splice(at, 0, gone); const ob = ownerId && pg.elements.find((e) => e.id === ownerId); if (ob) ob.span = boxSpan(ob) + 1; } snack.value = null; }
   };
   snackTimer = setTimeout(() => { snack.value = null; }, 5000);
 }
@@ -1341,7 +1354,7 @@ const modalUi = computed(() => (sheetMode.value ? {
 // lalu langsung dibuka & digulir ke layar. Salin halaman (onDup) tetap diletakkan tepat setelah halaman yang disalin.
 const layoutOpen = ref(false);
 // dipakai bottom nav editor mobile → buka pemilih layout "Tambah Halaman"
-// menu "Tambah" di nav bawah (HP): Halaman baru · Teks · Foto · Tombol · Peta · Countdown
+// menu "Tambah" di nav bawah (HP): Halaman baru · Teks · Foto · Tombol · Peta · Countdown · RSVP · Kartu Gift · Rekening & Alamat
 const addMenu = ref(false);
 function pickAdd(what) {
   addMenu.value = false;
@@ -1450,6 +1463,9 @@ function togglePanel() {
           <button type="button" class="pe-btn" @click="onAdd(addButton)"><UIcon name="i-lucide-mouse-pointer-click" /> Tombol</button>
           <button type="button" class="pe-btn" @click="onAdd(addMap)"><UIcon name="i-lucide-map-pin" /> Peta</button>
           <button type="button" class="pe-btn" @click="onAdd(addCountdown)"><UIcon name="i-lucide-timer" /> Countdown</button>
+          <button type="button" class="pe-btn" @click="onAdd(addRsvpOnce)"><UIcon name="i-lucide-mail-check" /> RSVP</button>
+          <button type="button" class="pe-btn" @click="onAdd(addGiftCard)"><UIcon name="i-lucide-gift" /> Kartu Gift</button>
+          <button type="button" class="pe-btn" @click="onAdd(addBox)"><UIcon name="i-lucide-square-dashed" /> Kotak</button>
         </div>
         <div v-if="designer" class="pe-bar">
           <button type="button" class="pe-btn" @click="onAdd(addElement)"><UIcon name="i-lucide-type" /> Teks</button>
@@ -1460,6 +1476,7 @@ function togglePanel() {
           <button type="button" class="pe-btn" @click="onAdd(addRsvp)"><UIcon name="i-lucide-mail-check" /> RSVP</button>
           <button type="button" class="pe-btn" @click="onAdd(addCountdown)"><UIcon name="i-lucide-timer" /> Countdown</button>
           <button type="button" class="pe-btn" @click="onAdd(addGiftCard)"><UIcon name="i-lucide-credit-card" /> Kartu Gift</button>
+          <button type="button" class="pe-btn" @click="onAdd(addBox)"><UIcon name="i-lucide-square-dashed" /> Kotak</button>
           <button type="button" class="pe-btn" @click="onAdd(addGallery)"><UIcon name="i-lucide-layout-grid" /> Galeri</button>
           <button type="button" class="pe-btn" @click="onAdd(addMap)"><UIcon name="i-lucide-map-pin" /> Peta</button>
         </div>
@@ -1508,6 +1525,9 @@ function togglePanel() {
             <button type="button" role="menuitem" @click="pickAdd(addButton)"><UIcon name="i-lucide-mouse-pointer-click" /><span>Tombol</span></button>
             <button type="button" role="menuitem" @click="pickAdd(addMap)"><UIcon name="i-lucide-map-pin" /><span>Peta</span></button>
             <button type="button" role="menuitem" @click="pickAdd(addCountdown)"><UIcon name="i-lucide-timer" /><span>Countdown</span></button>
+            <button type="button" role="menuitem" @click="pickAdd(addRsvpOnce)"><UIcon name="i-lucide-mail-check" /><span>RSVP</span></button>
+            <button type="button" role="menuitem" @click="pickAdd(addGiftCard)"><UIcon name="i-lucide-gift" /><span>Kartu Gift</span></button>
+            <button type="button" role="menuitem" @click="pickAdd(addBox)"><UIcon name="i-lucide-square-dashed" /><span>Kotak</span></button>
           </div>
         </div>
       </Transition>

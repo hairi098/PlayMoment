@@ -5,7 +5,7 @@ import { SOFT_ROMANCE_URLS } from "~/config/soft-romance-assets";
 
 // Naikkan angka ini kalau tampilan default tema berubah → editor membangun ulang halaman default SEKALI
 // untuk data lama yang belum bernomor versi (perubahan manual di data lama akan hilang). Set ke 0 untuk mematikan.
-export const PAGES_VERSION = 10;
+export const PAGES_VERSION = 11;
 
 export const PAGE_STAGE = { width: 360, height: 640 };
 
@@ -106,8 +106,13 @@ export const BTN_TARGETS = [
   { value: "ig", label: "Instagram", icon: "i-lucide-instagram" },
   { value: "wa", label: "WhatsApp", icon: "i-lucide-message-circle" },
   { value: "savedate", label: "Simpan Tanggal", icon: "i-lucide-calendar-plus" },
-  { value: "link", label: "Link", icon: "i-lucide-link" }
+  { value: "link", label: "Link", icon: "i-lucide-link" },
+  { value: "toggle", label: "Tampil / Sembunyi", icon: "i-lucide-eye" }
 ];
+
+export const TOGGLE_MAX = 12;
+const clampToggle = (v) => Math.min(TOGGLE_MAX, Math.max(1, Math.round(Number(v) || 1)));
+export const toggleCount = (el) => clampToggle(el?.toggleN);
 
 // Pembaca/penulis "tujuan tombol" untuk satu elemen tombol: Instagram = action link + penanda ig; tujuan terikat tema (bindUrl) menulis ke data undangan.
 export function buttonTargetProxy(el, data = {}) {
@@ -124,6 +129,8 @@ export function buttonTargetProxy(el, data = {}) {
   for (const k of ["sdTitle", "sdStart", "sdEnd", "sdPlace", "sdNote"]) {
     Object.defineProperty(t, k, { get: () => el[k] || "", set: (v) => { el[k] = v; }, enumerable: true });
   }
+  // aksi "toggle": berapa blok di bawah tombol yang ditampilkan / disembunyikan (Kotak dihitung 1 blok)
+  Object.defineProperty(t, "toggleN", { get: () => toggleCount(el), set: (v) => { el.toggleN = clampToggle(v); }, enumerable: true });
   return t;
 }
 
@@ -388,6 +395,114 @@ export function newGiftCardElement(patch = {}) {
     delay: 0,
     ...patch
   };
+}
+
+// ── Kotak: bingkai garis yang MEMBUNGKUS `span` elemen tepat di bawahnya (teks, foto, tombol, dll.) ──
+// Kotak hanya bingkai: isinya tetap elemen biasa yang berdiri sendiri & diedit sendiri-sendiri (mis. logo bank + nomor rekening + nama pemilik).
+export const BOX_MAX_SPAN = 8;
+export function newBoxElement(patch = {}) {
+  return {
+    id: uid("el"),
+    type: "box",
+    span: 2, // jumlah elemen di bawahnya yang dibungkus
+    color: "#b76b78", // warna garis (bawaan = warna aksen tema)
+    bw: 0, // lebar kotak (px); 0 = selebar area isi
+    border: 1.5, // tebal garis (px); 0 = tanpa garis
+    radius: 18, // lengkung sudut (px)
+    pad: 16, // jarak isi ke garis (px)
+    fill: "#000000", // warna latar kotak
+    fillA: 0, // kepekatan latar 0..1 (0 = bening)
+    mt: 14,
+    ...patch
+  };
+}
+export const boxSpan = (el) => Math.min(BOX_MAX_SPAN, Math.max(0, Math.round(Number(el?.span) || 0)));
+
+// Susun daftar elemen halaman menjadi BLOK berurutan: elemen biasa = 1 blok, Kotak + elemen yang dibungkusnya = 1 blok.
+// Tombol beraksi "toggle" menyembunyikan `toggleN` blok di bawahnya sampai diketuk (hanya di tampilan tamu; di editor semua tampil).
+// Mengembalikan [{ box: elemenKotak | null, els: [...], hideBy: idTombol | "" }]
+// Foto "di samping teks": di dalam Kotak, foto ber-`side: n` ditaruh di KIRI dan n elemen di bawahnya ditumpuk di KANAN (mis. logo bank di kiri, nomor & nama di kanan).
+export const SIDE_MAX = 3;
+export const sideCount = (el) => (el?.type === "image" ? Math.min(SIDE_MAX, Math.max(0, Math.round(Number(el.side) || 0))) : 0);
+export function groupFlow(elements) {
+  const list = Array.isArray(elements) ? elements : [];
+  const blocks = [];
+  for (let i = 0; i < list.length; i += 1) {
+    const el = list[i];
+    if (el.type === "box") {
+      const els = [];
+      const want = boxSpan(el);
+      while (els.length < want && i + 1 < list.length && list[i + 1].type !== "box") { els.push(list[i + 1]); i += 1; }
+      blocks.push({ box: el, els, hideBy: "", cells: {}, grid: false });
+    } else blocks.push({ box: null, els: [el], hideBy: "", cells: {}, grid: false });
+  }
+  // baris "foto di samping teks" (hanya di dalam Kotak): cells[idElemen] = { lead: n } untuk foto, { side: true } untuk teks di kanannya
+  blocks.forEach((b) => {
+    if (!b.box) return;
+    for (let i = 0; i < b.els.length; i += 1) {
+      const n = sideCount(b.els[i]);
+      if (!n || i + 1 >= b.els.length) continue;
+      const take = Math.min(n, b.els.length - i - 1);
+      b.cells[b.els[i].id] = { lead: take };
+      for (let k = 1; k <= take; k += 1) b.cells[b.els[i + k].id] = { side: true };
+      b.grid = true;
+      i += take;
+    }
+  });
+  blocks.forEach((b, bi) => {
+    const t = !b.box && b.els[0]?.type === "button" && b.els[0].action === "toggle" ? b.els[0] : null;
+    if (!t) return;
+    for (let k = 1; k <= toggleCount(t) && bi + k < blocks.length; k += 1) {
+      if (!blocks[bi + k].hideBy) blocks[bi + k].hideBy = t.id;
+    }
+  });
+  return blocks;
+}
+
+// Undangan lama: elemen gabungan "Rekening & Alamat" (giftbox) → dipecah jadi elemen biasa:
+//   [tombol "tampil/sembunyi" bila dulu tombol-dulu] + satu Kotak per rekening (logo/nama bank · nomor · atas nama) + satu Kotak alamat (judul · alamat).
+// Tampilan kira-kira sama; tombol "Salin" lama tidak ikut (nomor & alamat kini teks biasa).
+const isLegacyGiftBox = (e) => e && e.type === "giftbox";
+export function splitLegacyGiftBoxes(elements) {
+  const list = Array.isArray(elements) ? elements : [];
+  if (!list.some(isLegacyGiftBox)) return list;
+  const out = [];
+  list.forEach((g) => {
+    if (!isLegacyGiftBox(g)) { out.push(g); return; }
+    const color = g.color || "#ffffff";
+    const accent = g.accent || "#c9a24d";
+    const font = g.font || PAGE_FONTS[3].value;
+    const size = Number(g.size) || 14;
+    const anim = { anim: g.anim || "fadeInUp", delay: g.delay || 0, ...(g.dur ? { dur: g.dur } : {}) };
+    const frame = (span, first) => newBoxElement({ span, color: accent, fill: "#000000", fillA: g.shade === false ? 0 : 0.38, mt: first ? Number(g.mt) || 16 : 14 });
+    const blocks = [];
+    (Array.isArray(g.accounts) ? g.accounts : []).forEach((a) => {
+      if (!a || !(String(a.number || "").trim() || String(a.bank || "").trim() || String(a.holder || "").trim() || a.logo)) return;
+      const kids = [];
+      if (a.logo) kids.push(newImageElement({ src: a.logo, shape: "rect", frame: "none", w: 120, h: 60, mt: 0, ...anim }));
+      else kids.push(newTextElement({ text: String(a.bank || "Bank"), font, size: size + 2, color, bold: true, mt: 0, ...anim }));
+      kids.push(newTextElement({ text: String(a.number || "Nomor rekening"), font, size: size + 4, color, bold: true, mt: 8, ...anim }));
+      kids.push(newTextElement({ text: [a.bank, a.holder].map((v) => String(v ?? "").trim()).filter(Boolean).join(" : ") || "Atas nama", font, size, color, mt: 4, ...anim }));
+      blocks.push([frame(kids.length, blocks.length === 0), ...kids]);
+    });
+    if (g.addrOn !== false && String(g.addrText || "").trim()) {
+      blocks.push([
+        frame(2, blocks.length === 0),
+        newTextElement({ text: String(g.addrTitle || "Kirim Kado"), font, size: size + 2, color: accent, bold: true, mt: 0, ...anim }),
+        newTextElement({ text: String(g.addrText), font, size, color, mt: 6, ...anim })
+      ]);
+    }
+    if (g.display === "button") {
+      out.push(newButtonElement({ label: g.openLabel || "Kirim Hadiah", action: "toggle", toggleN: Math.max(1, blocks.length), bg: g.btnBg || accent, color: g.btnColor || "#ffffff", font, size: size + 1, mt: Number(g.mt) || 16, ...anim }));
+    }
+    blocks.forEach((b) => out.push(...b));
+  });
+  return out;
+}
+// Versi yang mengubah data tersimpan (dipakai sekali saat naik versi halaman).
+export function migrateGiftBoxes(pages) {
+  (pages || []).forEach((pg) => { if (Array.isArray(pg?.elements)) { const next = splitLegacyGiftBoxes(pg.elements); if (next !== pg.elements) pg.elements = next; } });
+  return pages;
 }
 
 // ── Galeri: beberapa foto tersusun dalam grid (kolom) siap pakai. Susunan = preset, bentuk foto = frame.

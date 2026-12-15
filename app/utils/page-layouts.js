@@ -4,7 +4,7 @@
 // Tiap layout = build() yang membuat halaman BARU (id unik). Tambah layout = tambah satu baris L(...) di bawah.
 import {
   PAGE_FONTS, DEFAULT_TEXT, THEME_PANEL, staggerAnim, THEME_FILES, themeAsset, softDecorLayers, newPageId,
-  newTextElement, newImageElement, newButtonElement, newInstagramElement, newRsvpElement, newCountdownElement, newGiftCardElement, newGalleryElement, newMapElement, newMapButtonElement, blankPage
+  newTextElement, newImageElement, newButtonElement, newInstagramElement, newRsvpElement, newCountdownElement, newGiftCardElement, newBoxElement, newGalleryElement, newMapElement, newMapButtonElement, blankPage
 } from "~/utils/page-defaults";
 
 const DARK = "#4a3a3a";
@@ -721,6 +721,90 @@ L("Gift", "Gift Script", "Hadiah", "gift", () => [
 ], { panel: NO_PANEL });
 L("Gift", "Gift Lengkung", "Hadiah", "gift", () => [
   PHOTO({ w: 180, h: 220, shape: "arch", frame: "ornate" }), N("Wedding Gift", { size: 28, mt: 14 }), BTN("Kirim Hadiah", { mt: 10 })
+]);
+
+// Rekening & alamat dari elemen BIASA, mengikuti tampilan referensi: satu Kotak berisi tiap rekening sebagai baris (logo bank di kiri, nomor + bank & pemilik di kanan),
+// lalu Kotak alamat kado. Warna garis & judul = warna aksen tema (ACCENT, sama dengan judul & tombol lain), bukan emas tetap.
+// Semuanya elemen biasa yang berdiri sendiri (ketuk satu per satu di editor). Isi yang muncul setelah tombol diberi animasi tanpa jeda supaya tidak terasa lambat.
+const REVEAL = { delay: 0 };
+const REKENING = (bank, number, holder) => [
+  PHOTO({ shape: "rect", w: 84, h: 56, frame: "none", mt: 0, side: 2, anim: "fadeIn", ...REVEAL }), // logo bank (ganti lewat editor foto); di kiri 2 teks di bawahnya
+  T(number, { size: 18, bold: true, color: DARK, align: "left", mt: 0, anim: "fadeInUp", ...REVEAL }),
+  T(`${bank} : ${holder}`, { size: 13.5, color: DARK, align: "left", mt: 2, anim: "fadeInUp", ...REVEAL })
+];
+const BOX = (o = {}) => newBoxElement({ color: ACCENT, border: 1.5, radius: 18, pad: 16, mt: 16, ...o });
+const KOTAK_REKENING = () => [
+  BOX({ span: 6 }),
+  ...REKENING("BCA", "12345678", "Atas Nama Rekening"),
+  ...REKENING("BNI", "12345678", "Atas Nama")
+];
+const KOTAK_ALAMAT = () => [
+  BOX({ span: 3 }),
+  T("Kirim Kado", { font: DISPLAY, size: 22, bold: true, color: ACCENT, mt: 0, anim: "fadeInUp", ...REVEAL }),
+  T("Anda dapat mengirim kado ke:", { size: 13.5, mt: 8, anim: "fadeInUp", ...REVEAL }),
+  T("Jl. Contoh No. 1, Kota, Provinsi", { size: 13.5, mt: 2, anim: "fadeInUp", ...REVEAL })
+];
+L("Gift", "Rekening Kotak (Tombol)", "Hadiah", "gift", () => [
+  S("Tanda Kasih", { size: 44 }),
+  T("Terima kasih telah menambah semangat kegembiraan pernikahan kami dengan kehadiran dan hadiah indah Anda.", { size: 13.5, mt: 8 }),
+  newButtonElement({ label: "Kirim Hadiah", action: "toggle", toggleN: 2, bg: ACCENT, mt: 16 }), // ketuk → kotak rekening & kotak alamat muncul
+  ...KOTAK_REKENING(),
+  ...KOTAK_ALAMAT()
+]);
+L("Gift", "Rekening Kotak", "Hadiah", "gift", () => [
+  S("Tanda Kasih", { size: 44 }),
+  T("Terima kasih telah menambah semangat kegembiraan pernikahan kami dengan kehadiran dan hadiah indah Anda.", { size: 13.5, mt: 8 }),
+  ...KOTAK_REKENING(),
+  ...KOTAK_ALAMAT()
+]);
+
+// ── Variasi lain: rekening saja / alamat saja, langsung tampil / tombol dulu, dengan Kotak / tanpa Kotak ──
+const INTRO = () => [
+  S("Tanda Kasih", { size: 44 }),
+  T("Terima kasih telah menambah semangat kegembiraan pernikahan kami dengan kehadiran dan hadiah indah Anda.", { size: 13.5, mt: 8 })
+];
+const BUKA = (n, label = "Kirim Hadiah") => newButtonElement({ label, action: "toggle", toggleN: n, bg: ACCENT, mt: 16 });
+const AKUN_BOX = () => [BOX({ span: 6 }), ...REKENING("BCA", "12345678", "Atas Nama Rekening"), ...REKENING("BNI", "12345678", "Atas Nama")];
+// tanpa Kotak: tiap rekening = logo di atas, nomor, bank & pemilik (semua rata tengah, berdiri sendiri)
+const AKUN_POLOS = (bank, number, holder, mt = 16) => [
+  PHOTO({ shape: "rect", w: 110, h: 60, frame: "none", mt, anim: "fadeIn", ...REVEAL }),
+  T(number, { size: 18, bold: true, color: DARK, mt: 8, anim: "fadeInUp", ...REVEAL }),
+  T(`${bank} : ${holder}`, { size: 13.5, color: DARK, mt: 2, anim: "fadeInUp", ...REVEAL })
+];
+const ALAMAT_POLOS = () => [
+  T("Kirim Kado", { font: DISPLAY, size: 22, bold: true, color: ACCENT, mt: 20, anim: "fadeInUp", ...REVEAL }),
+  T("Anda dapat mengirim kado ke:", { size: 13.5, mt: 6, anim: "fadeInUp", ...REVEAL }),
+  T("Jl. Contoh No. 1, Kota, Provinsi", { size: 13.5, mt: 2, anim: "fadeInUp", ...REVEAL })
+];
+L("Gift", "Rekening Saja (Kotak)", "Hadiah", "gift", () => [...INTRO(), ...AKUN_BOX()]);
+L("Gift", "Rekening Saja (Kotak, Tombol)", "Hadiah", "gift", () => [...INTRO(), BUKA(1), ...AKUN_BOX()]);
+L("Gift", "Alamat Kirim Kado (Kotak)", "Hadiah", "gift", () => [
+  S("Kirim Kado", { size: 44 }),
+  T("Kehadiran Anda adalah hadiah terindah. Jika berkenan mengirim kado, silakan ke alamat berikut:", { size: 13.5, mt: 8 }),
+  ...KOTAK_ALAMAT()
+]);
+L("Gift", "Alamat Kirim Kado (Kotak, Tombol)", "Hadiah", "gift", () => [
+  S("Kirim Kado", { size: 44 }),
+  T("Kehadiran Anda adalah hadiah terindah. Jika berkenan mengirim kado, silakan ke alamat berikut:", { size: 13.5, mt: 8 }),
+  BUKA(1, "Lihat Alamat"), ...KOTAK_ALAMAT()
+]);
+L("Gift", "Rekening & Alamat Tanpa Kotak", "Hadiah", "gift", () => [
+  ...INTRO(),
+  ...AKUN_POLOS("BCA", "12345678", "Atas Nama Rekening"), ...AKUN_POLOS("BNI", "12345678", "Atas Nama"),
+  ...ALAMAT_POLOS()
+]);
+L("Gift", "Rekening & Alamat Tanpa Kotak (Tombol)", "Hadiah", "gift", () => [
+  ...INTRO(), BUKA(9),
+  ...AKUN_POLOS("BCA", "12345678", "Atas Nama Rekening"), ...AKUN_POLOS("BNI", "12345678", "Atas Nama"),
+  ...ALAMAT_POLOS()
+]);
+L("Gift", "Rekening Saja Tanpa Kotak", "Hadiah", "gift", () => [
+  ...INTRO(),
+  ...AKUN_POLOS("BCA", "12345678", "Atas Nama Rekening"), ...AKUN_POLOS("BNI", "12345678", "Atas Nama")
+]);
+L("Gift", "Rekening Saja Tanpa Kotak (Tombol)", "Hadiah", "gift", () => [
+  ...INTRO(), BUKA(6),
+  ...AKUN_POLOS("BCA", "12345678", "Atas Nama Rekening"), ...AKUN_POLOS("BNI", "12345678", "Atas Nama")
 ]);
 
 // ───────── Contact (2) ─────────

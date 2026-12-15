@@ -130,7 +130,7 @@ const draft = reactive({
   text: "", font: PAGE_FONTS[3].value, size: 16, color: "#000000", bold: false, italic: false, align: "center", mt: 0,
   fx: "", fxI: 50, fxOff: 50, fxDir: 45, fxBlur: 50, fxTh: 50, fxR: 50, fxSp: 50, fxCol: "", curve: 0,
   src: "", shape: "oval", w: 190, h: 250, frame: "ornate", frameUrl: "",
-  label: "", action: "next", url: "", bg: "#96483e", sdTitle: "", sdStart: "", sdEnd: "", sdPlace: "", sdNote: "",
+  label: "", action: "next", url: "", bg: "#96483e", sdTitle: "", sdStart: "", sdEnd: "", sdPlace: "", sdNote: "", toggleN: 1,
   lh: "left", lv: "top", x: 0, y: 0, lw: 50, rot: 0, flip: false, front: true, loop: "",
   doneText: "", showWishes: true, rsvpDisplay: "form", rsvpOpenLabel: "",
   cdTarget: "", cdTz: "WIB",
@@ -182,7 +182,7 @@ function openEdit(id, part = "") {
     Object.assign(draft, {
       label: editBound.value ? String(store.undangan[editBound.value] ?? "") : el.label,
       action: el.ig ? "ig" : (el.action || "next"), font: el.font, size: el.size, color: el.color, bg: el.bg,
-      sdTitle: el.sdTitle || "", sdStart: el.sdStart || "", sdEnd: el.sdEnd || "", sdPlace: el.sdPlace || "", sdNote: el.sdNote || "",
+      sdTitle: el.sdTitle || "", sdStart: el.sdStart || "", sdEnd: el.sdEnd || "", sdPlace: el.sdPlace || "", sdNote: el.sdNote || "", toggleN: Math.min(12, Math.max(1, Math.round(Number(el.toggleN) || 1))),
       url: (el.ig ? igUser : (v) => v)(el.bindUrl ? String(store.undangan[el.bindUrl] ?? "") : el.url || "")
     });
   } else if (el.type === "rsvp") {
@@ -227,7 +227,7 @@ const clamp = (v, a, b, d) => Math.min(b, Math.max(a, Number(v) || d));
 // live = true: terapkan isi panel ke halaman TANPA menutup panel (tampil langsung, belum dianggap "disimpan")
 // tujuan tombol: "ig" disimpan sebagai action "link" + penanda ig; "Simpan tanggal" membawa data acaranya
 const btnKind = () => (draft.action === "ig" ? { action: "link", ig: true } : { action: draft.action, ig: false });
-const sdPatch = () => ({ sdTitle: draft.sdTitle, sdStart: draft.sdStart, sdEnd: draft.sdEnd, sdPlace: draft.sdPlace, sdNote: draft.sdNote });
+const sdPatch = () => ({ sdTitle: draft.sdTitle, sdStart: draft.sdStart, sdEnd: draft.sdEnd, sdPlace: draft.sdPlace, sdNote: draft.sdNote, ...(draft.action === "toggle" ? { toggleN: Math.min(12, Math.max(1, Math.round(Number(draft.toggleN) || 1))) } : {}) });
 function applyEdit(live) {
   if (!live) committed = true; // sudah disimpan → jangan dikembalikan saat modal menutup
   const t = editingType.value;

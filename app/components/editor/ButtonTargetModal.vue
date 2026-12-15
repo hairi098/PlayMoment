@@ -13,8 +13,8 @@ const props = defineProps({
   data: { type: Object, default: () => ({}) } // store.undangan → tujuan terikat tema menulis ke sini
 });
 
-const FIELDS = ["action", "url", "sdTitle", "sdStart", "sdEnd", "sdPlace", "sdNote"];
-const draft = reactive({ action: "next", url: "", sdTitle: "", sdStart: "", sdEnd: "", sdPlace: "", sdNote: "" });
+const FIELDS = ["action", "url", "sdTitle", "sdStart", "sdEnd", "sdPlace", "sdNote", "toggleN"];
+const draft = reactive({ action: "next", url: "", sdTitle: "", sdStart: "", sdEnd: "", sdPlace: "", sdNote: "", toggleN: 1 });
 watch(open, (v) => {
   if (!v) return;
   const t = buttonTargetProxy(props.el, props.data);
@@ -26,6 +26,7 @@ function apply() {
   t.action = draft.action; // urutan: jenis dulu, baru isiannya
   t.url = draft.action === "ig" ? igUser(draft.url) : String(draft.url ?? "").trim();
   for (const k of ["sdTitle", "sdStart", "sdEnd", "sdPlace", "sdNote"]) t[k] = draft[k];
+  if (draft.action === "toggle") t.toggleN = draft.toggleN;
   open.value = false;
 }
 

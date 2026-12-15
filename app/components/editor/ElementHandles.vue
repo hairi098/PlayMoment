@@ -31,6 +31,7 @@ const radius = ref("6px"); // bentuk bingkai pilihan = bentuk elemen (lengkung/o
 const foreign = ref(false); // sedang menyeret elemen yang bukan elemen terpilih
 const offset = ref(false); // elemen sedang bergeser dari posisi aslinya → tampilkan tombol "Kembalikan posisi"
 const guides = ref([]); // garis bantu (smart guides) saat menyeret: [{ o: "v"|"h", style }] (px di dalam pembungkus)
+const pos = ref(""); // label posisi "x, y" (px halaman) saat menggeser
 const act = ref(""); // aksi yang sedang berjalan: "move" | "rs" | "rt" | "" → sembunyikan kontrol lain & tampilkan label
 let cont = null;
 let timer = null;
@@ -68,7 +69,7 @@ onMounted(() => {
   timer = setInterval(() => { if (!drag) measure(); }, 200); // ringan: dua getBoundingClientRect
   window.addEventListener("resize", measureSoon);
 });
-onBeforeUnmount(() => { clearInterval(timer); cancelAnimationFrame(raf); window.removeEventListener("resize", measureSoon); });
+onBeforeUnmount(() => { document.body.style.userSelect = ""; document.body.style.webkitUserSelect = ""; clearInterval(timer); cancelAnimationFrame(raf); window.removeEventListener("resize", measureSoon); });
 watch(() => [props.id, props.scale, props.tick], () => { measure(); measureSoon(); });
 
 const BH = 48, MS = 44;
@@ -163,6 +164,7 @@ function step(cx, cy, threshold = 2) {
   if (!drag) return;
   const dx = (cx - drag.sx) / drag.s, dy = (cy - drag.sy) / drag.s;
   if (!drag.moved && Math.abs(dx) + Math.abs(dy) < threshold / drag.s) return;
+  if (!drag.moved) { document.body.style.userSelect = "none"; document.body.style.webkitUserSelect = "none"; drag.t.w.style.willChange = "translate"; }
   drag.moved = true;
   act.value = "move";
   let nx = clamp(drag.x0 + dx, drag.minX, drag.maxX);
@@ -194,6 +196,7 @@ function step(cx, cy, threshold = 2) {
   if (sig && sig !== drag.sig) navigator.vibrate?.(8); // getar halus tiap menempel ke garis baru
   drag.sig = sig;
   guides.value = lines;
+  pos.value = `${Math.round((cur.l - sr.left) / s)}, ${Math.round((cur.t - sr.top) / s)}`;
   drag.x = Math.round(nx);
   drag.y = Math.round(ny);
   drag.t.w.style.translate = `${drag.x}px ${drag.y}px`;
@@ -203,7 +206,11 @@ function finish() {
   const d = drag;
   drag = null;
   guides.value = [];
+  pos.value = "";
   act.value = "";
+  document.body.style.userSelect = "";
+  document.body.style.webkitUserSelect = "";
+  if (d?.t?.w) d.t.w.style.willChange = "";
   if (d?.moved) emit("move", { id: d.id || props.id, dx: d.x, dy: d.y });
   foreign.value = false;
   if (d?.moved && d.id && d.id !== props.id) emit("select", d.id); // elemen lain yang diseret → jadi terpilih setelah dilepas
@@ -272,7 +279,7 @@ onMounted(() => cont?.addEventListener("pointerdown", bodyDown, true));
 onBeforeUnmount(() => { cont?.removeEventListener("pointerdown", bodyDown, true); lockTouch(false); bodyUp(); });
 
 // ── ubah ukuran (4 titik sudut + 4 garis tepi) & putar ──
-const NO_ROTATE = ["map", "gallery", "rsvp", "giftcard", "layer"];
+const NO_ROTATE = ["map", "gallery", "rsvp", "giftcard", "box", "layer"];
 const NO_RESIZE = ["gallery", "layer"]; // galeri punya pengatur frame sendiri; dekorasi diatur lewat modalnya
 const NO_DRAG = ["gallery", "map", "rsvp", "layer"]; // elemen interaktif: tidak diseret langsung dari badannya
 // w/h = nama field lebar/tinggi; wr/hr = batas (px); hSel = bagian di dalam elemen yang tingginya diatur (default: seluruh elemen)
@@ -283,7 +290,8 @@ const SZ = {
   image: { w: "w", h: "h", wr: [40, 400], hr: [40, 520] },
   map: { w: "bw", h: "h", wr: [120, 640], hr: [60, 900], hSel: ".pm-frame" },
   rsvp: { w: "bw", h: "bh", wr: [200, 640], hr: [60, 900] },
-  giftcard: { w: "bw", h: null, wr: [200, 640], hr: [0, 0] } // tinggi kartu mengikuti lebar
+  giftcard: { w: "bw", h: null, wr: [200, 640], hr: [0, 0] }, // tinggi kartu mengikuti lebar
+  box: { w: "bw", h: null, wr: [120, 640], hr: [0, 0] } // Kotak: lebar bisa diatur, tinggi mengikuti isi
 };
 const cfgOf = (e) => SZ[e?.type] || SZ.text;
 const canTransform = computed(() => !!props.el && props.transform && !foreign.value && !locked.value && !NO_RESIZE.includes(props.el.type));
@@ -348,7 +356,7 @@ function rsCorner(el, q, f) {
   switch (el.type) {
     case "image": { const w = clampN(Math.round(z.w * f), 40, 400); el.w = w; el.h = el.shape === "circle" ? w : clampN(Math.round(z.h * f), 40, 520); break; }
     case "map": el.bw = fw(W); el.h = clampN(Math.round(q.hn0 * f), c.hr[0], c.hr[1]); break;
-    case "rsvp": case "giftcard": el.bw = fw(W); break;
+    case "rsvp": case "giftcard": case "box": el.bw = fw(W); break;
     case "button": el.size = clampN(Math.round(z.size * f), 10, 40); el.bw = fw(W); el.bh = clampN(Math.round(q.H0 * f), c.hr[0], c.hr[1]); break;
     case "countdown": el.size = clampN(Math.round(z.size * f), 10, 48); el.bw = fw(W); el.bh = clampN(Math.round(q.hn0 * f), c.hr[0], c.hr[1]); break;
     default: el.size = clampN(Math.round(z.size * f), 8, 120); el.bw = fw(W); if (z.bh) el.bh = clampN(Math.round(z.bh * f), c.hr[0], c.hr[1]);
@@ -474,11 +482,12 @@ const tagText = computed(() => {
   if (!b) return "";
   if (act.value === "rs") { const sc = props.scale || 1; return `${Math.round(b.fw / sc)} × ${Math.round(b.fh / sc)}`; }
   if (act.value === "rt") return `${Math.round(Number(props.el?.rot) || 0)}°`;
+  if (act.value === "move") return pos.value;
   return "";
 });
 const tagStyle = computed(() => {
   const b = box.value; if (!b) return {};
-  const y = act.value === "rt" ? b.y - 40 : b.y + b.h + 14;
+  const y = act.value === "rt" ? b.y - 40 : act.value === "move" ? b.y - 34 : b.y + b.h + 14;
   return { left: `${Math.round(clamp(b.x + b.w / 2, 36, b.cw - 36))}px`, top: `${Math.round(clamp(y, 4, b.ch - 32))}px` };
 });
 
@@ -522,15 +531,23 @@ function resetPos() {
 
 <style scoped>
 .eh-root { position: absolute; inset: 0; z-index: 20; pointer-events: none; }
-.eh-frame { position: absolute; border: 1.5px solid #7c3aed; pointer-events: none; }
+/* bingkai: garis ungu + lingkaran putih tipis di luarnya supaya tetap terlihat di latar gelap / ramai */
+.eh-frame { position: absolute; border: 1.5px solid #7c3aed; pointer-events: none; box-shadow: 0 0 0 1px rgba(255, 255, 255, .6); transition: border-color .12s; }
+.a-rs .eh-frame, .a-rt .eh-frame { border-color: #6d28d9; }
 .eh-edge { position: absolute; display: flex; align-items: center; justify-content: center; pointer-events: auto; touch-action: none; z-index: 2; }
-.eh-edge i { display: block; box-sizing: border-box; background: #fff; border: 2px solid #7c3aed; box-shadow: 0 1px 4px rgba(15, 23, 42, .35); border-radius: 999px; }
+.eh-edge i { display: block; box-sizing: border-box; background: #fff; border: 2px solid #7c3aed; box-shadow: 0 1px 3px rgba(15, 23, 42, .3), 0 0 0 .5px rgba(15, 23, 42, .08); border-radius: 999px; transition: background-color .12s, transform .12s; }
+.eh-edge:active i { background: #7c3aed; }
 .eh-edge.t, .eh-edge.b { cursor: ns-resize; }
 .eh-edge.t i, .eh-edge.b i { width: var(--pl, 26px); height: 10px; }
 .eh-edge.l, .eh-edge.r { cursor: ew-resize; }
 .eh-edge.l i, .eh-edge.r i { width: 10px; height: var(--pl, 26px); }
 .eh-corner { position: absolute; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; pointer-events: auto; touch-action: none; }
-.eh-corner i { width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 2px solid #7c3aed; box-shadow: 0 1px 4px rgba(15, 23, 42, .35); }
+.eh-corner i { width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 2px solid #7c3aed; box-shadow: 0 1px 3px rgba(15, 23, 42, .3), 0 0 0 .5px rgba(15, 23, 42, .08); transition: background-color .12s, transform .12s; }
+.eh-corner:active i { background: #7c3aed; transform: scale(1.2); }
+@media (hover: hover) {
+  .eh-corner:hover i { transform: scale(1.2); }
+  .eh-edge:hover i { background: #f5f3ff; }
+}
 .eh-corner.tl { left: -16px; top: -16px; cursor: nwse-resize; }
 .eh-corner.tr { right: -16px; top: -16px; cursor: nesw-resize; }
 .eh-corner.bl { left: -16px; bottom: -16px; cursor: nesw-resize; }
@@ -544,23 +561,35 @@ function resetPos() {
 .eh-frame.small .eh-corner i { width: 11px; height: 11px; border-width: 1.5px; }
 .eh-frame.small .eh-edge.l i, .eh-frame.small .eh-edge.r i { width: 8px; }
 .eh-frame.small .eh-edge.t i, .eh-frame.small .eh-edge.b i { height: 8px; }
-.eh-guide { position: absolute; background: #ec4899; pointer-events: none; z-index: 1; }
+/* garis bantu (smart guides) */
+.eh-guide { position: absolute; background: #ec4899; pointer-events: none; z-index: 1; box-shadow: 0 0 0 .5px rgba(255, 255, 255, .7); }
 .eh-guide.v { width: 1px; margin-left: -.5px; }
 .eh-guide.h { height: 1px; margin-top: -.5px; }
-.eh-tag { position: absolute; transform: translateX(-50%); padding: 3px 9px; border-radius: 8px; background: #1a2e45; color: #fff; font: 600 12px/1.4 system-ui, sans-serif; letter-spacing: .02em; white-space: nowrap; pointer-events: none; box-shadow: 0 2px 8px rgba(15, 23, 42, .35); z-index: 3; }
-.eh-bar, .eh-move, .eh-edge, .eh-corner { transition: opacity .12s; }
+/* label langsung: ukuran "W × H", sudut "45°", posisi "x, y" */
+.eh-tag { position: absolute; transform: translateX(-50%); padding: 3px 10px; border-radius: 999px; background: #1a2e45; color: #fff; font: 600 12px/1.4 system-ui, sans-serif; letter-spacing: .02em; font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; box-shadow: 0 2px 8px rgba(15, 23, 42, .35); z-index: 3; }
+.eh-bar, .eh-edge, .eh-corner { transition: opacity .12s; }
 .busy .eh-bar { opacity: 0; pointer-events: none; }
 .a-move .eh-edge, .a-move .eh-corner, .a-move .eh-rot { opacity: 0; }
 .a-rs .eh-move { opacity: 0; }
 .a-rt .eh-edge, .a-rt .eh-corner, .a-rt .eh-move:not(.eh-rot) { opacity: 0; }
-.eh-bar { position: absolute; display: flex; gap: 2px; padding: 4px; height: 48px; box-sizing: border-box; border-radius: 14px; background: #fff; box-shadow: 0 4px 16px rgba(15, 23, 42, .28); pointer-events: auto; }
-.eh-bar button { flex: 1 1 0; height: 40px; display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; color: #1a2e45; font-size: 19px; -webkit-tap-highlight-color: transparent; }
-.eh-bar button:active { background: #e2e8f0; }
+/* bar aksi (Duplikat · Kunci · Kembalikan · Hapus): muncul halus, tombol dipisah garis tipis */
+.eh-bar { position: absolute; display: flex; gap: 2px; padding: 4px; height: 48px; box-sizing: border-box; border-radius: 14px; background: #fff; box-shadow: 0 6px 20px rgba(15, 23, 42, .18), 0 0 0 1px rgba(15, 23, 42, .06); pointer-events: auto; animation: eh-pop .14s ease-out; }
+.eh-bar button { position: relative; flex: 1 1 0; height: 40px; display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; color: #1a2e45; font-size: 19px; transition: background-color .12s, transform .12s; -webkit-tap-highlight-color: transparent; }
+.eh-bar button + button::before { content: ""; position: absolute; left: -1px; top: 11px; bottom: 11px; width: 1px; background: #e2e8f0; }
+.eh-bar button:active { background: #e2e8f0; transform: scale(.94); }
 .eh-bar button.danger { color: #dc2626; }
+.eh-bar button.danger:active { background: #fee2e2; }
 .eh-bar button.on { background: #ede9fe; color: #6d28d9; }
+@keyframes eh-pop { from { opacity: 0; transform: translateY(4px) scale(.96); } to { opacity: 1; transform: none; } }
 .eh-frame.locked { border-style: dashed; border-color: #64748b; }
 .eh-lockbadge { position: absolute; right: -11px; top: -11px; width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: #64748b; color: #fff; font-size: 12px; box-shadow: 0 1px 4px rgba(15, 23, 42, .35); }
-.eh-move { position: absolute; width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: #fff; color: #1a2e45; font-size: 21px; box-shadow: 0 4px 16px rgba(15, 23, 42, .28); pointer-events: auto; touch-action: none; cursor: grab; -webkit-tap-highlight-color: transparent; }
+/* tombol geser ✥ & putar ⟳ */
+.eh-move { position: absolute; width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: #fff; color: #1a2e45; font-size: 21px; box-shadow: 0 6px 18px rgba(15, 23, 42, .2), 0 0 0 1px rgba(15, 23, 42, .06); pointer-events: auto; touch-action: none; cursor: grab; transition: opacity .12s, transform .12s, background-color .12s, color .12s; -webkit-tap-highlight-color: transparent; }
 .eh-rot { cursor: grab; }
-.eh-move:active { cursor: grabbing; background: #ede9fe; color: #6d28d9; }
+.eh-move:active { cursor: grabbing; background: #ede9fe; color: #6d28d9; transform: scale(.94); }
+@media (hover: hover) { .eh-move:hover { background: #faf5ff; } }
+@media (prefers-reduced-motion: reduce) {
+  .eh-bar { animation: none; }
+  .eh-bar button, .eh-move, .eh-corner i, .eh-edge i, .eh-frame { transition: none; }
+}
 </style>
