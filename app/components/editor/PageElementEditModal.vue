@@ -3,6 +3,7 @@
 // Modal edit elemen yang SAMA dengan editor "Tambah Halaman" (PageEditor): teks (font, ukuran, warna, bold, italic, rata, jarak/posisi),
 // foto (bentuk, ukuran, bingkai), tombol, RSVP, countdown, kartu gift, galeri, peta + ANIMASI (animate.css).
 // Dipakai di modal Tema 1 (tap to open). Bekerja langsung pada objek `page` (halaman polos dari template).
+import { holdSpace } from "~/utils/hold-space";
 import { ref, reactive, computed, watch, nextTick, onMounted, onBeforeUnmount } from "vue";
 import { useUndanganStore } from "~/stores/useUndanganStore";
 import MediaPicker from "~/components/editor/MediaPicker.vue";
@@ -44,7 +45,7 @@ function updateElement(_i, id, patch) {
   const el = props.page.elements.find((e) => e.id === id);
   if (el) Object.assign(el, patch);
 }
-function removeElement(_i, id) { props.page.elements = props.page.elements.filter((e) => e.id !== id); }
+function removeElement(_i, id) { holdSpace(props.page, [id]); props.page.elements = props.page.elements.filter((e) => e.id !== id); } // holdSpace: elemen lain tidak bergeser
 
 // ── Media picker (satu-satunya jalan memilih foto) ──
 const pickerOpen = ref(false);
@@ -590,14 +591,14 @@ const bigPvRatio = computed(() => (draft.shape === "circle" ? 1 : (Number(draft.
 const bigPvBox = computed(() => ({ width: `min(100%, ${Math.round(230 * bigPvRatio.value)}px)`, aspectRatio: String(bigPvRatio.value), margin: "0 auto" }));
 const bigPvImgStyle = computed(() => ({
   width: "100%", height: "100%", objectFit: "cover", display: "block",
-  borderRadius: draft.shape === "arch" ? "999px 999px 0 0" : draft.shape === "rect" ? "10px" : "50%"
+  borderRadius: draft.shape === "arch" ? "999px 999px 0 0" : draft.shape === "rect" ? "10px" : draft.shape === "square" ? "0" : "50%"
 }));
 const lookPreviewEl = computed(() => ({ preset: "single", frame: draft.look || "round", frames: [], photos: [safeUrl(draft.src)] }));
-const baseFrame = computed(() => (draft.shape === "arch" ? "arch" : draft.shape === "rect" ? "rect" : "oval"));
+const baseFrame = computed(() => (draft.shape === "arch" ? "arch" : draft.shape === "rect" || draft.shape === "square" ? "rect" : "oval"));
 const previewImgStyle = computed(() => {
   const shape = editingType.value === "layer" ? "rect" : draft.shape;
   const ratio = shape === "circle" ? 1 : (Number(draft.w) || 190) / (Number(draft.h) || 250);
-  const radius = shape === "arch" ? "999px 999px 0 0" : shape === "rect" ? "10px" : "50%";
+  const radius = shape === "arch" ? "999px 999px 0 0" : shape === "rect" ? "10px" : shape === "square" ? "0" : "50%";
   return { height: "110px", width: "auto", maxWidth: "100%", aspectRatio: String(ratio), objectFit: "cover", borderRadius: radius };
 });
 const previewTextStyle = computed(() => ({
@@ -1119,7 +1120,7 @@ defineExpose({ openEdit, openSlotEdit, modalOpen, editingId, editingType, del })
           <div :class="['em-anim', { 'em-anim-sheet': sheetTools.length }]">
             <div class="em-anim-title"><UIcon name="i-lucide-sparkles" /> Gerakan saat muncul</div>
             <p class="em-sub">Efek saat bagian ini muncul di undangan.</p>
-            <AnimPicker v-model="draft.anim" :dur="Number(draft.dur) || 1" />
+            <AnimPicker v-model="draft.anim" v-model:delay="draft.delay" v-model:dur="draft.dur" />
             <div class="em-anim-grid">
               <label class="em-field">
                 <span class="em-field-lbl">Mulai setelah</span>
@@ -1156,7 +1157,7 @@ defineExpose({ openEdit, openSlotEdit, modalOpen, editingId, editingType, del })
             <div v-show="tabOn('anim')" :class="['em-anim', { 'em-anim-sheet': sheetTools.length }]">
               <div class="em-anim-title"><UIcon name="i-lucide-sparkles" /> Gerakan saat muncul</div>
               <p class="em-sub">Efek saat bagian ini muncul di undangan. Sudah terisi animasi bawaan tema, boleh dibiarkan.</p>
-              <AnimPicker v-model="draft.anim" :dur="Number(draft.dur) || 1" />
+              <AnimPicker v-model="draft.anim" v-model:delay="draft.delay" v-model:dur="draft.dur" />
               <div class="em-anim-grid">
                 <label class="em-field">
                   <span class="em-field-lbl">Mulai setelah</span>

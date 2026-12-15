@@ -3,7 +3,8 @@
 // -> otomatis ikut snapshot/autosave Supabase yang sudah ada (tanpa ubah snapshot).
 import { computed } from "vue";
 import { useUndanganStore } from "~/stores/useUndanganStore";
-import { PAGES_VERSION, buildDefaultPages, buildRsvpPage, buildGiftPage, unlinkTokens, refreshAnimations, blankPage, newPageId, newTextElement, newImageElement, newButtonElement, newInstagramElement, newLayerElement, newRsvpElement, newCountdownElement, newGiftCardElement, newBoxElement, newGalleryElement, newMapElement, plainQuoteFrames, upgradeDefaultAnimations, migrateMapParts, migrateGiftBoxes, groupFlow, boxSpan } from "~/utils/page-defaults";
+import { giftBlockElements } from "~/utils/page-layouts";
+import { PAGES_VERSION, buildDefaultPages, buildRsvpPage, buildGiftPage, unlinkTokens, refreshAnimations, blankPage, newPageId, newTextElement, newImageElement, newButtonElement, newInstagramElement, newLayerElement, newRsvpElement, newCountdownElement, newGiftCardElement, giftKindElements, newBoxElement, newGalleryElement, newMapElement, plainQuoteFrames, upgradeDefaultAnimations, migrateMapParts, migrateGiftBoxes, groupFlow, boxSpan } from "~/utils/page-defaults";
 
 export function usePageEditor() {
   const store = useUndanganStore();
@@ -210,7 +211,7 @@ export function usePageEditor() {
   function addImage(pageIndex) {
     const p = _items()[pageIndex];
     if (!p) return null;
-    const el = newImageElement({ mt: 12 });
+    const el = newImageElement({ mt: 12, frame: "none", shape: "square" }); // foto baru: polos, persegi tanpa lengkung, tanpa bingkai ornamen
     p.elements.push(el);
     return el.id;
   }
@@ -242,12 +243,16 @@ export function usePageEditor() {
     p.elements.push(el);
     return el.id;
   }
-  function addGiftCard(pageIndex) {
+  // kind: bank | ewallet | qris (GIFT_KINDS) atau "blk:<nilai>" untuk blok tanpa kartu (GIFT_BLOCKS). Mengembalikan id elemen pertama.
+  function addGiftCard(pageIndex, kind = "bank") {
     const p = _items()[pageIndex];
     if (!p) return null;
-    const el = newGiftCardElement();
-    p.elements.push(el);
-    return el.id;
+    const blk = String(kind).startsWith("blk:");
+    const els = blk ? giftBlockElements(String(kind).slice(4)) : giftKindElements(kind);
+    if (!els.length) return null;
+    if (blk && els.length > 1) { const g = newPageId(); els.forEach((e) => { e.grp = g; }); } // satu blok gift: hapus elemen mana pun = hapus seluruh blok
+    p.elements.push(...els);
+    return (els.find((e) => e.type !== "box" && e.type !== "button") || els[0]).id; // buka editor elemen isi (bukan Kotak / tombol buka)
   }
   // Kotak membungkus elemen tepat di bawahnya: ditaruh di depan (sampai) 2 elemen terakhir halaman supaya langsung terlihat membingkai sesuatu;
   // halaman kosong → Kotak + satu teks di dalamnya. Jumlah elemen yang dibungkus bisa diubah di alat "Isi".

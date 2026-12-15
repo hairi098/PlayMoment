@@ -807,6 +807,37 @@ L("Gift", "Rekening Saja Tanpa Kotak (Tombol)", "Hadiah", "gift", () => [
   ...AKUN_POLOS("BCA", "12345678", "Atas Nama Rekening"), ...AKUN_POLOS("BNI", "12345678", "Atas Nama")
 ]);
 
+// ── Blok Gift TANPA KARTU untuk menu Tambah → Gift (isi saja, tanpa judul). Sama dengan template di "Tambah Halaman": Kotak / polos, langsung tampil / tombol dulu. ──
+const AKUN_KOTAK_1 = () => [BOX({ span: 3 }), ...REKENING("BCA", "12345678", "Atas Nama Rekening")];
+const AKUN_POLOS_1 = () => AKUN_POLOS("BCA", "12345678", "Atas Nama Rekening", 14);
+const AKUN_POLOS_2 = () => [...AKUN_POLOS("BCA", "12345678", "Atas Nama Rekening"), ...AKUN_POLOS("BNI", "12345678", "Atas Nama")];
+export const GIFT_BLOCKS = [
+  { value: "rek-kotak", label: "Rekening (Kotak)", desc: "Bingkai garis, 2 rekening", icon: "i-lucide-landmark", build: () => [...AKUN_BOX()] },
+  { value: "rek-kotak-1", label: "1 Rekening (Kotak)", desc: "Bingkai garis, 1 rekening", icon: "i-lucide-square-dashed", build: () => [...AKUN_KOTAK_1()] },
+  { value: "rek-kotak-btn", label: "Rekening (Kotak + Tombol)", desc: "Tampil setelah tombol diketuk", icon: "i-lucide-mouse-pointer-click", build: () => [BUKA(1), ...AKUN_BOX()] },
+  { value: "rek-polos", label: "Rekening (Polos)", desc: "2 rekening tanpa bingkai", icon: "i-lucide-text", build: () => [...AKUN_POLOS_2()] },
+  { value: "rek-polos-1", label: "1 Rekening (Polos)", desc: "Logo, nomor, atas nama", icon: "i-lucide-minus", build: () => [...AKUN_POLOS_1()] },
+  { value: "rek-polos-btn", label: "Rekening (Polos + Tombol)", desc: "Tampil setelah tombol diketuk", icon: "i-lucide-mouse-pointer-click", build: () => [BUKA(6), ...AKUN_POLOS_2()] },
+  { value: "alamat-kotak", label: "Alamat Kado (Kotak)", desc: "Bingkai garis + alamat", icon: "i-lucide-map-pinned", build: () => [...KOTAK_ALAMAT()] },
+  { value: "alamat-btn", label: "Alamat Kado (Tombol)", desc: "Tampil setelah tombol diketuk", icon: "i-lucide-mouse-pointer-click", build: () => [BUKA(1, "Lihat Alamat"), ...KOTAK_ALAMAT()] },
+  { value: "alamat-polos", label: "Alamat Kado (Polos)", desc: "Alamat tanpa bingkai", icon: "i-lucide-text", build: () => [...ALAMAT_POLOS()] }
+];
+// Halaman mini untuk thumbnail pemilih tipe gift: HANYA elemennya (polos putih, tinggi mengikuti isi).
+export const giftPreviewPage = (elements) => {
+  const pg = page("Gift", "gift", elements, { square: true, decor: [] });
+  pg.bg = { color: "#ffffff", image: "" }; // thumbnail = elemennya saja: tanpa latar, panel, & dekorasi halaman
+  pg.panel = { ...NO_PANEL };
+  return pg;
+};
+// Elemen baru untuk satu blok (id selalu baru).
+export const giftBlockElements = (value) => (GIFT_BLOCKS.find((b) => b.value === value)?.build() || []);
+
+// Tipe Gift (dipilih di "Pilih Layout Halaman" saat kategori Gift): layout yang memakai elemen Kartu Gift = "Kartu Gift"; selebihnya (Kotak / teks biasa) = "Tanpa Kartu".
+export const GIFT_TYPES = ["Kartu Gift", "Tanpa Kartu"];
+LAYOUTS.filter((l) => l.category === "Gift").forEach((l) => {
+  l.sub = l.build().elements.some((e) => e.type === "giftcard") ? GIFT_TYPES[0] : GIFT_TYPES[1];
+});
+
 // ───────── Contact (2) ─────────
 L("Contact", "Kontak", "Kontak", "phone", () => [
   N("Hubungi Kami", { size: 32 }), T("Jika ada pertanyaan, silakan hubungi:", { size: 13.5, mt: 10 }),

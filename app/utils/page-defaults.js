@@ -24,7 +24,8 @@ export const IMAGE_SHAPES = [
   { label: "Oval", value: "oval" },
   { label: "Lengkung (arch)", value: "arch" },
   { label: "Lingkaran", value: "circle" },
-  { label: "Kotak", value: "rect" }
+  { label: "Kotak", value: "rect" },
+  { label: "Persegi (tanpa lengkung)", value: "square" }
 ];
 
 // Bentuk bingkai peta (elemen peta)
@@ -77,6 +78,16 @@ export const ENTRANCES = [
   { label: "Jack in the box", value: "jackInTheBox" },
   { label: "Roll in", value: "rollIn" }
 ];
+// Default "Mulai setelah" & "Lama" per animasi — dipasang OTOMATIS saat user memilih animasi, jadi user tidak perlu mengatur lagi.
+// Prinsip: fade lembut (1 dtk), zoom/slide lebih sigap (0,8–0,9 dtk), bounce/flip/rotate sedikit lebih lama supaya geraknya terbaca.
+export const ANIM_START_DEFAULT = 0.3; // jeda awal agar halaman sempat tampil dulu, baru elemen masuk
+const ANIM_DUR_RULES = [[/^fadeIn/, 1], [/^zoomIn/, 0.9], [/^slideIn/, 0.8], [/^bounceIn/, 1.2], [/^flipIn/, 1.1], [/^rotateIn/, 1], [/^backIn/, 1], [/^lightSpeedIn/, 0.9], [/^jackInTheBox/, 1.2], [/^rollIn/, 1.1]];
+export const ANIM_DUR_FALLBACK = 1;
+export function animDurDefault(name) {
+  const hit = ANIM_DUR_RULES.find(([re]) => re.test(String(name || "")));
+  return hit ? hit[1] : ANIM_DUR_FALLBACK;
+}
+
 // Gerak berulang. Empat pertama gerakan khusus tema (CSS sendiri), sisanya animate.css (infinite).
 export const CUSTOM_LOOPS = ["wave-left", "wave-right", "float", "fly"];
 export const LOOPS = [
@@ -395,6 +406,22 @@ export function newGiftCardElement(patch = {}) {
     delay: 0,
     ...patch
   };
+}
+
+// Tipe gift yang bisa dipilih saat menambah elemen Gift (menu Tambah → Gift → pilih tipe).
+export const GIFT_KINDS = [
+  { value: "bank", label: "Rekening Bank", desc: "Kartu premium: bank, nomor, atas nama", icon: "i-lucide-credit-card" },
+  { value: "ewallet", label: "E-Wallet", desc: "Kartu DANA / OVO / GoPay", icon: "i-lucide-wallet" },
+  { value: "qris", label: "QRIS", desc: "Foto kode QR + keterangan", icon: "i-lucide-qr-code" }
+];
+// Elemen yang dibuat untuk tiap tipe gift (elemen pertama = yang langsung dibuka editornya).
+export function giftKindElements(kind = "bank") {
+  if (kind === "ewallet") return [newGiftCardElement({ style: "rose", bank: "DANA / OVO / GoPay", number: "081200000000", holder: "a.n. Nama Penerima" })];
+  if (kind === "qris") return [
+    newImageElement({ w: 170, h: 170, shape: "square", frame: "none", mt: 14, anim: "zoomIn" }),
+    newTextElement({ text: "Scan kode QR untuk mengirim tanda kasih.", size: 13.5, mt: 10 })
+  ];
+  return [newGiftCardElement()];
 }
 
 // ── Kotak: bingkai garis yang MEMBUNGKUS `span` elemen tepat di bawahnya (teks, foto, tombol, dll.) ──

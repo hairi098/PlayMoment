@@ -1,12 +1,14 @@
 <script setup>
 // components/editor/tools/RsvpToolSheet.vue
 // Bar alat bawah khusus RSVP: Teks · Tampilan · Opsi · (desainer: Warna) · Animasi.
+// Isian TEKS (memunculkan keyboard) TIDAK diisi di bar ini — diisi lewat modal (RsvpTextModal) supaya keyboard tidak menutup halaman yang sedang diedit.
 import { computed } from "vue";
 import { useUndanganStore } from "~/stores/useUndanganStore";
 import EditToolBar from "~/components/editor/EditToolBar.vue";
 import ColorSwatches from "~/components/editor/ColorSwatches.vue";
 import AnimPanel from "~/components/editor/tools/AnimPanel.vue";
 
+const emit = defineEmits(["text"]); // buka modal isian teks
 const props = defineProps({
   el: { type: Object, required: true }, // elemen RSVP (objek reaktif di store)
   designer: { type: Boolean, default: false }
@@ -31,16 +33,11 @@ const rsvpAktif = computed({ get: () => store.rsvpAktif !== false, set: (v) => s
 <template>
   <div class="ts">
     <div v-if="tool" class="ts-panel">
-      <!-- TEKS -->
+      <!-- TEKS: ringkasan + tombol buka modal -->
       <template v-if="tool === 'teks'">
-        <label class="ts-field">
-          <span class="ts-lbl">Teks tombol kirim</span>
-          <input v-model="el.label" type="text" class="ts-input" placeholder="Kirim RSVP" maxlength="30" aria-label="Teks tombol kirim" />
-        </label>
-        <label class="ts-field">
-          <span class="ts-lbl">Pesan setelah terkirim</span>
-          <input v-model="el.doneText" type="text" class="ts-input" placeholder="Pesan untuk tamu setelah mengirim" maxlength="120" aria-label="Pesan setelah terkirim" />
-        </label>
+        <div class="ts-sum"><b>Teks tombol kirim</b><small>{{ el.label || "Kirim RSVP" }}</small></div>
+        <div class="ts-sum"><b>Pesan setelah terkirim</b><small>{{ el.doneText || "Pesan bawaan" }}</small></div>
+        <button type="button" class="ts-main" @click="emit('text')"><UIcon name="i-lucide-pencil" /> Ubah teks</button>
       </template>
 
       <!-- TAMPILAN -->
@@ -53,10 +50,10 @@ const rsvpAktif = computed({ get: () => store.rsvpAktif !== false, set: (v) => s
             <b>Tombol dulu</b><small>Form muncul setelah tombol diketuk</small>
           </button>
         </div>
-        <label v-if="rsvpDisplay === 'button'" class="ts-field">
-          <span class="ts-lbl">Teks tombol pembuka</span>
-          <input v-model="el.openLabel" type="text" class="ts-input" placeholder="Konfirmasi Kehadiran" maxlength="40" aria-label="Teks tombol pembuka" />
-        </label>
+        <template v-if="rsvpDisplay === 'button'">
+          <div class="ts-sum"><b>Teks tombol pembuka</b><small>{{ el.openLabel || "Konfirmasi Kehadiran" }}</small></div>
+          <button type="button" class="ts-main" @click="emit('text')"><UIcon name="i-lucide-pencil" /> Ubah teks</button>
+        </template>
       </template>
 
       <!-- OPSI -->

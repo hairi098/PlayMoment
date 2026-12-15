@@ -7,7 +7,7 @@ defineProps({ el: { type: Object, required: true } });
 
 <template>
   <div class="ts-anim">
-    <AnimPicker v-model="el.anim" :dur="Number(el.dur) || 1" />
+    <AnimPicker v-model="el.anim" v-model:delay="el.delay" v-model:dur="el.dur" />
     <div class="ts-two">
       <label class="ts-field">
         <span class="ts-lbl">Mulai setelah (detik)</span>

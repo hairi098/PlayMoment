@@ -317,7 +317,7 @@ useTapOutside(canvasBox, deselect, { ignore: props.designer ? ".ps-layer" : "" }
 
           <!-- ANIMASI -->
           <template v-else-if="tool === 'anim'">
-            <AnimPicker v-model="el.anim" :dur="Number(el.dur) || 1" />
+            <AnimPicker v-model="el.anim" v-model:delay="el.delay" v-model:dur="el.dur" />
             <div class="go-two">
               <label class="go-field"><span class="go-lbl">Mulai setelah (detik)</span><input v-model.number="el.delay" type="number" min="0" max="10" step="0.1" class="go-num" /></label>
               <label class="go-field"><span class="go-lbl">Lama (detik)</span><input v-model.number="el.dur" type="number" min="0.2" max="5" step="0.1" class="go-num" /></label>

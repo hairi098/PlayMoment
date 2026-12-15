@@ -4,7 +4,7 @@
 //   TEKS (bank / nomor / atas nama) → Edit (ikon keyboard, ketik langsung di halaman) · Font · Ukuran · Warna   (sama seperti teks di halaman lain; putar = handle di bingkai)
 //   LOGO                            → Ganti · Crop · Bentuk · Ukuran                               (sama seperti foto di halaman lain)
 //   CHIP                            → Ukuran
-//   KARTU                           → Rekening · Logo · Gaya · Animasi
+//   KARTU                           → Logo · Gaya · Animasi   (isi bank / nomor / atas nama diedit per bagian: ketuk teksnya di kartu)
 import { computed, watch } from "vue";
 import EditToolBar from "~/components/editor/EditToolBar.vue";
 import FontField from "~/components/editor/FontField.vue";
@@ -27,7 +27,6 @@ const tools = computed(() => {
   if (props.sel === "logo") return [{ k: "logo", label: "Ganti", icon: "i-lucide-images" }, ...(logo.value ? [{ k: "crop", label: "Crop", icon: "i-lucide-crop" }, { k: "bentuk", label: "Bentuk", icon: "i-lucide-shapes" }, { k: "lukuran", label: "Ukuran", icon: "i-lucide-scaling" }] : [])];
   if (props.sel === "chip") return [{ k: "cukuran", label: "Ukuran", icon: "i-lucide-scaling" }]; 
   return [
-    { k: "rekening", label: "Rekening", icon: "i-lucide-landmark" },
     { k: "logo", label: "Logo", icon: "i-lucide-image" },
     { k: "gaya", label: "Gaya", icon: "i-lucide-palette" },
     { k: "anim", label: "Animasi", icon: "i-lucide-play" }
@@ -36,7 +35,6 @@ const tools = computed(() => {
 const toolLabel = computed(() => (isText.value ? "teks gift" : props.sel === "logo" ? "logo gift" : props.sel === "chip" ? "chip gift" : "kartu gift"));
 watch([() => props.sel, logo], () => { if (tool.value && !tools.value.some((t) => t.k === tool.value)) tool.value = ""; });
 
-const FIELD = { bank: { lbl: "Bank / e-wallet", ph: "mis. BANK BCA", max: 40 }, number: { lbl: "Nomor rekening", ph: "Nomor rekening", max: 40 }, holder: { lbl: "Atas nama", ph: "Atas nama", max: 60 } };
 const NAMES = { bank: "nama bank", number: "nomor rekening", holder: "atas nama" };
 const BASE = { bank: 13, number: 17, holder: 14 };
 const SWATCHES = ["#1f2937", "#000000", "#ffffff", "#7c5a1e", "#c9a24d", "#96483e", "#b76b78", "#1e3a5f", "#2f6f5e", "#64748b"];
@@ -137,13 +135,7 @@ const showCopy = computed({ get: () => props.el.showCopy !== false, set: (v) => 
 
       <!-- ═══ KARTU ═══ -->
       <template v-else>
-        <template v-if="tool === 'rekening'">
-          <label v-for="k in ['bank', 'number', 'holder']" :key="k" class="ts-field">
-            <span class="ts-lbl">{{ FIELD[k].lbl }}</span>
-            <input v-model="el[k]" type="text" :inputmode="k === 'number' ? 'numeric' : undefined" class="ts-input" :placeholder="FIELD[k].ph" :maxlength="FIELD[k].max" :aria-label="FIELD[k].lbl" />
-          </label>
-        </template>
-        <template v-else-if="tool === 'logo'">
+        <template v-if="tool === 'logo'">
           <div class="ts-photo">
             <span class="ts-thumb" :class="{ empty: !logo }" :style="thumbStyle">
               <img v-if="logo" :src="logo" alt="" style="object-fit: contain" />

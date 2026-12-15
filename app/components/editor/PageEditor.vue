@@ -15,6 +15,7 @@ import CurvedText from "~/components/themes/CurvedText.vue";
 import { fxStyle, isCurved, FX_KEYS } from "~/utils/text-fx";
 import InlineTextOverlay from "~/components/editor/InlineTextOverlay.vue";
 import ElementToolOverlay from "~/components/editor/ElementToolOverlay.vue";
+import { holdSpace } from "~/utils/hold-space";
 import GalleryToolOverlay from "~/components/editor/GalleryToolOverlay.vue";
 import ButtonTargetField from "~/components/editor/ButtonTargetField.vue";
 import ElementHandles from "~/components/editor/ElementHandles.vue";
@@ -36,6 +37,7 @@ import MapPicker from "~/components/editor/MapPicker.vue";
 import PageGallery from "~/components/themes/PageGallery.vue";
 import SectionHtmlViewer from "~/components/admin/SectionHtmlViewer.vue";
 import { useAuth } from "~/composables/useAuth";
+import GiftTypePicker from "~/components/editor/GiftTypePicker.vue";
 import {
   newElId, PAGE_STAGE, PAGE_FONTS, PAGE_FONT_URL, ANIMATE_CSS_URL, IMAGE_SHAPES, MAP_SHAPES, ENTRANCES, LOOPS, BTN_ACTIONS, COUNTDOWN_ZONES, GIFT_STYLES, GALLERY_PRESETS, GALLERY_FRAMES, galleryCount, galleryN, GALLERY_MAX, galleryFreeRects, galleryFreeHeight, freeNextRect, gridToFree, fillGallerySlots, gallerySlotRoom, GALLERY_ALIGNS, galleryRatio, safeUrl, igUser, tokenKey, hasToken, isGuestText, guestSample, guestText, pageIconName, parseLatLng, groupFlow, boxSpan
 } from "~/utils/page-defaults";
@@ -529,27 +531,76 @@ const onHandleDelete = () => (modalOpen.value ? del() : delById(selectedId.value
 const onHandleDup = () => { const n = dupEl(handleId.value); if (n && !modalOpen.value) selectedId.value = n; };
 const onHandleMove = ({ id, dx, dy }) => updateElement(current.value, id, { dx, dy });
 function delText() { delById(tedit.value); }
-function delById(id) {
+// Hapus KOTAK = hapus bingkai + SEMUA isinya (elemen yang dibungkus) sekaligus; Batal mengembalikan semuanya.
+function delBox(id) {
   const pg = page.value;
   const at = pg?.elements.findIndex((e) => e.id === id) ?? -1;
   if (at < 0) return;
+  const n = 1 + (groupFlow(pg.elements).find((b) => b.box && b.box.id === id)?.els.length || 0);
+  const gone = JSON.parse(JSON.stringify(pg.elements.slice(at, at + n)));
+  const ids = gone.map((e) => e.id);
+  if (ids.includes(tedit.value)) endText();
+  if (ids.includes(oedit.value)) oedit.value = null;
+  if (ids.includes(gedit.value?.id)) gedit.value = null;
+  if (ids.includes(selectedId.value)) selectedId.value = "";
+  const release = holdSpace(pg, ids); // elemen lain tidak boleh bergeser
+  pg.elements.splice(at, n);
+  clearTimeout(snackTimer);
+  snack.value = {
+    text: n > 1 ? "Kotak dan isinya dihapus" : "Kotak dihapus",
+    undo: () => { if (!pg.elements.some((e) => e.id === id)) { pg.elements.splice(at, 0, ...gone); release(); } snack.value = null; }
+  };
+  snackTimer = setTimeout(() => { snack.value = null; }, 5000);
+}
+// Blok gift (el.grp sama): menghapus elemen di dalamnya menampilkan pilihan — hapus elemen itu saja, atau seluruh blok. Urungkan mengembalikan semuanya.
+const delAsk = ref(null); // { id, grp, box } — dialog pilihan hapus
+const askSolo = () => { const a = delAsk.value; delAsk.value = null; if (a) delById(a.id, true); };
+const askAll = () => { const a = delAsk.value; delAsk.value = null; if (a) delGroup(a.grp, a.id); };
+function delGroup(grp, fromId) {
+  const pg = page.value;
+  const gone = (pg?.elements || []).map((e, i) => ({ el: JSON.parse(JSON.stringify(e)), i })).filter((x) => x.el.grp === grp);
+  if (!gone.length) return;
+  const ids = gone.map((x) => x.el.id);
+  if (ids.includes(tedit.value)) endText();
+  if (ids.includes(oedit.value)) oedit.value = null;
+  if (ids.includes(gedit.value?.id)) gedit.value = null;
+  if (ids.includes(selectedId.value)) selectedId.value = "";
+  const release = holdSpace(pg, ids); // elemen lain tidak boleh bergeser
+  pg.elements = pg.elements.filter((e) => e.grp !== grp);
+  clearTimeout(snackTimer);
+  const undo = () => { if (!pg.elements.some((e) => e.grp === grp)) { gone.forEach((x) => pg.elements.splice(x.i, 0, x.el)); release(); } snack.value = null; };
+  snack.value = { text: gone.length > 1 ? "Blok gift dihapus" : "Elemen dihapus", undo };
+  snackTimer = setTimeout(() => { snack.value = null; }, 5000);
+}
+function delById(id, solo = false) {
+  const pg = page.value;
+  const at = pg?.elements.findIndex((e) => e.id === id) ?? -1;
+  if (at < 0) return;
+  if (pg.elements[at].grp && !solo) { delAsk.value = { id, grp: pg.elements[at].grp, box: pg.elements[at].type === "box" }; return; }
+  if (pg.elements[at].type === "box") return delBox(id);
   const gone = JSON.parse(JSON.stringify(pg.elements[at]));
   const nm = SEL_NAMES[gone.type] || (gone.type === "text" ? "Teks" : "Elemen");
   if (tedit.value === id) endText();
   if (oedit.value === id) oedit.value = null;
   if (gedit.value?.id === id) gedit.value = null;
   if (selectedId.value === id) selectedId.value = "";
+  const release = holdSpace(pg, [id]); // elemen lain tidak boleh bergeser
   const ownerId = removeElement(current.value, id);
   clearTimeout(snackTimer);
   snack.value = {
     text: `${nm} dihapus`,
-    undo: () => { if (!pg.elements.some((e) => e.id === id)) { pg.elements.splice(at, 0, gone); const ob = ownerId && pg.elements.find((e) => e.id === ownerId); if (ob) ob.span = boxSpan(ob) + 1; } snack.value = null; }
+    undo: () => { if (!pg.elements.some((e) => e.id === id)) { pg.elements.splice(at, 0, gone); const ob = ownerId && pg.elements.find((e) => e.id === ownerId); if (ob) ob.span = boxSpan(ob) + 1; release(); } snack.value = null; }
   };
+  // elemen ini ada di dalam Kotak → tawarkan hapus SEMUA isi Kotak sekaligus (tanpa perlu mengetuk bingkai Kotak yang susah dipilih)
+  if (ownerId) snack.value.more = { label: "Hapus kotak", fn: () => { snack.value.undo(); nextTick(() => delBox(ownerId)); } }; // tunggu tampilan pulih dulu supaya ukuran ruang terukur benar
   snackTimer = setTimeout(() => { snack.value = null; }, 5000);
 }
 function moreText() { const id = tedit.value; endText(); nextTick(() => openEditModal(id)); }
 watch(openId, () => { endText(); oedit.value = null; gedit.value = null; });
 const onAdd = (fn) => { const id = fn(current.value); if (id) openEdit(id); };
+// Gift: pilih tipe dulu lewat modal visual (kartu · tanpa kartu), baru elemennya dibuat
+const giftOpen = ref(false);
+const pickGift = (kind) => { giftOpen.value = false; onAdd((i) => addGiftCard(i, kind)); };
 // RSVP: satu form per halaman → kalau halaman ini sudah punya RSVP, langsung buka editornya (tidak menumpuk form kedua)
 const addRsvpOnce = (pageIndex) => page.value?.elements.find((e) => e.type === "rsvp")?.id || addRsvp(pageIndex);
 
@@ -699,18 +750,23 @@ function del() {
   const pg = page.value, id = editingId.value;
   const at = pg?.elements.findIndex((e) => e.id === id) ?? -1;
   if (at < 0) return;
+  if (pg.elements[at].grp) { committed = true; modalOpen.value = false; delAsk.value = { id, grp: pg.elements[at].grp, box: pg.elements[at].type === "box" }; return; } // blok gift: tanya dulu (elemen ini saja / seluruh blok)
+  if (pg.elements[at].type === "box") { committed = true; modalOpen.value = false; return delBox(id); } // Kotak: hapus bersama isinya
   const gone = JSON.parse(JSON.stringify(pg.elements[at]));
   if (animSnap?.id === id) Object.assign(gone, animSnap.patch);
   if (liveSnap?.id === id) Object.assign(gone, liveSnap.whole || liveSnap.patch);
   const nm = ({ text: "Teks", image: "Foto", button: "Tombol", layer: "Dekorasi", rsvp: "RSVP", countdown: "Hitung mundur", giftcard: "Kartu gift", gallery: "Galeri", map: "Peta", box: "Kotak" })[editingType.value] || "Elemen";
   committed = true;
+  const release = holdSpace(pg, [id]); // elemen lain tidak boleh bergeser
   const ownerId = removeElement(current.value, id);
   modalOpen.value = false;
   clearTimeout(snackTimer);
   snack.value = {
     text: `${nm} dihapus`,
-    undo: () => { if (!pg.elements.some((e) => e.id === id)) { pg.elements.splice(at, 0, gone); const ob = ownerId && pg.elements.find((e) => e.id === ownerId); if (ob) ob.span = boxSpan(ob) + 1; } snack.value = null; }
+    undo: () => { if (!pg.elements.some((e) => e.id === id)) { pg.elements.splice(at, 0, gone); const ob = ownerId && pg.elements.find((e) => e.id === ownerId); if (ob) ob.span = boxSpan(ob) + 1; release(); } snack.value = null; }
   };
+  // elemen ini ada di dalam Kotak → tawarkan hapus SEMUA isi Kotak sekaligus (tanpa perlu mengetuk bingkai Kotak yang susah dipilih)
+  if (ownerId) snack.value.more = { label: "Hapus kotak", fn: () => { snack.value.undo(); nextTick(() => delBox(ownerId)); } }; // tunggu tampilan pulih dulu supaya ukuran ruang terukur benar
   snackTimer = setTimeout(() => { snack.value = null; }, 5000);
 }
 function moveEl(dir) { moveElement(current.value, editingId.value, dir); }
@@ -956,14 +1012,14 @@ const bigPvRatio = computed(() => (draft.shape === "circle" ? 1 : (Number(draft.
 const bigPvBox = computed(() => ({ width: `min(100%, ${Math.round(230 * bigPvRatio.value)}px)`, aspectRatio: String(bigPvRatio.value), margin: "0 auto" }));
 const bigPvImgStyle = computed(() => ({
   width: "100%", height: "100%", objectFit: "cover", display: "block",
-  borderRadius: draft.shape === "arch" ? "999px 999px 0 0" : draft.shape === "rect" ? "10px" : "50%"
+  borderRadius: draft.shape === "arch" ? "999px 999px 0 0" : draft.shape === "rect" ? "10px" : draft.shape === "square" ? "0" : "50%"
 }));
 const lookPreviewEl = computed(() => ({ preset: "single", frame: draft.look || "round", frames: [], photos: [safeUrl(draft.src)] }));
-const baseFrame = computed(() => (draft.shape === "arch" ? "arch" : draft.shape === "rect" ? "rect" : "oval"));
+const baseFrame = computed(() => (draft.shape === "arch" ? "arch" : draft.shape === "rect" || draft.shape === "square" ? "rect" : "oval"));
 const previewImgStyle = computed(() => {
   const shape = editingType.value === "layer" ? "rect" : draft.shape;
   const ratio = shape === "circle" ? 1 : (Number(draft.w) || 190) / (Number(draft.h) || 250);
-  const radius = shape === "arch" ? "999px 999px 0 0" : shape === "rect" ? "10px" : "50%";
+  const radius = shape === "arch" ? "999px 999px 0 0" : shape === "rect" ? "10px" : shape === "square" ? "0" : "50%";
   return { height: "110px", width: "auto", maxWidth: "100%", aspectRatio: String(ratio), objectFit: "cover", borderRadius: radius };
 });
 const previewTextStyle = computed(() => ({
@@ -1030,6 +1086,18 @@ watch(() => [draft.anim, draft.delay, draft.dur].join("|"), () => {
   });
 });
 
+// Animasi baru dipilih di panel alat → putar langsung di elemen yang sedang dipilih/diedit
+function onAnimPicked() {
+  const id = animSnap?.id || editingId.value || selectedId.value || oedit.value || tedit.value || gedit.value?.id;
+  if (!id) return;
+  nextTick(() => nextTick(() => {
+    const n = nodeOf(id);
+    if (!n) return;
+    for (const a of [n, ...n.querySelectorAll(".animate__animated")]) { a.style.animationName = "none"; void a.offsetWidth; a.style.animationName = ""; }
+  }));
+}
+onMounted(() => window.addEventListener("pm-anim-picked", onAnimPicked));
+onBeforeUnmount(() => window.removeEventListener("pm-anim-picked", onAnimPicked));
 // putar ulang gerakan LANGSUNG di elemen pada halaman (HP: tanpa kotak pratinjau di panel)
 function replayLive() {
   const id = animSnap?.id || editingId.value;
@@ -1193,7 +1261,7 @@ function toCanvas() {
 }
 
 // keyboard HP: panel bawah ikut naik (--kb = tinggi bagian layar yang tertutup keyboard)
-const snack = ref(null); // { text, undo }
+const snack = ref(null); // { text, undo, more?: { label, fn } }
 let snackTimer = null;
 onBeforeUnmount(() => clearTimeout(snackTimer));
 const syncKb = () => {
@@ -1464,7 +1532,7 @@ function togglePanel() {
           <button type="button" class="pe-btn" @click="onAdd(addMap)"><UIcon name="i-lucide-map-pin" /> Peta</button>
           <button type="button" class="pe-btn" @click="onAdd(addCountdown)"><UIcon name="i-lucide-timer" /> Countdown</button>
           <button type="button" class="pe-btn" @click="onAdd(addRsvpOnce)"><UIcon name="i-lucide-mail-check" /> RSVP</button>
-          <button type="button" class="pe-btn" @click="onAdd(addGiftCard)"><UIcon name="i-lucide-gift" /> Kartu Gift</button>
+          <button type="button" class="pe-btn" @click="giftOpen = true"><UIcon name="i-lucide-gift" /> Gift</button>
           <button type="button" class="pe-btn" @click="onAdd(addBox)"><UIcon name="i-lucide-square-dashed" /> Kotak</button>
         </div>
         <div v-if="designer" class="pe-bar">
@@ -1475,7 +1543,7 @@ function togglePanel() {
           <button type="button" class="pe-btn" @click="onAdd(addLayer)"><UIcon name="i-lucide-flower-2" /> Dekorasi</button>
           <button type="button" class="pe-btn" @click="onAdd(addRsvp)"><UIcon name="i-lucide-mail-check" /> RSVP</button>
           <button type="button" class="pe-btn" @click="onAdd(addCountdown)"><UIcon name="i-lucide-timer" /> Countdown</button>
-          <button type="button" class="pe-btn" @click="onAdd(addGiftCard)"><UIcon name="i-lucide-credit-card" /> Kartu Gift</button>
+          <button type="button" class="pe-btn" @click="giftOpen = true"><UIcon name="i-lucide-gift" /> Gift</button>
           <button type="button" class="pe-btn" @click="onAdd(addBox)"><UIcon name="i-lucide-square-dashed" /> Kotak</button>
           <button type="button" class="pe-btn" @click="onAdd(addGallery)"><UIcon name="i-lucide-layout-grid" /> Galeri</button>
           <button type="button" class="pe-btn" @click="onAdd(addMap)"><UIcon name="i-lucide-map-pin" /> Peta</button>
@@ -1526,8 +1594,22 @@ function togglePanel() {
             <button type="button" role="menuitem" @click="pickAdd(addMap)"><UIcon name="i-lucide-map-pin" /><span>Peta</span></button>
             <button type="button" role="menuitem" @click="pickAdd(addCountdown)"><UIcon name="i-lucide-timer" /><span>Countdown</span></button>
             <button type="button" role="menuitem" @click="pickAdd(addRsvpOnce)"><UIcon name="i-lucide-mail-check" /><span>RSVP</span></button>
-            <button type="button" role="menuitem" @click="pickAdd(addGiftCard)"><UIcon name="i-lucide-gift" /><span>Kartu Gift</span></button>
+            <button type="button" role="menuitem" @click="addMenu = false; giftOpen = true"><UIcon name="i-lucide-gift" /><span>Gift</span></button>
             <button type="button" role="menuitem" @click="pickAdd(addBox)"><UIcon name="i-lucide-square-dashed" /><span>Kotak</span></button>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
+
+    <GiftTypePicker v-model:open="giftOpen" :data="store.undangan" @select="pickGift" />
+    <Teleport to="body">
+      <Transition name="pe-addm">
+        <div v-if="delAsk" class="pe-dq-bg" @click.self="delAsk = null">
+          <div class="pe-dq" role="dialog" aria-label="Hapus dari blok gift">
+            <p class="pe-dq-ttl">Hapus dari blok gift</p>
+            <button type="button" class="pe-dq-btn" @click="askSolo"><UIcon name="i-lucide-eraser" /><span><b>{{ delAsk.box ? "Hapus kotak & isinya" : "Hapus elemen ini saja" }}</b><small>{{ delAsk.box ? "Bingkai dan semua isi di dalamnya" : "Bagian lain di blok tetap ada" }}</small></span></button>
+            <button type="button" class="pe-dq-btn danger" @click="askAll"><UIcon name="i-lucide-trash-2" /><span><b>Hapus seluruh blok</b><small>Semua elemen di blok ini sekaligus</small></span></button>
+            <button type="button" class="pe-dq-cancel" @click="delAsk = null">Batal</button>
           </div>
         </div>
       </Transition>
@@ -1566,6 +1648,7 @@ function togglePanel() {
       <div v-if="snack && !modalOpen && !arrange" class="pe-snack" role="status">
         <span>{{ snack.text }}</span>
         <button type="button" @click="snack.undo">Urungkan</button>
+        <button v-if="snack.more" type="button" class="pe-snack-more" @click="snack.more.fn">{{ snack.more.label }}</button>
       </div>
     </Transition>
 
@@ -1992,7 +2075,7 @@ function togglePanel() {
           <div :class="['em-anim', { 'em-anim-sheet': sheetTools.length }]">
             <div class="em-anim-title"><UIcon name="i-lucide-sparkles" /> Gerakan saat muncul</div>
             <p class="em-sub">Efek saat bagian ini muncul di undangan.</p>
-            <AnimPicker v-model="draft.anim" :dur="Number(draft.dur) || 1" />
+            <AnimPicker v-model="draft.anim" v-model:delay="draft.delay" v-model:dur="draft.dur" />
             <div class="em-anim-grid">
               <label class="em-field">
                 <span class="em-field-lbl">Mulai setelah</span>
@@ -2037,7 +2120,7 @@ function togglePanel() {
             <div v-show="tabOn('anim')" :class="['em-anim', { 'em-anim-sheet': sheetTools.length }]">
               <div class="em-anim-title"><UIcon name="i-lucide-sparkles" /> Gerakan saat muncul</div>
               <p class="em-sub">Efek saat bagian ini muncul di undangan. Sudah terisi animasi bawaan tema, boleh dibiarkan.</p>
-              <AnimPicker v-model="draft.anim" :dur="Number(draft.dur) || 1" />
+              <AnimPicker v-model="draft.anim" v-model:delay="draft.delay" v-model:dur="draft.dur" />
               <div class="em-anim-grid">
                 <label class="em-field">
                   <span class="em-field-lbl">Mulai setelah</span>
@@ -2145,7 +2228,7 @@ function togglePanel() {
 .pe-edit { height: 34px; min-width: 58px; padding: 0 12px; border-radius: 8px; background: #cbd1d9; color: #1a2e45; font-size: 14px; flex-shrink: 0; }
 .pe-edit.on { box-shadow: 0 0 0 2px #aab3be; }
 
-.pe-open { background: #f4f4f5; padding: 12px 0 14px; margin-top: -4px; }
+.pe-open { background: #f4f4f5; padding: 12px 0 14px;  }
 .pe-toolbar { display: flex; align-items: center; gap: 8px; margin: 0 12px 12px; }
 .pe-ico { width: 38px; height: 38px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #cbd5e1; border-radius: 10px; color: #1a2e45; background: #fff; flex-shrink: 0; cursor: pointer; font-size: 18px; }
 .pe-ico.on { background: #e6f4f1; border-color: #7ecec4; color: #1a2e45; }
@@ -2316,6 +2399,17 @@ function togglePanel() {
 .pe-crop-val { flex-shrink: 0; min-width: 44px; text-align: right; font-size: 12px; font-weight: 700; color: #1a2e45; }
 .pe-snack { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: 8px; width: max-content; max-width: calc(100vw - 32px); padding: 0 6px 0 16px; border-radius: 12px; background: #1f2937; color: #fff; font-size: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.22); }
 .pe-snack button { min-height: 44px; padding: 0 10px; color: #67e8f9; font-weight: 700; }
+.pe-snack .pe-snack-more { color: #fca5a5; }
+.pe-dq-bg { position: fixed; inset: 0; z-index: 100050; background: rgba(15, 23, 42, .45); display: flex; align-items: center; justify-content: center; padding: 12px; }
+.pe-dq { width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 18px; background: #fff; color: #1a2e45; box-shadow: 0 20px 50px rgba(15, 23, 42, .3); }
+.pe-dq-ttl { margin: 0 0 2px; font-size: 15px; font-weight: 800; text-align: center; }
+.pe-dq-btn { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 10px 14px; text-align: left; border-radius: 14px; border: 1px solid #e2e8f0; background: #f8fafc; font-size: 20px; }
+.pe-dq-btn span { display: flex; flex-direction: column; font-size: 14px; }
+.pe-dq-btn small { font-size: 12px; font-weight: 500; color: #64748b; }
+.pe-dq-btn:active { background: #e2e8f0; }
+.pe-dq-btn.danger { border-color: #fecaca; background: #fef2f2; color: #b91c1c; }
+.pe-dq-btn.danger small { color: #dc2626; }
+.pe-dq-cancel { min-height: 44px; border-radius: 12px; font-size: 14px; font-weight: 600; color: #64748b; }
 .pe-snack-enter-active, .pe-snack-leave-active { transition: opacity .2s, translate .2s; }
 .pe-snack-enter-from, .pe-snack-leave-to { opacity: 0; translate: 0 12px; }
 /* HP & tablet: isian ringkas, tombol mudah disentuh, Hapus dipisah dari Simpan */

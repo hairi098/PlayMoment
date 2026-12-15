@@ -6,7 +6,7 @@
 // Emit "select" membawa halaman BARU yang sudah jadi; induk yang menyisipkannya ke daftar halaman.
 import { ref, computed, watch, nextTick } from "vue";
 import { useElementSize, useIntersectionObserver } from "@vueuse/core";
-import { LAYOUTS, LAYOUT_CATEGORIES, NO_IMAGE } from "~/utils/page-layouts";
+import { LAYOUTS, LAYOUT_CATEGORIES, GIFT_TYPES, NO_IMAGE } from "~/utils/page-layouts";
 import { PAGE_STAGE, emptyPage } from "~/utils/page-defaults";
 import PageStage from "~/components/themes/PageStage.vue";
 
@@ -28,6 +28,7 @@ const scale = computed(() => thumbW.value / PAGE_STAGE.width);
 const thumbH = computed(() => Math.round(PAGE_STAGE.height * scale.value));
 
 const category = ref("");
+const giftType = ref(""); // khusus kategori Gift: "" (semua) | "Kartu Gift" | "Tanpa Kartu"
 const categories = computed(() => LAYOUT_CATEGORIES.filter((c) => LAYOUTS.some((l) => l.category === c)));
 
 // Thumbnail statis: animasi & loop dimatikan HANYA di thumbnail; halaman yang dipilih tetap utuh.
@@ -50,14 +51,18 @@ const previewOf = (l) => {
 // Render bertahap: awal 8 kartu saja, sisanya ditambah otomatis saat di-scroll mendekati bawah.
 const STEP = 8;
 const limit = ref(STEP);
-const filtered = computed(() => (category.value ? LAYOUTS.filter((l) => l.category === category.value) : LAYOUTS));
+const filtered = computed(() => {
+  const list = category.value ? LAYOUTS.filter((l) => l.category === category.value) : LAYOUTS;
+  return category.value === "Gift" && giftType.value ? list.filter((l) => l.sub === giftType.value) : list;
+});
 const shown = computed(() => filtered.value.slice(0, limit.value).map((l) => ({ key: l.key, label: l.label, category: l.category, build: l.build, page: previewOf(l) })));
 const hasMore = computed(() => limit.value < filtered.value.length);
 
 const sentinel = ref(null);
 const sentinelVisible = ref(false);
 useIntersectionObserver(sentinel, ([e]) => { sentinelVisible.value = !!e?.isIntersecting; }, { rootMargin: "300px" });
-watch(category, () => { limit.value = STEP; });
+watch(category, (c) => { limit.value = STEP; if (c !== "Gift") giftType.value = ""; });
+watch(giftType, () => { limit.value = STEP; });
 watch([sentinelVisible, limit, category], async () => {
   if (!sentinelVisible.value || !hasMore.value) return;
   await nextTick();
@@ -91,6 +96,10 @@ const modalUi = {
             <button type="button" class="lp-cat" :class="{ on: !category }" @click="category = ''">Semua</button>
             <button v-for="c in categories" :key="c" type="button" class="lp-cat" :class="{ on: category === c }" @click="category = c">{{ c }}</button>
           </div>
+          <div v-if="category === 'Gift'" class="lp-cats lp-subs" role="tablist" aria-label="Tipe gift">
+            <button type="button" class="lp-cat sub" :class="{ on: !giftType }" @click="giftType = ''">Semua tipe</button>
+            <button v-for="t in GIFT_TYPES" :key="t" type="button" class="lp-cat sub" :class="{ on: giftType === t }" @click="giftType = t">{{ t }}</button>
+          </div>
         </div>
 
         <div class="lp-main">
@@ -110,7 +119,7 @@ const modalUi = {
                 </span>
               </span>
               <span class="lp-name">{{ l.label }}</span>
-              <span class="lp-tag">{{ l.category }}</span>
+              <span class="lp-tag">{{ l.sub || l.category }}</span>
             </button>
           </div>
           <div v-if="hasMore" ref="sentinel" class="lp-more">Memuat layout…</div>
@@ -135,6 +144,8 @@ const modalUi = {
 .lp-cats::-webkit-scrollbar { display: none; }
 .lp-cat { flex-shrink: 0; height: 34px; padding: 0 16px; border-radius: 999px; border: 1px solid #cbd5e1; background: #fff; color: #1a2e45; font-size: 13px; font-weight: 600; white-space: nowrap; transition: background 0.15s, color 0.15s; }
 .lp-cat:hover { background: #f1f5f9; }
+.lp-subs { margin-top: 8px; }
+.lp-cat.sub { height: 30px; font-size: 12px; padding: 0 12px; }
 .lp-cat.on { background: #1a2e45; border-color: #1a2e45; color: #fff; }
 .lp-main { flex: 1; padding: 16px 14px 24px; background: #f8fafc; }
 /* kolom & lebar thumbnail dihitung di script: HP selalu 2 kolom */

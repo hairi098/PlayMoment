@@ -5,8 +5,8 @@
 //   tombol    → ButtonEditOverlay     (Teks · Tujuan · Font · Ukuran · Warna · Animasi)
 //   countdown → CountdownEditOverlay  (Waktu · Font · Ukuran · Warna · Animasi)
 //   peta      → MapEditOverlay        (Lokasi · Bentuk · Ukuran · Animasi)
-//   RSVP      → RsvpEditOverlay       (Teks · Tampilan · Opsi · Warna · Animasi)
-//   kartu gift→ GiftEditOverlay       (Rekening · Logo · Gaya · Animasi)
+//   RSVP      → RsvpEditOverlay       (Teks [isian di modal RsvpTextModal] · Tampilan · Opsi · Warna · Animasi)
+//   kartu gift→ GiftEditOverlay       (Logo · Gaya · Animasi; teks per bagian)
 //   kotak     → BoxEditOverlay        (Isi · Garis · Latar · Bentuk)
 // Teks → InlineTextOverlay, galeri → GalleryToolOverlay (sudah terpisah). Kerangka bersama (halaman + bingkai + tombol Selesai) = tools/ElementEditShell.
 // Semua props & event (close / edit / delete / duplicate) diteruskan apa adanya ke editor jenisnya, jadi pemanggil (PageEditor) tidak berubah.

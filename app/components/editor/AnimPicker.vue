@@ -3,10 +3,12 @@
 // Pemilih animasi masuk ala Canva: tombol ringkas di panel; diketuk → modal berisi kotak contoh yang BERGERAK
 // (animate.css) untuk tiap animasi. Ketuk salah satu = langsung terpilih & modal tertutup.
 import { ref, computed, watch, onBeforeUnmount } from "vue";
-import { ENTRANCES } from "~/utils/page-defaults";
+import { ENTRANCES, ANIM_START_DEFAULT, animDurDefault } from "~/utils/page-defaults";
 
 const model = defineModel({ type: String, default: "" });
-const props = defineProps({ dur: { type: Number, default: 1 } });
+// Mulai (delay) & Lama (dur) ikut diisi otomatis dengan nilai profesional saat animasi dipilih.
+const delayModel = defineModel("delay", { type: Number, default: 0 });
+const durModel = defineModel("dur", { type: Number, default: 1 });
 
 const open = ref(false);
 const tick = ref(0); // naik tiap beberapa detik → semua contoh diputar ulang
@@ -18,9 +20,21 @@ watch(open, (v) => {
 onBeforeUnmount(() => clearInterval(timer));
 
 const label = computed(() => ENTRANCES.find((a) => a.value === (model.value || ""))?.label || "Tanpa");
-const dur = computed(() => `${Math.min(2, Math.max(0.5, Number(props.dur) || 1))}s`);
+const dur = computed(() => `${Math.min(2, Math.max(0.5, Number(durModel.value) || 1))}s`);
 const cls = (v) => (v && /^[A-Za-z]{2,32}$/.test(v) ? ["animate__animated", `animate__${v}`] : []);
-function pick(v) { model.value = v; open.value = false; }
+// Nilai yang dianggap "belum diubah user": kosong, 0, atau sama dengan bawaan animasi sebelumnya / bawaan umum.
+const untouchedDur = (d, prev) => !Number(d) || [1, 1.4, animDurDefault(prev)].includes(Number(d));
+function pick(v) {
+  const prev = model.value || "";
+  model.value = v;
+  if (v) {
+    if (untouchedDur(durModel.value, prev)) durModel.value = animDurDefault(v);
+    if (!Number(delayModel.value)) delayModel.value = ANIM_START_DEFAULT; // delay yang sudah diatur user tidak ditimpa
+  }
+  open.value = false;
+  // langsung putar di halaman supaya hasilnya terlihat saat itu juga
+  if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("pm-anim-picked"));
+}
 </script>
 
 <template>

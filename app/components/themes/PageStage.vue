@@ -232,7 +232,7 @@ const boxStyle = (el) => {
   return {
     boxSizing: "border-box",
     marginTop: `${el.mt || 0}px`,
-    padding: `${Math.max(0, Number(el.pad) || 0)}px`,
+    padding: Number(el.tail) > 0 ? `${Math.max(0, Number(el.pad) || 0)}px ${Math.max(0, Number(el.pad) || 0)}px ${Math.max(0, Number(el.pad) || 0) + Number(el.tail)}px` : `${Math.max(0, Number(el.pad) || 0)}px`, // tail = ruang bekas elemen terakhir yang dihapus (lihat utils/hold-space.js)
     border: bwLine ? `${bwLine}px solid ${el.color || "#c9a24d"}` : "none",
     borderRadius: `${Math.max(0, Number(el.radius) || 0)}px`,
     background: a > 0 ? hexA(el.fill || "#000000", a) : "transparent",
@@ -260,6 +260,7 @@ function radius(el, extra = 0) {
   const w = (Number(el.w) || 190) + extra;
   if (el.shape === "arch") return `${w / 2}px ${w / 2}px 0 0`;
   if (el.shape === "rect") return "10px";
+  if (el.shape === "square") return "0";
   return "50%";
 }
 function imgBox(el) {
@@ -421,7 +422,7 @@ const showBtn = (el) => props.editable || el.action === "next" || el.action === 
 
     <!-- LAYER 3 (paling depan): teks, foto, tombol -->
     <div class="ps-flow" :style="flowStyle">
-      <div ref="innerEl" class="ps-inner">
+      <div ref="innerEl" class="ps-inner" :style="Number(page.tail) > 0 ? { paddingBottom: `${Number(page.tail)}px` } : null"> <!-- tail = ruang bekas elemen terakhir yang dihapus (hold-space.js) -->
         <template v-for="b in blocks" :key="b.box ? b.box.id : b.els[0].id">
          <div v-if="blockShown(b)" :class="b.box ? ['ps-kotak', { editable }] : 'ps-grp'" :data-eid="b.box ? b.box.id : null" :data-etype="b.box ? 'box' : null" :style="b.box ? { ...boxStyle(b.box), ...gridStyle(b) } : null" @click="onBoxTap(b, $event)">
           <template v-for="el in b.els" :key="el.id">

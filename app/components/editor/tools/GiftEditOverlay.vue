@@ -3,7 +3,7 @@
 // Edit KARTU GIFT langsung di halaman — tiap bagian kartu = elemen sendiri (seperti elemen lain):
 //   bank · nomor · atas nama (teks) · logo (foto) · chip  → ketuk = terpilih, bingkai + tombol ✥, bisa DIGESER & DIPUTAR sendiri-sendiri, alat edit sesuai jenisnya
 //   TEKS diedit seperti teks di halaman lain (alat Teks → ketik langsung di halaman); LOGO seperti foto di halaman lain (Ganti · Crop · Bentuk · Ukuran)
-//   ketuk bagian kartu lain (latar) → kartu terpilih: Rekening · Logo · Gaya · Animasi
+//   ketuk bagian kartu lain (latar) → kartu terpilih: Logo · Gaya · Animasi
 // Pindah bagian cukup dengan mengetuk bagian lain di halaman. Posisi & putaran tiap bagian disimpan di el.parts[bagian] = { dx, dy, rot }.
 // Modal hanya untuk Media & Crop. Semua langsung ke data (simpan otomatis).
 import { ref, computed, watch, onMounted, onBeforeUnmount } from "vue";

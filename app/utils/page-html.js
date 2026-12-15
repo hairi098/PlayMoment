@@ -114,7 +114,7 @@ export function elementsToHtml(page) {
     } else if (el.type === "image") {
       const w = Number(el.w) || 190;
       const h = el.shape === "circle" ? w : Number(el.h) || 250;
-      const radius = el.shape === "arch" ? `${w / 2}px ${w / 2}px 0 0` : el.shape === "rect" ? "10px" : "50%";
+      const radius = el.shape === "arch" ? `${w / 2}px ${w / 2}px 0 0` : el.shape === "rect" ? "10px" : el.shape === "square" ? "0" : "50%";
       const src = el.bind ? `{{${el.bind}}}` : el.src || "";
       out.push(
         `<div style="margin:${mt}px auto 0;width:${w}px;height:${h}px;border-radius:${radius};overflow:hidden">` +

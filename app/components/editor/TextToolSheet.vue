@@ -108,7 +108,7 @@ const mt = computed({
 
       <!-- ANIMASI -->
       <template v-else-if="tool === 'anim'">
-        <AnimPicker v-model="draft.anim" :dur="Number(draft.dur) || 1" />
+        <AnimPicker v-model="draft.anim" v-model:delay="draft.delay" v-model:dur="draft.dur" />
         <div class="ts-two">
           <label class="ts-field">
             <span class="ts-lbl">Mulai setelah (detik)</span>

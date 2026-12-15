@@ -514,7 +514,7 @@ const {
 } = useKirimUndangan();
 
 function goBack() {
-  router.push(`/edit-undangan/${editorId.value}`);
+  router.replace(`/edit-undangan/${editorId.value}`);
 }
 
 // ── Modal Impor

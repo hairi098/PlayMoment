@@ -32,7 +32,7 @@ const src = computed(() => (bindImg.value ? String(props.data[bindImg.value] ?? 
 const photo = computed(() => safeUrl(src.value));
 function clearPhoto() { if (bindImg.value) props.data[bindImg.value] = ""; else props.el.src = ""; }
 const look = computed({ get: () => props.el.look || "", set: (v) => { props.el.look = v; } });
-const baseFrame = computed(() => (props.el.shape === "arch" ? "arch" : props.el.shape === "rect" ? "rect" : "oval"));
+const baseFrame = computed(() => (props.el.shape === "arch" ? "arch" : props.el.shape === "rect" || props.el.shape === "square" ? "rect" : "oval"));
 const shape = computed({ get: () => props.el.shape || "oval", set: (v) => { props.el.shape = v; } });
 const frameGold = computed({ get: () => (props.el.frame || "ornate") === "ornate", set: (v) => { props.el.frame = v ? "ornate" : "none"; } });
 const w = computed({ get: () => Number(props.el.w) || 190, set: (v) => { props.el.w = clamp(v, 60, 300, 190); } });
@@ -42,7 +42,7 @@ const previewFrame = computed(() => (look.value ? { preset: "single", frame: loo
 const previewShape = computed(() => {
   const r = shape.value === "circle" ? 1 : w.value / h.value;
   if (look.value) return { aspectRatio: String(r) };
-  return { aspectRatio: String(r), borderRadius: shape.value === "arch" ? "999px 999px 0 0" : shape.value === "rect" ? "10px" : "50%" };
+  return { aspectRatio: String(r), borderRadius: shape.value === "arch" ? "999px 999px 0 0" : shape.value === "rect" ? "10px" : shape.value === "square" ? "0" : "50%" };
 });
 </script>
 

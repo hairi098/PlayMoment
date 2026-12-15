@@ -14,6 +14,7 @@ import { PAGE_STAGE, PAGE_FONT_URL, galleryN, galleryCount, galleryFreeRects, fr
 import { isCurved } from "~/utils/text-fx";
 import { templatesFor, plainPage, effectiveLayout } from "~/utils/section-templates";
 import PageStage from "~/components/themes/PageStage.vue";
+import { holdSpace } from "~/utils/hold-space";
 import InlineTextOverlay from "~/components/editor/InlineTextOverlay.vue";
 import ElementToolOverlay from "~/components/editor/ElementToolOverlay.vue";
 import GalleryToolOverlay from "~/components/editor/GalleryToolOverlay.vue";
@@ -376,9 +377,10 @@ function delEl(id) {
   if (gedit.value?.id === id) gedit.value = null;
   if (sel.value === id) sel.value = "";
   if (editor.value?.modalOpen) editor.value.modalOpen = false;
+  const release = holdSpace(pg, [id]); // elemen lain tidak boleh bergeser (utils/hold-space.js)
   pg.elements = pg.elements.filter((e) => e.id !== id);
   clearTimeout(snackT);
-  snack.value = { text: `${nm} dihapus`, undo: () => { if (!pg.elements.some((e) => e.id === id)) pg.elements.splice(Math.min(at, pg.elements.length), 0, gone); snack.value = null; } };
+  snack.value = { text: `${nm} dihapus`, undo: () => { if (!pg.elements.some((e) => e.id === id)) { pg.elements.splice(Math.min(at, pg.elements.length), 0, gone); release(); } snack.value = null; } };
   snackT = setTimeout(() => { snack.value = null; }, 5000);
 }
 function delText() { delEl(tedit.value); }

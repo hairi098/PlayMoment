@@ -1,11 +1,14 @@
 <script setup>
 // components/editor/tools/RsvpEditOverlay.vue
 // Edit RSVP langsung di halaman: bar alat Teks · Tampilan · Opsi · (desainer: Warna) · Animasi.
+// Isian teks (keyboard) dibuka di MODAL (RsvpTextModal): ketuk "Teks" / "Ubah teks" → modal. Tidak ada teks yang diketik langsung di halaman / bar alat,
+// jadi keyboard tidak menutup halaman yang sedang diedit.
 // Sebelum selesai / pindah: teks tombol kosong → "Kirim RSVP"; mode "tombol dulu" tanpa teks pembuka → "Konfirmasi Kehadiran".
 import { ref, computed, watch, onBeforeUnmount } from "vue";
 import { PAGE_STAGE } from "~/utils/page-defaults";
 import ElementEditShell from "~/components/editor/tools/ElementEditShell.vue";
 import RsvpToolSheet from "~/components/editor/tools/RsvpToolSheet.vue";
+import RsvpTextModal from "~/components/editor/RsvpTextModal.vue";
 
 const props = defineProps({
   page: { type: Object, required: true },
@@ -19,7 +22,8 @@ const emit = defineEmits(["close", "edit", "delete", "duplicate"]);
 const tool = ref("");
 const picked = ref(true);
 watch(() => props.el, (_n, old) => { finish(old); tool.value = ""; });
-watch(tool, (v) => { if (v) picked.value = true; });
+const textOpen = ref(false);
+watch(tool, (v) => { if (v) picked.value = true; if (v === "teks") textOpen.value = true; }); // pilih "Teks" → langsung modal isian
 
 function finish(e = props.el) {
   if (!e) return;
@@ -36,7 +40,8 @@ const tick = computed(() => `${tool.value}`);
   <ElementEditShell v-model:picked="picked" name="RSVP" :page="page" :el="el" :data="data" :designer="designer" :stage-height="stageHeight" :tick="tick"
     @close="emit('close')" @edit="(id, part) => emit('edit', id, part)" @delete="emit('delete')" @duplicate="emit('duplicate')" @deselect="deselect" @done="done">
     <template #sheet>
-      <RsvpToolSheet v-model:tool="tool" :el="el" :designer="designer" />
+      <RsvpToolSheet v-model:tool="tool" :el="el" :designer="designer" @text="textOpen = true" />
     </template>
+    <RsvpTextModal v-model:open="textOpen" :el="el" />
   </ElementEditShell>
 </template>

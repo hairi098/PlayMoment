@@ -30,7 +30,7 @@
     </Transition>
     <!-- ══ TOPBAR ══ -->
     <header class="ep-topbar">
-      <button class="ep-back-btn" @click="$router.back()">
+      <button class="ep-back-btn" @click="goBackToUndangan">
         <svg
           width="22"
           height="22"
@@ -4641,6 +4641,12 @@ watch(musikOpen, (v) => {
   if (_previewAudio) { _previewAudio.pause(); _previewAudio = null; }
   playingUrl.value = "";
 });
+
+// Tombol panah kembali: selalu ke halaman daftar undangan (bukan history sebelumnya)
+function goBackToUndangan() {
+  const isAdmin = accountStore.currentUser?.role === "admin";
+  router.replace(isAdmin ? "/admin/undangan" : "/undangan");
+}
 
 function goToKirim() {
   router.push(`/edit-undangan/${store.editorId}/kirim`);
