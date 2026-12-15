@@ -15,3 +15,18 @@ export function getEditorType(temaSlug) {
 export function isPageTheme(temaSlug) {
   return getEditorType(temaSlug) === "page";
 }
+
+// Fitur yang dibedakan per tipe editor (Editor 1 = "visual"/"scroll", Editor 2 = "page").
+//  - animAutoDefaults : memilih animasi otomatis mengisi "Mulai" & "Lama" bawaan yang profesional
+//  - fullTextEditor   : ketuk teks → editor desain LENGKAP (font, warna, efek, animasi, dst). Mati = form isi teks sederhana
+//  - animLiveApply    : animasi di panel teks (HP) langsung diterapkan ke elemen saat dipilih
+// Mau menyalakan fitur di editor lain? Cukup ubah true/false di sini.
+export const EDITOR_FEATURES = {
+  page: { fullTextEditor: true, animAutoDefaults: true, animLiveApply: true },
+  visual: { fullTextEditor: false, animAutoDefaults: false, animLiveApply: false },
+  scroll: { fullTextEditor: false, animAutoDefaults: false, animLiveApply: false }
+};
+
+export function editorFeatures(temaSlug) {
+  return EDITOR_FEATURES[getEditorType(temaSlug)] || EDITOR_FEATURES.scroll;
+}

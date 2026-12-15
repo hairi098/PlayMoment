@@ -2228,7 +2228,7 @@ function togglePanel() {
 .pe-edit { height: 34px; min-width: 58px; padding: 0 12px; border-radius: 8px; background: #cbd1d9; color: #1a2e45; font-size: 14px; flex-shrink: 0; }
 .pe-edit.on { box-shadow: 0 0 0 2px #aab3be; }
 
-.pe-open { background: #f4f4f5; padding: 12px 0 14px;  }
+.pe-open { background: #f4f4f5; padding: 12px 0 14px; margin-top: -4px; }
 .pe-toolbar { display: flex; align-items: center; gap: 8px; margin: 0 12px 12px; }
 .pe-ico { width: 38px; height: 38px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #cbd5e1; border-radius: 10px; color: #1a2e45; background: #fff; flex-shrink: 0; cursor: pointer; font-size: 18px; }
 .pe-ico.on { background: #e6f4f1; border-color: #7ecec4; color: #1a2e45; }

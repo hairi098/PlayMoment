@@ -6,6 +6,7 @@
 import { holdSpace } from "~/utils/hold-space";
 import { ref, reactive, computed, watch, nextTick, onMounted, onBeforeUnmount } from "vue";
 import { useUndanganStore } from "~/stores/useUndanganStore";
+import { editorFeatures } from "~/config/editor-types";
 import MediaPicker from "~/components/editor/MediaPicker.vue";
 import PhotoCropModal from "~/components/editor/PhotoCropModal.vue";
 import ColorField from "~/components/editor/ColorField.vue";
@@ -37,6 +38,7 @@ const props = defineProps({
   centerRsvp: { type: Boolean, default: false } // true = di HP pengaturan RSVP memakai modal melayang di tengah (tidak menempel ke bawah); elemen lain tetap seperti semula
 });
 const store = useUndanganStore();
+const animLive = computed(() => editorFeatures(store.temaSlug).animLiveApply); // animasi langsung diterapkan (hanya tipe editor yang menyalakannya)
 const page = computed(() => props.page);
 
 // operasi elemen langsung pada halaman ini
@@ -673,7 +675,7 @@ let liveSnap = null; // { id, patch } = gaya elemen sebelum diedit (untuk dibata
 let liveSig = "";
 let committed = false;
 const liveText = () => (editLocked.value || editBound.value ? {} : { text: draft.text });
-const livePatch = () => ({ ...(isBtnText.value ? { bg: draft.bg } : {}), ...liveText(), font: draft.font, size: clamp(draft.size, 8, 120, 16), color: draft.color, bold: draft.bold, italic: draft.italic, align: draft.align, ...fxPatch(), ...(props.designer ? { mt: clamp(draft.mt, 0, 300, 0) } : {}) });
+const livePatch = () => ({ ...(isBtnText.value ? { bg: draft.bg } : {}), ...liveText(), font: draft.font, size: clamp(draft.size, 8, 120, 16), color: draft.color, bold: draft.bold, italic: draft.italic, align: draft.align, ...(animLive.value ? { anim: draft.anim, delay: clamp(draft.delay, 0, 10, 0), dur: clamp(draft.dur, 0.2, 5, 1) } : {}), ...fxPatch(), ...(props.designer ? { mt: clamp(draft.mt, 0, 300, 0) } : {}) });
 watch(() => (modalOpen.value && liveSnap ? JSON.stringify(livePatch()) + "|" + (editBound.value ? draft.text : "") : ""), (sig) => {
   if (!sig || !liveSnap || sig === liveSig) return;
   liveSig = sig;

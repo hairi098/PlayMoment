@@ -12,6 +12,7 @@ import SectionQuotes from "./SectionQuotes.vue";
 import { playEffect, playTyping, soundPick } from "~/utils/sound-presets";
 import TextStyleEditor from "~/components/editor/TextStyleEditor.vue";
 import PageBgSlides from "~/components/themes/PageBgSlides.vue";
+import { editorFeatures } from "~/config/editor-types";
 
 // Font untuk layout "Elegan Terbuka" (Great Vibes, Cormorant Garamond, Work Sans) — sama dengan editor Tambah Halaman
 useHead({ link: [{ rel: "stylesheet", href: PAGE_FONT_URL }] });
@@ -1308,8 +1309,9 @@ const vEdit = {
       const text = (el.innerText || "").replace(/\u00a0/g, " ").trim();
       const linkSpec = el.getAttribute("data-link-spec");
       const canRemove = typeof spec === "string" && !el.hasAttribute("data-nodelete");
-      // Teks biasa → editor lengkap (font, warna, bold, animasi, dst). Teks dengan link (mis. Instagram) tetap memakai form lama.
-      if (!linkSpec && typeof spec === "string" && textEd.value) {
+      // Editor lengkap (font, warna, bold, animasi, dst) hanya untuk tipe editor yang menyalakannya (config/editor-types.js).
+      // Tema 1 = template tetap → cukup form isi teks sederhana (sama seperti teks bertautan, mis. Instagram).
+      if (!linkSpec && typeof spec === "string" && textEd.value && editorFeatures(store.temaSlug).fullTextEditor) {
         textEd.value.open({
           spec,
           dom: el,

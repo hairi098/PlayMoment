@@ -172,8 +172,8 @@
         <p class="ve-hint">
           {{
             vePage === "cover"
-              ? "Ketuk teks di cover untuk langsung mengubahnya."
-              : "Ketuk objek untuk membuka isinya, lalu ketuk teks atau foto di dalamnya untuk mengubah. Objek pudar = section nonaktif."
+              ? "Ketuk teks atau foto di cover untuk mengubahnya."
+              : "Ketuk bagian yang ingin diisi, lalu ketuk teks atau foto di dalamnya. Bagian yang pudar sedang dinonaktifkan."
           }}
         </p>
         <div class="ve-phone">
@@ -1731,15 +1731,24 @@
     >
       <template #body>
         <div class="modal-body-pad">
+          <p class="fe-help">Ubah teksnya lalu ketuk <b>Simpan</b>. Hasilnya langsung tampil di undanganmu.</p>
           <label v-if="activeField?._link" class="modal-field-label">Label / teks tombol</label>
           <textarea
             v-if="activeField"
+            ref="fieldInputEl"
             class="modal-textarea"
             v-model="fieldValue"
             :rows="activeField.rows || 3"
             :placeholder="activeField.placeholder || activeField.label"
-            autofocus
+            :enterkeyhint="(activeField.rows || 3) <= 2 ? 'done' : 'enter'"
+            @keydown.enter.exact="onFieldEnter"
+            @keydown.ctrl.enter.prevent="saveFieldValue"
+            @keydown.meta.enter.prevent="saveFieldValue"
           ></textarea>
+          <div v-if="activeField" class="fe-meta">
+            <span>{{ String(fieldValue || "").length }} karakter</span>
+            <button v-if="fieldEdited" type="button" class="fe-reset" @click="fieldValue = fieldOrig">↺ Kembalikan teks awal</button>
+          </div>
           <div v-if="activeField?._link" class="modal-field-group" style="margin-top: 12px">
             <label class="modal-field-label">{{ activeField._link.label }}</label>
             <input
@@ -2815,6 +2824,20 @@ const activeSec = ref(null);
 const activeField = ref(null);
 const fieldValue = ref("");
 const linkValue = ref("");
+// Form edit teks: fokus otomatis, "Kembalikan teks awal", Enter = simpan (teks 1 baris)
+const fieldInputEl = ref(null);
+const fieldOrig = ref("");
+const fieldEdited = computed(() => String(fieldValue.value ?? "") !== String(fieldOrig.value ?? ""));
+watch(fieldEditOpen, (o) => {
+  if (!o) return;
+  fieldOrig.value = String(fieldValue.value ?? "");
+  nextTick(() => setTimeout(() => { const el = fieldInputEl.value; if (el) { el.focus(); el.select?.(); } }, 120));
+});
+function onFieldEnter(e) {
+  if ((activeField.value?.rows || 3) > 2) return; // teks panjang: Enter = baris baru
+  e.preventDefault();
+  saveFieldValue();
+}
 
 // ── Drag & drop urutan section (pointer events → jalan di HP & desktop, sama seperti daftar halaman).
 // Sentuh & geser ikon panah; urutan berubah saat dilepas dan langsung ikut ke menu preview.
@@ -6077,6 +6100,10 @@ async function simpanPengaturan() {
   border-radius: 0 !important;
   box-shadow: none !important;
 }
+.fe-help { margin: 0 0 10px; font-size: 13px; color: #64748b; line-height: 1.45; }
+.fe-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; font-size: 12px; color: #94a3b8; min-height: 20px; }
+.fe-reset { border: none; background: none; padding: 4px 2px; font-size: 12.5px; font-weight: 600; color: #0f766e; cursor: pointer; }
+.fe-reset:active { opacity: 0.7; }
 .modal-textarea {
   width: 100%;
   border: 1.5px solid #e2e8f0;

@@ -4,6 +4,12 @@
 // (animate.css) untuk tiap animasi. Ketuk salah satu = langsung terpilih & modal tertutup.
 import { ref, computed, watch, onBeforeUnmount } from "vue";
 import { ENTRANCES, ANIM_START_DEFAULT, animDurDefault } from "~/utils/page-defaults";
+import { useUndanganStore } from "~/stores/useUndanganStore";
+import { editorFeatures } from "~/config/editor-types";
+
+const store = useUndanganStore();
+// Isi otomatis Mulai & Lama hanya untuk tipe editor yang menyalakannya (lihat config/editor-types.js)
+const autoDefaults = computed(() => editorFeatures(store.temaSlug).animAutoDefaults);
 
 const model = defineModel({ type: String, default: "" });
 // Mulai (delay) & Lama (dur) ikut diisi otomatis dengan nilai profesional saat animasi dipilih.
@@ -27,13 +33,13 @@ const untouchedDur = (d, prev) => !Number(d) || [1, 1.4, animDurDefault(prev)].i
 function pick(v) {
   const prev = model.value || "";
   model.value = v;
-  if (v) {
+  if (v && autoDefaults.value) {
     if (untouchedDur(durModel.value, prev)) durModel.value = animDurDefault(v);
     if (!Number(delayModel.value)) delayModel.value = ANIM_START_DEFAULT; // delay yang sudah diatur user tidak ditimpa
   }
   open.value = false;
   // langsung putar di halaman supaya hasilnya terlihat saat itu juga
-  if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("pm-anim-picked"));
+  if (autoDefaults.value && typeof window !== "undefined") window.dispatchEvent(new CustomEvent("pm-anim-picked"));
 }
 </script>
 
