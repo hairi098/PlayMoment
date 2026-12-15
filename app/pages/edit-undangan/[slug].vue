@@ -8561,12 +8561,8 @@ async function simpanPengaturan() {
 
 <!-- FIX DARK MODE: tidak scoped, biar berlaku ke :root/html juga -->
 <style>
-/* mode edit elemen (HP): header atas mengecil supaya ruang halaman lebih besar */
 /* zoom bawaan browser dikunci di editor: topbar sticky & bottom nav fixed tidak ikut ter-zoom → jangan sampai bergeser */
 html.pe-nozoom, html.pe-nozoom body { touch-action: pan-x pan-y; }
-html.pe-editing .ep-topbar { padding: 3px 12px; gap: 6px; transition: padding .2s ease; }
-html.pe-editing .ep-topbar-title { font-size: 12px; }
-html.pe-editing .ep-back-btn svg, html.pe-editing .ep-share-btn svg { width: 18px; height: 18px; }
 :root {
   color-scheme: light only;
 }

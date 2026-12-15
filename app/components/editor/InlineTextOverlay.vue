@@ -32,7 +32,7 @@ useBackClose(computed(() => true), () => emit("close"));
 const layoutAction = inject("pageLayoutAction", null); // tombol "Layout" di bar atas (tetap ada di mode edit)
 const bgAction = inject("pageBgAction", null); // diberikan SectionTemplate (cover): tombol "Background" di bar atas
 const modalHead = inject("pageModalHead", null); // header modal Tema 1 (dari SectionTemplate); null = tidak ada
-const headH = computed(() => (modalHead?.value ? 44 : 0));
+const headH = computed(() => 0); // header sekarang di luar kanvas (menempel penuh), jadi tidak mengurangi tinggi kanvas
 
 // ── ruang yang tersedia di atas keyboard ──
 const vv = ref({ top: 0, height: 0 });
@@ -127,10 +127,10 @@ const handleTick = computed(() => `${props.el.text}|${props.el.size}|${props.el.
         </span>
       </div>
 
+      <ModalHeadBar v-if="modalHead" :head="modalHead" flat /> <!-- header menempel penuh ke kiri-kanan layar, tidak ikut zoom -->
       <div ref="canvasBox" class="tx-canvas">
-        <div class="tx-col" :class="{ hd: modalHead }" :style="{ width: PAGE_STAGE.width * scale + 'px' }">
-        <ModalHeadBar v-if="modalHead" :head="modalHead" />
-        <div class="tx-stagewrap" :class="{ hd: modalHead }" :style="{ width: PAGE_STAGE.width * scale + 'px', height: pageH * scale + 'px', touchAction: typing ? undefined : 'none', background: modalHead?.body }">
+        <div class="tx-col" :style="{ width: PAGE_STAGE.width * scale + 'px' }">
+        <div class="tx-stagewrap" :style="{ width: PAGE_STAGE.width * scale + 'px', height: pageH * scale + 'px', touchAction: typing ? undefined : 'none', background: modalHead?.body }">
           <div class="tx-clip"><PageStage :page="page" :scale="scale" :height="stageHeight" :data="data" :designer="designer" editable still active :inline="picked ? el.id : ''" :typing="typing && picked" @inline-activate="startTyping" @edit="onStageEdit" @measure="mT = $event" /></div>
           <ElementHandles v-if="picked" :id="el.id" :el="el" :transform="!typing" :scale="scale" :tick="handleTick" :body-drag="!typing" :any-drag="!typing" @select="(id) => emit('edit', id)" @move="onMove" @duplicate="emit('duplicate')" @delete="emit('delete')" />
         </div>

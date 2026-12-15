@@ -24,7 +24,7 @@ import PhotoCropModal from "~/components/editor/PhotoCropModal.vue";
 import ModalHeadBar from "~/components/editor/ModalHeadBar.vue";
 
 const modalHead = inject("pageModalHead", null); // header modal Tema 1 (dari SectionTemplate); null = tidak ada
-const headH = computed(() => (modalHead?.value ? 44 : 0));
+const headH = computed(() => 0); // header sekarang di luar kanvas (menempel penuh), jadi tidak mengurangi tinggi kanvas
 
 const props = defineProps({
   page: { type: Object, required: true },
@@ -266,10 +266,10 @@ useTapOutside(canvasBox, deselect, { ignore: props.designer ? ".ps-layer" : "" }
         </span>
       </div>
 
+      <ModalHeadBar v-if="modalHead" :head="modalHead" flat /> <!-- header menempel penuh ke kiri-kanan layar, tidak ikut zoom -->
       <div ref="canvasBox" class="go-canvas">
-        <div class="go-col" :class="{ hd: modalHead }" :style="{ width: PAGE_STAGE.width * scale + 'px' }">
-        <ModalHeadBar v-if="modalHead" :head="modalHead" />
-        <div class="go-stagewrap" :class="{ hd: modalHead }" :style="{ width: PAGE_STAGE.width * scale + 'px', height: pageH * scale + 'px', background: modalHead?.body }">
+        <div class="go-col" :style="{ width: PAGE_STAGE.width * scale + 'px' }">
+        <div class="go-stagewrap" :style="{ width: PAGE_STAGE.width * scale + 'px', height: pageH * scale + 'px', background: modalHead?.body }">
           <div class="go-clip">
             <PageStage :page="page" :scale="scale" :height="stageHeight" :data="data" :designer="designer" editable still active :arrange="picked ? arrange : null"
               @edit="onStageEdit" @edit-slot="onSlot" @gallery-rects="onRects" @gallery-crop="onCrop" @gallery-cropmode="onCropOpen" @measure="mT = $event" />

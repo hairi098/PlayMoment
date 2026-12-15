@@ -7,7 +7,7 @@ import { ref, computed } from "vue";
 import { useUndanganStore } from "~/stores/useUndanganStore";
 import ModalHeadOverlay from "~/components/editor/ModalHeadOverlay.vue";
 
-const props = defineProps({ head: { type: Object, required: true } });
+const props = defineProps({ head: { type: Object, required: true }, flat: { type: Boolean, default: false } }); // flat = menempel penuh ke dinding layar (tanpa lengkung)
 const store = useUndanganStore();
 const open = ref(false);
 // gaya judul tersimpan (font, warna, tebal, miring) ikut terlihat di sini
@@ -21,7 +21,7 @@ const titleStyle = computed(() => ({
 </script>
 
 <template>
-  <button type="button" class="mhb" :style="{ background: head.bg, color: head.color }" aria-label="Edit judul & warna header" @click.stop="open = true">
+  <button type="button" class="mhb" :class="{ flat }" :style="{ background: head.bg, color: head.color }" aria-label="Edit judul & warna header" @click.stop="open = true">
     <span class="mhb-t" :style="titleStyle">{{ head.title }}</span>
     <span class="mhb-ed" aria-hidden="true">✎</span>
   </button>
@@ -30,6 +30,7 @@ const titleStyle = computed(() => ({
 
 <style scoped>
 .mhb { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; height: 44px; padding: 0 14px; border: 0; border-radius: 16px 16px 0 0; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.mhb.flat { border-radius: 0; flex: 0 0 auto; }
 .mhb-t { min-width: 0; font-size: 15px; font-weight: 800; letter-spacing: .3px; color: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mhb-ed { flex: 0 0 auto; width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 900; color: #fff; background: rgba(0, 0, 0, .25); border: 1.5px solid rgba(255, 255, 255, .5); }
 </style>
