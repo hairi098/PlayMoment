@@ -531,5 +531,5 @@ const showBtn = (el) => props.editable || el.action === "next" || el.action === 
 .ps-stage .animate__zoomIn { animation-name: ps-in-zoom; }
 .ps-stage .animate__fadeIn, .ps-stage .animate__fadeInLeft, .ps-stage .animate__fadeInRight, .ps-stage .animate__fadeInDown, .ps-stage .animate__fadeInUp, .ps-stage .animate__zoomIn { animation-timing-function: cubic-bezier(0.22, 0.61, 0.36, 1); }
 @media (prefers-reduced-motion: reduce) { .ps-stage * { animation: none !important; } }
-.ps-stage.still, .ps-stage.still * { animation: none !important; }
+.ps-stage.still, .ps-stage.still *:not(.pm-play):not(.pm-play *) { animation: none !important; } /* .pm-play = elemen yang animasinya sedang dipratinjau (lihat utils/anim-replay.js) */
 </style>

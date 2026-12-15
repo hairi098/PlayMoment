@@ -38,8 +38,8 @@ function pick(v) {
     if (!Number(delayModel.value)) delayModel.value = ANIM_START_DEFAULT; // delay yang sudah diatur user tidak ditimpa
   }
   open.value = false;
-  // langsung putar di halaman supaya hasilnya terlihat saat itu juga
-  if (autoDefaults.value && typeof window !== "undefined") window.dispatchEvent(new CustomEvent("pm-anim-picked"));
+  // langsung putar di halaman supaya hasilnya terlihat saat itu juga (Editor 1 & 2, semua tipe editor)
+  if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("pm-anim-picked"));
 }
 </script>
 

@@ -1424,6 +1424,7 @@ const layoutOpen = ref(false);
 // dipakai bottom nav editor mobile → buka pemilih layout "Tambah Halaman"
 // menu "Tambah" di nav bawah (HP): Halaman baru · Teks · Foto · Tombol · Peta · Countdown · RSVP · Kartu Gift · Rekening & Alamat
 const addMenu = ref(false);
+const soonOpen = ref(false); // modal "Elemen lainnya" (segera hadir)
 function pickAdd(what) {
   addMenu.value = false;
   if (what === "page") { layoutOpen.value = true; return; }
@@ -1595,12 +1596,31 @@ function togglePanel() {
             <button type="button" role="menuitem" @click="pickAdd(addCountdown)"><UIcon name="i-lucide-timer" /><span>Countdown</span></button>
             <button type="button" role="menuitem" @click="pickAdd(addRsvpOnce)"><UIcon name="i-lucide-mail-check" /><span>RSVP</span></button>
             <button type="button" role="menuitem" @click="addMenu = false; giftOpen = true"><UIcon name="i-lucide-gift" /><span>Gift</span></button>
-            <button type="button" role="menuitem" @click="pickAdd(addBox)"><UIcon name="i-lucide-square-dashed" /><span>Kotak</span></button>
+            <button type="button" role="menuitem" @click="addMenu = false; soonOpen = true"><UIcon name="i-lucide-layout-grid" /><span>Elemen lainnya</span></button>
           </div>
         </div>
       </Transition>
     </Teleport>
 
+    <UModal
+      v-model:open="soonOpen"
+      title="Elemen lainnya"
+      :ui="{
+        overlay: '!z-[100040]',
+        content: '!z-[100041] w-[calc(100vw-24px)] max-w-[380px] mx-auto my-auto rounded-2xl !bg-white !text-slate-900 ring-1 ring-slate-200',
+        title: '!text-[#1a2e45] dark:!text-[#1a2e45]',
+        body: '!p-4'
+      }"
+    >
+      <template #body>
+        <div style="text-align:center;padding:8px 4px 4px">
+          <div style="font-size:40px;line-height:1">🚧</div>
+          <p style="margin:10px 0 4px;font-size:16px;font-weight:700;color:#1a2e45">Segera hadir</p>
+          <p style="margin:0 0 14px;font-size:13px;color:#64748b">Elemen lainnya sedang kami siapkan. Nantikan ya!</p>
+          <button type="button" style="width:100%;min-height:44px;border-radius:12px;background:#0f766e;color:#fff;font-weight:700;font-size:14px" @click="soonOpen = false">Oke, mengerti</button>
+        </div>
+      </template>
+    </UModal>
     <GiftTypePicker v-model:open="giftOpen" :data="store.undangan" @select="pickGift" />
     <Teleport to="body">
       <Transition name="pe-addm">

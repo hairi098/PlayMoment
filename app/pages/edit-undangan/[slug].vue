@@ -242,7 +242,7 @@
           Pakai tampilan daftar
         </button>
       </div>
-      <div v-else-if="isVisualType && !isPageType" class="ve-list-head">
+      <div v-else-if="isVisualType && !isPageType && visualModeOn" class="ve-list-head">
         <button type="button" class="ve-btn" @click="veListMode = false">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7" /></svg>
           Kembali ke tampilan visual
@@ -298,44 +298,35 @@
         <div class="ep-acc-body" v-if="activeSec">
           <!-- Tema 1: Cover tampil langsung sebagai visual (ketuk teks/foto di cover untuk mengubah) -->
           <div v-if="isVisualType && activeSec.key === 'opening'" class="ep-cover-body">
-            <p class="ve-hint">Ketuk teks di cover untuk langsung mengubahnya.</p>
-            <div class="ve-phone">
-              <ClientOnly>
-                <Tema1
-                  v-if="!pageLoading"
-                  edit-mode
-                  edit-page="cover"
-                  @edit="onVisualEdit"
-                  @edit-image="onVisualEditImage"
-                  @edit-text="onVisualEditText"
-                  @save="persistEditorSnapshot"
-                />
-              </ClientOnly>
+            <!-- Toolbar di atas kartu (pola yang sama dengan editor Tema 2): judul halaman + tombol background -->
+            <div class="ep-cover-bar">
+              <span class="ep-cover-ttl"><UIcon name="i-lucide-image" /> Cover</span>
+              <div class="ep-cover-acts">
+                <button type="button" class="ep-cover-bg" aria-label="Pilih layout cover" @click="pickVeLayout">
+                  <UIcon name="i-lucide-layout-template" /><span>Layout</span>
+                </button>
+                <button type="button" class="ep-cover-bg" aria-label="Ganti background cover" @click="bgcOpen = true">
+                  <UIcon name="i-lucide-palette" /><span>Background</span>
+                </button>
+              </div>
+            </div>
+            <div class="ve-cover-card">
+              <SectionTemplate section="opening" editable hide-reset @bg="bgcOpen = true" @layout="pickVeLayout" />
             </div>
           </div>
           <!-- Tema 1: tampilkan isi modal langsung (semua elemen bisa diklik, editor lengkap), bukan form per kolom -->
           <div v-else-if="isVisualType && TPL_SECTIONS.includes(activeSec.key)" class="ep-tpl-body">
-            <!-- Judul modal: cukup input judul saja -->
-            <input
-              class="ep-tpl-name"
-              :value="modalTitleInput(activeSec.key)"
-              maxlength="40"
-              placeholder="Judul modal"
-              aria-label="Judul modal"
-              @input="setModalTitle(activeSec.key, $event.target.value)"
-            />
-            <!-- Pilih layout (template halaman) untuk section ini -->
-            <LayoutPicker
-              :key="`lp-${activeSec.key}`"
-              :options="[]"
-              :templates="templatesFor(activeSec.key)"
-              :model-value="secLayout(activeSec.key)"
-              :section="activeSec.key"
-              @update:model-value="setSecLayout(activeSec.key, $event)"
-            />
-            <!-- Quotes tampil paling atas isi Mempelai (visual saja, ketuk untuk mengubah) -->
-            <SectionQuotes v-if="activeSec.key === 'mempelai'" editable @edit="onQuotesEditList" />
-            <SectionTemplate :key="activeSec.key" :section="activeSec.key" editable />
+            <!-- Toolbar halaman: tombol Layout langsung di sini (sama seperti Cover), tidak perlu lewat Tambah → Layout -->
+            <div v-if="veLayoutKey" class="ep-cover-bar ep-tpl-bar">
+              <span class="ep-cover-ttl"><UIcon name="i-lucide-layout-template" /> {{ secDisplayName(activeSec) }}</span>
+              <div class="ep-cover-acts">
+                <button type="button" class="ep-cover-bg" aria-label="Pilih layout halaman" @click="pickVeLayout">
+                  <UIcon name="i-lucide-layout-template" /><span>Layout</span>
+                </button>
+              </div>
+            </div>
+            <!-- Judul modal = bar header seperti di editor (ketuk → edit judul, font, warna & latar header); quote/ayat = elemen teks biasa di halaman -->
+            <SectionTemplate :key="activeSec.key" :section="activeSec.key" editable show-head @layout="pickVeLayout" />
           </div>
           <!-- Form field — accordion expand style -->
           <div v-else-if="sectionFields[activeSec.key]" class="sec-form-list">
@@ -1216,6 +1207,54 @@
 
     <!-- ══ BOTTOM NAV EDITOR (mobile) ══ -->
     <NavEditorBottom v-if="!pageLoading" :items="bottomNavItems" @navigate="onBottomNav" />
+    <!-- Pilih layout halaman: tombol "Layout" langsung membuka modal "Pilih Layout Halaman" (trigger bawaan disembunyikan) -->
+    <LayoutPicker
+      v-if="veLayoutKey"
+      ref="veLpRef"
+      :key="`lp-${veLayoutKey}`"
+      class="ve-lp-hidden"
+      :options="[]"
+      :templates="templatesFor(veLayoutKey)"
+      :model-value="secLayout(veLayoutKey)"
+      :section="veLayoutKey"
+      @update:model-value="setSecLayout(veLayoutKey, $event)"
+    />
+    <!-- Menu "Tambah" editor 1: elemen saja (tanpa halaman) -->
+    <Teleport to="body">
+      <Transition name="ve-addm">
+        <div v-if="veAddOpen" class="ve-addm-bg" @click.self="veAddOpen = false">
+          <div class="ve-addm" role="menu" aria-label="Tambah elemen">
+            <button type="button" role="menuitem" @click="pickVeLayout">
+              <UIcon name="i-lucide-layout-template" /><span>Layout</span>
+            </button>
+            <button v-for="it in VE_ADD_ITEMS" :key="it.k" type="button" role="menuitem" @click="pickVeAdd(it.k)">
+              <UIcon :name="it.icon" /><span>{{ it.label }}</span>
+            </button>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
+
+    <GiftTypePicker v-model:open="veGiftOpen" :data="store.undangan" @select="pickVeGift" />
+    <UModal
+      v-model:open="soonOpen"
+      title="Elemen lainnya"
+      :ui="{
+        overlay: '!z-[100040]',
+        content: '!z-[100041] w-[calc(100vw-24px)] max-w-[380px] mx-auto my-auto rounded-2xl !bg-white !text-slate-900 ring-1 ring-slate-200',
+        title: '!text-[#1a2e45] dark:!text-[#1a2e45]',
+        body: '!p-4'
+      }"
+    >
+      <template #body>
+        <div style="text-align:center;padding:8px 4px 4px">
+          <div style="font-size:40px;line-height:1">🚧</div>
+          <p style="margin:10px 0 4px;font-size:16px;font-weight:700;color:#1a2e45">Segera hadir</p>
+          <p style="margin:0 0 14px;font-size:13px;color:#64748b">Elemen lainnya sedang kami siapkan. Nantikan ya!</p>
+          <button type="button" style="width:100%;min-height:44px;border-radius:12px;background:#0f766e;color:#fff;font-weight:700;font-size:14px" @click="soonOpen = false">Oke, mengerti</button>
+        </div>
+      </template>
+    </UModal>
 
     <!-- ══ PREVIEW MODE: dibuka di tab baru via /preview/[slug] ══ -->
 
@@ -2312,17 +2351,18 @@ import { supabase } from "~/lib/supabase";
 import { useCustomerIdentity } from "~/composables/useCustomerIdentity";
 import { useKirimUndangan } from "~/composables/useKirimUndangan";
 import { useColorMode } from "#imports";
-import { isPageTheme, getEditorType } from "~/config/editor-types";
+import { isPageTheme, getEditorType, editorFeatures } from "~/config/editor-types";
 import Tema1 from "~/components/themes/Tema1.vue";
 import SectionTemplate from "~/components/themes/SectionTemplate.vue";
-import SectionQuotes from "~/components/themes/SectionQuotes.vue";
+import { addToVisible } from "~/composables/useSectionAdd";
 import LayoutPicker from "~/components/themes/LayoutPicker.vue";
+import GiftTypePicker from "~/components/editor/GiftTypePicker.vue";
 import MediaPicker from "~/components/editor/MediaPicker.vue";
 import PageBgModal from "~/components/editor/PageBgModal.vue";
 import NavEditorBottom from "~/components/editor/NavEditorBottom.vue";
 import { fillGallerySlots, gallerySlotRoom } from "~/utils/page-defaults";
 import ColorCustomModal from "~/components/editor/ColorCustomModal.vue";
-import { templatesFor, plainPage, isTplKey, effectiveLayout } from "~/utils/section-templates";
+import { templatesFor, plainPage, isTplKey, effectiveLayout, quoteElements } from "~/utils/section-templates";
 import { EFFECT_SOUNDS, TYPING_SOUNDS, soundPick, setSoundPick, sharedAudioContext, playEffect, playTyping } from "~/utils/sound-presets";
 import { TOUR_TOPICS, TOUR_SEEN_KEY, topicsFor } from "~/config/editor-tours";
 
@@ -2592,7 +2632,10 @@ const isPageType = computed(() => isPageTheme(store.temaSlug));
 
 // ── Editor visual (Tema 1): 2 halaman — Cover & Isi Undangan, klik objek → form edit ──
 const isVisualType = computed(() => getEditorType(store.temaSlug) === "visual");
-const veListMode = ref(false); // true = pakai daftar section lama
+// Tema 1 hanya memakai tampilan DAFTAR (tanpa mockup visual) — diatur di config/editor-types.js (visualMode)
+const visualModeOn = computed(() => editorFeatures(store.temaSlug).visualMode !== false);
+const veListMode = ref(!editorFeatures(store.temaSlug).visualMode); // true = pakai daftar section
+watch(() => store.temaSlug, () => { veListMode.value = !visualModeOn.value; }, { immediate: true });
 // Section yang isinya dirender dari template (sama dengan isi modal Tema 1)
 const TPL_SECTIONS = ["mempelai", "galeri", "acara", "lovestory", "rsvp", "gift", "dresscode", "maps", "rundown", "contact"];
 // Judul modal per section (sama dengan header modal Tema 1: field & teks bawaan)
@@ -2622,7 +2665,7 @@ function setSecLayout(key, v) {
   const n = store.sectionContents[key];
   if (isTplKey(v)) {
     const t = templatesFor(key).find((x) => x.key === v);
-    if (t && n.tpl?.key !== v) n.tpl = { key: v, page: plainPage(t, key, store.undangan, n) };
+    if (t && n.tpl?.key !== v) n.tpl = { key: v, page: plainPage(t, key, store.undangan, n, key === "mempelai" ? quoteElements(store) : null) };
   }
   n.layout = v;
 }
@@ -4396,14 +4439,49 @@ const pageEditorRef = ref(null);
 const bottomNavItems = computed(() => [
   { key: "pengaturan", label: "Pengaturan", icon: "i-lucide-settings" },
   { key: "rsvp", label: "RSVP", icon: "i-lucide-mail-check" },
-  isPageType.value
-    ? { key: "tambah", label: "Tambah", icon: "i-lucide-plus", center: true }
-    : { key: "preview", label: "Preview", icon: "i-lucide-eye", center: true },
+  { key: "tambah", label: "Tambah", icon: "i-lucide-plus", center: true },
   { key: "musik", label: "Musik", icon: "i-lucide-music", dot: !!store.undangan?.musik && store.musikAktif !== false },
   { key: "kirim", label: "Kirim", icon: "i-lucide-send" },
 ]);
+// Editor 1: "Tambah" hanya menambah ELEMEN ke halaman yang sedang terbuka (tidak bisa tambah halaman)
+const veAddOpen = ref(false);
+const veLpRef = ref(null);
+// section yang sedang dibuka di mode edit (Cover / Gallery / dst) dan punya pilihan layout
+const veLayoutKey = computed(() => {
+  if (!isVisualType.value || !sectionEditOpen.value) return "";
+  const k = activeSec.value?.key;
+  return k && (k === "opening" || TPL_SECTIONS.includes(k)) && templatesFor(k).length ? k : "";
+});
+const VE_ADD_ITEMS = [
+  { k: "teks", label: "Teks", icon: "i-lucide-type" },
+  { k: "foto", label: "Foto", icon: "i-lucide-image-plus" },
+  { k: "tombol", label: "Tombol", icon: "i-lucide-mouse-pointer-click" },
+  { k: "peta", label: "Peta", icon: "i-lucide-map-pin" },
+  { k: "countdown", label: "Countdown", icon: "i-lucide-timer" },
+  { k: "rsvp", label: "RSVP", icon: "i-lucide-mail-check" },
+  { k: "gift", label: "Gift", icon: "i-lucide-gift" },
+  { k: "lainnya", label: "Elemen lainnya", icon: "i-lucide-layout-grid" },
+];
+const soonOpen = ref(false); // modal "Elemen lainnya" (segera hadir)
+const veGiftOpen = ref(false); // pemilih tipe Gift (kartu / tanpa kartu), sama seperti editor 2
+// "Layout" (menggantikan "Halaman" di editor 2): ganti layout halaman yang sedang terbuka
+function pickVeLayout() {
+  veAddOpen.value = false;
+  if (veLayoutKey.value) nextTick(() => veLpRef.value?.openPicker?.());
+  else showToast("Buka dulu salah satu bagian (Cover, Gallery, Acara, dll.) lalu ketuk Tambah.");
+}
+function pickVeGift(kind) {
+  veGiftOpen.value = false;
+  if (!addToVisible(`gift:${kind}`)) showToast("Buka dulu salah satu bagian (Cover, Gallery, Acara, dll.) lalu ketuk Tambah.");
+}
+function pickVeAdd(kind) {
+  veAddOpen.value = false;
+  if (kind === "gift") { veGiftOpen.value = true; return; }
+  if (kind === "lainnya") { soonOpen.value = true; return; }
+  if (!addToVisible(kind)) showToast("Buka dulu salah satu bagian (Cover, Gallery, Acara, dll.) lalu ketuk Tambah.");
+}
 function onBottomNav(key) {
-  if (key === "tambah") return pageEditorRef.value?.openAddMenu?.();
+  if (key === "tambah") return isPageType.value ? pageEditorRef.value?.openAddMenu?.() : (veAddOpen.value = true);
   shortcutMenus.value.find((m) => m.key === key)?.action?.();
 }
 
@@ -5561,8 +5639,16 @@ async function simpanPengaturan() {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
+  width: 100%;
 }
+.ep-cover-acts { display: inline-flex; gap: 8px; }
+.ep-tpl-bar { margin-bottom: 12px; }
+.ep-cover-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; }
+.ep-cover-ttl { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; color: #1a2e45; }
+.ep-cover-ttl :deep(svg), .ep-cover-ttl .iconify { font-size: 18px; color: #0f766e; }
+.ep-cover-bg { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 0 14px; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; color: #1a2e45; font-size: 13px; font-weight: 700; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.ep-cover-bg:active { background: #e6f4f1; border-color: #7ecec4; }
 .ep-tpl-body {
   max-width: 420px;
   margin: 0 auto;
@@ -8423,6 +8509,16 @@ async function simpanPengaturan() {
 /* tombol kanan atas (lampu, musik, contact) di editor: turunkan agar tidak terlalu tinggi / menempel tepi atas kanvas */
 .ve-phone :deep(.right-btns) { top: 9%; }
 .ve-phone :deep(.light-notif-card) { top: calc(9% + clamp(20px, 2.75dvh, 40px) - 18px); }
+.ve-cover-card { position: relative; isolation: isolate; width: 100%; border-radius: 22px; overflow: hidden; background: linear-gradient(160deg, #e9eef3, #d8e2ea); box-shadow: 0 0 0 1px rgba(15, 23, 42, .08), 0 10px 28px rgba(15, 23, 42, .14); }
+.ve-addm-bg { position: fixed; inset: 0; z-index: 100000; background: rgba(15, 23, 42, .35); display: flex; align-items: flex-end; justify-content: center; }
+.ve-addm { width: 100%; max-width: 480px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 16px 12px calc(16px + env(safe-area-inset-bottom, 0px)); background: #fff; border-radius: 20px 20px 0 0; box-shadow: 0 -8px 30px rgba(15, 23, 42, .18); }
+.ve-addm button { min-height: 76px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border-radius: 16px; border: 1px solid #e2e8f0; background: #f8fafc; color: #1a2e45; font-size: 12px; font-weight: 700; -webkit-tap-highlight-color: transparent; }
+.ve-addm button :first-child { font-size: 24px; }
+.ve-addm button:active { background: #ccfbf1; color: #0f766e; }
+.ve-lp-hidden { height: 0; overflow: hidden; }
+.ve-lp-hidden :deep(.tl-trigger) { display: none; }
+.ve-addm-enter-active, .ve-addm-leave-active { transition: opacity .18s; }
+.ve-addm-enter-from, .ve-addm-leave-to { opacity: 0; }
 .ve-phone { position: relative; isolation: isolate; z-index: 0; width: 100%; max-width: 480px; aspect-ratio: 9 / 16; border-radius: 22px; overflow: hidden; background: #1a1a2e; }
 .ve-chips { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; width: min(100%, 480px); }
 .ve-chips-label { font-size: 12.5px; color: #6b7c7a; }

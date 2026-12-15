@@ -7,23 +7,26 @@
 // Mode editor: klik elemen APA PUN (teks, foto, tombol, RSVP, countdown, gift, galeri, peta) → modal edit yang sama
 // dengan editor "Tambah Halaman" (font, ukuran, warna, bold, italic, posisi/jarak, animasi, dst).
 // Tampilan tamu: kalau halaman belum pernah tersimpan, dibuat sementara dari template bawaan + data undangan (tidak menulis ke store).
-import { ref, computed, watch, nextTick } from "vue";
+import { ref, reactive, computed, watch, nextTick, onMounted, onBeforeUnmount, provide } from "vue";
 import { useElementSize, useElementVisibility } from "@vueuse/core";
 import { useUndanganStore } from "~/stores/useUndanganStore";
-import { PAGE_STAGE, PAGE_FONT_URL, galleryN, galleryCount, galleryFreeRects, freeNextRect, gridToFree, galleryRatio, safeUrl, GALLERY_MAX, newElId, newTextElement, newImageElement, newButtonElement } from "~/utils/page-defaults";
+import { PAGE_STAGE, PAGE_FONT_URL, galleryN, galleryCount, galleryFreeRects, freeNextRect, gridToFree, galleryRatio, safeUrl, GALLERY_MAX, newElId, newTextElement, newImageElement, newButtonElement, newMapElement, newCountdownElement, newRsvpElement, newBoxElement, giftKindElements } from "~/utils/page-defaults";
+import { giftBlockElements } from "~/utils/page-layouts";
 import { isCurved } from "~/utils/text-fx";
-import { templatesFor, plainPage, effectiveLayout } from "~/utils/section-templates";
+import { templatesFor, plainPage, effectiveLayout, quoteElements, hasQuoteElements } from "~/utils/section-templates";
+import ModalHeadBar from "~/components/editor/ModalHeadBar.vue";
 import PageStage from "~/components/themes/PageStage.vue";
 import { holdSpace } from "~/utils/hold-space";
 import InlineTextOverlay from "~/components/editor/InlineTextOverlay.vue";
 import ElementToolOverlay from "~/components/editor/ElementToolOverlay.vue";
 import GalleryToolOverlay from "~/components/editor/GalleryToolOverlay.vue";
 import ElementHandles from "~/components/editor/ElementHandles.vue";
-import EditToolBar from "~/components/editor/EditToolBar.vue";
+import { registerAdder, unregisterAdder } from "~/composables/useSectionAdd";
 import { useSheetTop } from "~/composables/useSheetTop";
 import PageElementEditModal from "~/components/editor/PageElementEditModal.vue";
 
-const props = defineProps({ section: { type: String, required: true }, editable: { type: Boolean, default: false } });
+const props = defineProps({ section: { type: String, required: true }, editable: { type: Boolean, default: false }, hideReset: { type: Boolean, default: false }, showHead: { type: Boolean, default: false } }); // showHead: tampilkan bar judul modal (ketuk → edit judul & warna header) di atas halaman
+const emit = defineEmits(["action", "bg", "layout"]); // tombol "next" (mis. Buka Undangan di cover) diteruskan ke induk
 useHead({ link: [{ rel: "stylesheet", href: PAGE_FONT_URL }] });
 
 const store = useUndanganStore();
@@ -36,7 +39,7 @@ const stored = computed(() => {
 
 function build(key) {
   const t = templatesFor(props.section).find((x) => x.key === key);
-  return t ? plainPage(t, props.section, store.undangan, node.value) : null;
+  return t ? plainPage(t, props.section, store.undangan, node.value, props.section === "mempelai" ? quoteElements(store) : null) : null;
 }
 
 // Mode editor: pastikan halaman template tersimpan di store (supaya semua perubahan elemen ikut tersimpan)
@@ -52,9 +55,101 @@ function ensure() {
 }
 watch([() => props.editable, layoutKey, stored], ensure, { immediate: true });
 
+// Galeri lama menyimpan foto contoh (/assets/invitations/gallery*) seolah foto asli → kosongkan (atau pakai foto unggahan sendiri),
+// supaya slot galeri tampil kosong dengan tombol "+" seperti di editor Tema 2.
+const SAMPLE_PHOTO = /^\/assets\/invitations\/gallery\d/;
+function cleanSamples() {
+  if (!props.editable || props.section !== "galeri" || !stored.value) return;
+  const own = Array.isArray(store.undangan?.galeri) ? store.undangan.galeri : [];
+  (stored.value.elements || []).filter((e) => e.type === "gallery" && Array.isArray(e.photos)).forEach((e) => {
+    if (!e.photos.some((p) => SAMPLE_PHOTO.test(String(p || "")))) return;
+    e.photos = e.photos.map((p, i) => (SAMPLE_PHOTO.test(String(p || "")) ? (typeof own[i] === "string" && own[i].trim()) || "" : p));
+  });
+}
+watch([() => props.editable, stored], cleanSamples, { immediate: true });
+
+// Sinkron dengan data foto galeri Tema 1 (store.undangan.galeri, dipakai bagian lain & form lama):
+//  • foto yang diisi/diganti di elemen galeri ikut ditulis ke store.undangan.galeri;
+//  • foto di store.undangan.galeri yang belum ada di elemen (slot kosong) dimasukkan ke elemen.
+const galEl = () => (stored.value?.elements || []).find((e) => e.type === "gallery") || null;
+function pullGallery() {
+  if (!props.editable || props.section !== "galeri") return;
+  const e = galEl();
+  const own = Array.isArray(store.undangan?.galeri) ? store.undangan.galeri : [];
+  if (!e || !Array.isArray(e.photos)) return;
+  if (!e.photos.some((p, i) => !String(p || "").trim() && typeof own[i] === "string" && own[i].trim())) return;
+  e.photos = e.photos.map((p, i) => (String(p || "").trim() ? p : (typeof own[i] === "string" && own[i].trim()) || ""));
+}
+watch([() => props.editable, stored], pullGallery, { immediate: true });
+watch(() => (props.editable && props.section === "galeri" ? (galEl()?.photos || []).join("|") : ""), () => {
+  const e = galEl();
+  if (!e || !Array.isArray(e.photos) || !store.undangan) return;
+  const next = e.photos.map((p) => (typeof p === "string" ? p : ""));
+  const cur = Array.isArray(store.undangan.galeri) ? store.undangan.galeri : [];
+  if (next.join("|") !== cur.join("|")) store.undangan.galeri = next;
+});
+
 // Tampilan tamu tanpa halaman tersimpan → halaman sementara (dihitung ulang hanya bila data berubah)
 const fallback = computed(() => (stored.value ? null : build(layoutKey.value)));
-const page = computed(() => stored.value || fallback.value);
+// Mempelai: quote/ayat sekarang elemen teks di halaman. Halaman lama yang belum punya (dan belum pernah diberi) → ditambahkan sekali di paling atas.
+const needsQuotes = (pg) => props.section === "mempelai" && !!pg && !node.value?.quoteSeeded && !hasQuoteElements(pg);
+function seedQuotes() {
+  if (props.section !== "mempelai" || !props.editable || !stored.value) return;
+  const n = store.sectionContents?.[props.section];
+  if (!n || n.quoteSeeded) return;
+  if (!hasQuoteElements(stored.value)) stored.value.elements.unshift(...quoteElements(store));
+  n.quoteSeeded = true; // sudah dibawa ke halaman; kalau user menghapusnya, tidak dimunculkan lagi
+}
+watch([() => props.editable, stored], seedQuotes, { immediate: true, flush: "post" });
+const page = computed(() => {
+  const pg = stored.value || fallback.value;
+  // tampilan tamu (tanpa menulis ke store): salinan dangkal dengan quote di paling atas
+  if (!props.editable && stored.value && needsQuotes(pg)) return { ...pg, elements: [...quoteElements(store), ...pg.elements] };
+  return pg;
+});
+
+// ── Cover: halaman setinggi cover penuh + background cover tampil di belakangnya (saat mengedit), background bisa diganti dari bar edit ──
+const isCover = props.section === "opening";
+const stageH = isCover ? PAGE_STAGE.height : 1;
+const coverBg = computed(() => {
+  const b = store.sectionContents?.bgCustom || {};
+  return {
+    color: "transparent",
+    image: (b.active && b.custom) || store.undangan?.fotoCouple || "",
+    overlayColor: b.overlayColor, overlayAlpha: b.overlayAlpha,
+    slideOn: b.slideOn, slides: b.slides || [], slideFx: b.slideFx, slideSec: b.slideSec
+  };
+});
+// Halaman yang digambar: untuk cover di mode editor diberi background cover. (Tampilan tamu: background digambar Tema 1 sendiri.)
+// Perubahan elemen tetap ke objek asli (`page`); ini hanya salinan dangkal untuk tampilan.
+const viewPage = computed(() => {
+  const p = page.value;
+  if (!p || !isCover || !props.editable) return p;
+  return { ...p, bg: { ...(p.bg || {}), ...coverBg.value } };
+});
+// tombol "Background" di bar atas editor (teks, foto, tombol, dst): tutup editor elemen lalu minta induk membuka modal Background
+function openBgFromEditor() {
+  tedit.value = null; oedit.value = null; gedit.value = null; arrange.value = null; sel.value = "";
+  emit("bg");
+}
+provide("pageBgAction", isCover && props.editable ? openBgFromEditor : null);
+// tombol "Layout" di bar atas editor (teks, foto, tombol, dst) — tetap ada di mode edit: tutup editor elemen lalu minta induk membuka modal Pilih Layout
+function openLayoutFromEditor() {
+  tedit.value = null; oedit.value = null; gedit.value = null; arrange.value = null; sel.value = "";
+  emit("layout");
+}
+provide("pageLayoutAction", props.editable ? openLayoutFromEditor : null);
+
+// Header modal (judul + warna per modal) ikut tampil di layar edit teks/foto/tombol/galeri (lihat ModalHeadBar). Cover & section tanpa modal = null.
+const MODAL_TITLE = { galeri: ["judul", "Gallery"], mempelai: ["judulModal", "Profil Mempelai"], acara: ["judulModal", "Acara"], lovestory: ["judul", "Love Story"], rsvp: ["judul", "Konfirmasi Kehadiran"], gift: ["judul", "Amplop Digital"], dresscode: ["judul", "Dress Code"], maps: ["judul", "Lokasi Acara"], rundown: ["judul", "Rundown Acara"], contact: ["judul", "Informasi Kontak"] };
+const modalHead = computed(() => {
+  const m = MODAL_TITLE[props.section];
+  if (!m || !props.editable) return null;
+  const n = store.sectionContents?.[props.section] || {};
+  const ms = n.modalStyle || {};
+  return { section: props.section, titleKey: m[0], def: m[1], title: n[m[0]] || m[1], bg: ms.head || store.customColors?.popup || "#1a2e45", color: ms.judul || "#ffffff", body: ms.bg || "#ffffff", page: viewPage.value, stageH, data: store.undangan };
+});
+provide("pageModalHead", modalHead);
 
 const box = ref(null);
 const { width } = useElementSize(box);
@@ -147,12 +242,12 @@ function onSlot(ev) {
   let el = elById(ev.id);
   if (!el) return;
   if (el.preset !== "free") { el = toFreeEl(el); if (!el) return; }
-  const sel = ev.slot >= galleryN(el) ? addFreeFrame(el) : ev.slot;
-  if (sel < 0) return;
+  const slotNo = ev.slot >= galleryN(el) ? addFreeFrame(el) : ev.slot; // bukan `sel`: akan menimpa ref `sel` di atas → cabang HP error "before initialization"
+  if (slotNo < 0) return;
   const fresh = arrange.value?.id !== ev.id;
   if (!fresh) arrPush(); // sentuhan frame (mulai geser/ubah ukuran) → bisa diurungkan
-  arrange.value = { id: ev.id, sel };
-  if (fresh || modalOpen.value) editor.value?.openSlotEdit({ id: ev.id, slot: sel }); // pertama kali: panel foto/bentuk/animasi langsung terbuka
+  arrange.value = { id: ev.id, sel: slotNo };
+  if (fresh || modalOpen.value) editor.value?.openSlotEdit({ id: ev.id, slot: slotNo }); // pertama kali: panel foto/bentuk/animasi langsung terbuka
 }
 // Teks diketik langsung di halaman (tanpa modal) ala Canva; elemen lain tetap lewat modal
 const NON_TEXT = ["image", "countdown", "giftcard", "box", "map", "gallery", "rsvp", "button"];
@@ -163,20 +258,27 @@ const sel = ref("");
 const selEl = computed(() => (sel.value ? page.value?.elements?.find((e) => e.id === sel.value) || null : null));
 const isMobile = () => typeof window !== "undefined" && window.innerWidth < 1024;
 const onAreaClick = (e) => { if (sel.value && !e.target.closest?.("[data-eid], .eh-root")) sel.value = ""; };
-// Tombol & foto di HP/tablet: dibuka di overlay yang gayanya sama dengan edit teks (halaman di atas, bar alat di bawah, langsung tersimpan).
+// Tombol, foto & peta di HP/tablet: dibuka di overlay yang gayanya sama dengan edit teks (halaman di atas, bar alat di bawah, langsung tersimpan).
 // Desktop tetap memakai modal.
 const gedit = ref(null); // { id, slot } galeri yang sedang dibuka di overlay
 const gEl = computed(() => (gedit.value ? elById(gedit.value.id) || null : null));
 const oedit = ref(null); // id tombol / foto yang sedang dibuka di overlay
 const oEl = computed(() => (oedit.value ? elById(oedit.value) || null : null));
+const OVERLAY_TYPES = ["image", "button", "countdown", "map", "rsvp", "giftcard", "box"];
+const ogift = ref(""); // bagian kartu gift yang diketuk ("gift:logo" | "gift:bank" | ...), diteruskan ke GiftEditOverlay
+const isGiftPart = (el, part) => el?.type === "giftcard" && String(part || "").startsWith("gift:");
 function onEdit(id, part) {
   const el = elById(id);
-  if (props.editable && el && isMobile() && el.type === "giftcard" && !editor.value?.modalOpen && !arrange.value && !oedit.value && sel.value !== id) { sel.value = id; return; } // foto, tombol, peta, countdown: langsung buka editor; hanya kartu gift yang dipilih dulu
   if (props.editable && el && !NON_TEXT.includes(el.type) && !isCurved(el)) { startText(id); return; }
-  if (props.editable && el && isMobile() && !part && (el.type === "image" || el.type === "button")) {
+  // foto, tombol, peta, countdown, RSVP, kartu gift: bar alat bawah (sama dengan editor lain) di HP/tablet; kotak di semua ukuran. Desktop tetap modal.
+  const gp = isGiftPart(el, part) ? part : "";
+  if (gp && !isMobile()) part = "";
+  if (props.editable && el && (!part || gp) && OVERLAY_TYPES.includes(el.type) && (isMobile() || el.type === "box")) {
     tedit.value = null;
     arrange.value = null;
+    gedit.value = null;
     sel.value = "";
+    ogift.value = gp;
     oedit.value = id;
     return;
   }
@@ -202,20 +304,48 @@ function addEl(make) {
   pg.elements.push(el);
   nextTick(() => onEdit(el.id));
 }
-// nav bawah "Tambah": Teks · Foto · Tombol (tampil saat section ini terbuka di mode edit & tidak ada elemen yang sedang diedit)
-const ADD_TOOLS = [
-  { k: "teks", label: "Teks", icon: "i-lucide-type" },
-  { k: "foto", label: "Foto", icon: "i-lucide-image-plus" },
-  { k: "tombol", label: "Tombol", icon: "i-lucide-mouse-pointer-click" }
-];
-const addTool = ref("");
+// "Tambah" di nav bawah editor (composables/useSectionAdd.js): hanya menambah ELEMEN ke halaman ini (tidak menambah halaman)
 const boxVisible = useElementVisibility(box);
-const showAddNav = computed(() => !!props.editable && boxVisible.value && !sheetOpen.value && !tEl.value && !oEl.value && !gEl.value && !arrange.value && !sel.value);
-watch(addTool, (k) => {
-  if (!k) return;
-  addEl(k === "teks" ? () => newTextElement({ mt: 12 }) : k === "foto" ? () => newImageElement({ mt: 12 }) : () => newButtonElement());
-  addTool.value = "";
-});
+const MAKERS = {
+  teks: () => newTextElement({ mt: 12 }),
+  foto: () => newImageElement({ mt: 12, frame: "none", shape: "square" }),
+  tombol: () => newButtonElement(),
+  peta: () => newMapElement(),
+  countdown: () => newCountdownElement(),
+  rsvp: () => newRsvpElement()
+};
+function addByKind(kind) {
+  const pg = page.value;
+  if (!props.editable || !pg?.elements) return false;
+  if (kind === "rsvp") { // satu form RSVP per halaman → kalau sudah ada, langsung buka editornya
+    const ex = pg.elements.find((e) => e.type === "rsvp");
+    if (ex) { nextTick(() => onEdit(ex.id)); return true; }
+  }
+  if (String(kind).startsWith("gift:")) { // Gift: "gift:bank" | "gift:ewallet" | "gift:qris" | "gift:blk:<nilai>" — elemen sama persis dengan editor Tema 2
+    const gk = String(kind).slice(5);
+    const els = gk.startsWith("blk:") ? giftBlockElements(gk.slice(4)) : giftKindElements(gk);
+    if (!els.length) return false;
+    pg.elements.push(...els);
+    const first = (els.find((e) => e.type !== "box" && e.type !== "button") || els[0]).id; // buka editor elemen isi (bukan Kotak / tombol buka)
+    nextTick(() => onEdit(first));
+    return true;
+  }
+  if (kind === "kotak") {
+    const el = newBoxElement({ span: 1 });
+    pg.elements.push(el, newTextElement({ text: "Isi kotak", mt: 0 }));
+    nextTick(() => onEdit(el.id));
+    return true;
+  }
+  const make = MAKERS[kind];
+  if (!make) return false;
+  addEl(make);
+  return true;
+}
+const adder = reactive({ visible: false, add: addByKind });
+watch([() => props.editable, boxVisible], () => { adder.visible = !!props.editable && !!boxVisible.value; }, { immediate: true });
+onMounted(() => registerAdder(adder));
+onBeforeUnmount(() => unregisterAdder(adder));
+const showAddNav = computed(() => false); // nav "Tambah" lama dipindah ke nav bawah editor
 function onRects({ id, rects }) { patchEl(id, { pos: rects }); }
 // crop foto langsung di frame (non-destruktif: fokus + zoom per foto)
 function onCrop({ id, i, focus, zoom, start }) {
@@ -324,6 +454,8 @@ function arrDel() {
   patchEl(el.id, { photos: cut(el.photos, ""), frames: cut(el.frames, ""), focus: cut(el.focus, ""), zoom: cut(el.zoom, 0), pos: galleryFreeRects(el).filter((_, k) => k !== i) });
   arrange.value = { id: el.id, sel: 0 };
 }
+// setelah frame dihapus (mis. dari panel foto), nomor frame terpilih tidak boleh melewati jumlah frame
+watch(arrN, (c) => { if (arrange.value && c > 0 && arrange.value.sel >= c) arrange.value = { ...arrange.value, sel: c - 1 }; });
 // ganti layout section → keluar dari mode atur susunan
 watch(layoutKey, () => { arrange.value = null; });
 watch(() => props.editable, (v) => { if (!v) arrange.value = null; });
@@ -336,6 +468,7 @@ function endText() { tedit.value = null; }
 function endGo() { gedit.value = null; arrange.value = null; sel.value = ""; }
 function endOv() {
   oedit.value = null;
+  ogift.value = "";
   sel.value = "";
 }
 function dupOv() { const n = dupEl(oedit.value); if (n) oedit.value = n; }
@@ -386,20 +519,35 @@ function delEl(id) {
 function delText() { delEl(tedit.value); }
 function moreText() { const id = tedit.value; endText(); nextTick(() => editor.value?.openEdit(id)); }
 watch(layoutKey, () => { endText(); oedit.value = null; gedit.value = null; });
+// Animasi baru dipilih di panel alat (Editor 1) → elemen yang sedang dipilih/diedit langsung bergerak sesuai animasi itu
+function onAnimPicked() {
+  if (!props.editable) return;
+  const id = (editor.value?.modalOpen ? editor.value?.editingId : "") || oedit.value || tedit.value || gedit.value?.id || sel.value;
+  if (!id) return;
+  nextTick(() => nextTick(() => {
+    const n = box.value?.querySelector(`[data-eid="${id}"]`);
+    if (!n) return;
+    for (const a of [n, ...n.querySelectorAll(".animate__animated")]) { a.style.animationName = "none"; void a.offsetWidth; a.style.animationName = ""; }
+  }));
+}
+onMounted(() => window.addEventListener("pm-anim-picked", onAnimPicked));
+onBeforeUnmount(() => window.removeEventListener("pm-anim-picked", onAnimPicked));
+
 watch(() => props.editable, (v) => { if (!v) { endText(); oedit.value = null; gedit.value = null; } });
 </script>
 
 <template>
   <div v-if="page" ref="box" class="sec-tpl" @click="onAreaClick">
+    <ModalHeadBar v-if="showHead && modalHead" :head="modalHead" />
     <div class="sec-tpl-wrap" :style="{ height: wrapH + 'px', width: scale < baseScale ? PAGE_STAGE.width * scale + 'px' : null, margin: scale < baseScale ? '0 auto' : null }">
       <ElementHandles v-if="handleId" :id="handleId" :el="elById(handleId)" :scale="scale" :tick="`${measured}|${scale}`" @move="onHandleMove" @duplicate="onHandleDup" @delete="delEl(handleId)" />
       <PageStage
-        :page="page" :scale="scale" :height="1" :data="store.undangan" :guest="store.undangan.namaTamu || ''"
+        :page="viewPage" :scale="scale" :height="stageH" :data="store.undangan" :guest="store.undangan.namaTamu || ''"
         :editable="editable" :grow="!editable" active
-        :arrange="arrange" @edit="onEdit" @edit-slot="onSlot" @gallery-rects="onRects" @gallery-crop="onCrop" @gallery-cropmode="onCropOpen" @measure="measured = $event"
+        :arrange="arrange" @action="emit('action', $event)" @edit="onEdit" @edit-slot="onSlot" @gallery-rects="onRects" @gallery-crop="onCrop" @gallery-cropmode="onCropOpen" @measure="measured = $event"
       />
     </div>
-    <div v-if="editable" class="sec-tpl-reset">
+    <div v-if="editable && !hideReset" class="sec-tpl-reset">
       <template v-if="undoSnap">
         <span>Layout dikembalikan ke bawaan.</span>
         <button type="button" class="str-btn" @click="undoReset"><UIcon name="i-lucide-undo-2" /> Urungkan</button>
@@ -412,11 +560,11 @@ watch(() => props.editable, (v) => { if (!v) { endText(); oedit.value = null; ge
       <button v-else type="button" class="str-btn" @click="confirmReset = true"><UIcon name="i-lucide-rotate-ccw" /> Reset layout</button>
     </div>
     <!-- EDIT TEKS LANGSUNG (ala Canva) -->
-    <InlineTextOverlay v-if="editable && tEl" :page="page" :el="tEl" :data="store.undangan" :stage-height="1" @close="endText" @delete="delText" @duplicate="dupText" @edit="onEdit" />
+    <InlineTextOverlay v-if="editable && tEl" :page="viewPage" :el="tEl" :data="store.undangan" :stage-height="stageH" @close="endText" @delete="delText" @duplicate="dupText" @edit="onEdit" />
     <!-- EDIT TOMBOL & FOTO (HP/tablet): gaya yang sama dengan edit teks -->
-    <ElementToolOverlay v-if="editable && oEl" :page="page" :el="oEl" :data="store.undangan" designer :stage-height="1" @close="endOv" @delete="delEl(oedit)" @duplicate="dupOv" @edit="onEdit" />
+    <ElementToolOverlay v-if="editable && oEl" :page="viewPage" :el="oEl" :gift-part="oEl.type === 'giftcard' ? ogift : undefined" :data="store.undangan" designer :stage-height="stageH" @close="endOv" @delete="delEl(oedit)" @duplicate="dupOv" @edit="onEdit" />
     <!-- EDIT GALERI (HP/tablet): tanpa modal -->
-    <GalleryToolOverlay v-if="editable && gEl" :page="page" :el="gEl" :data="store.undangan" designer :stage-height="1" :slot0="gedit.slot" @close="endGo" @delete="delEl(gedit.id)" @edit="onEdit" />
+    <GalleryToolOverlay v-if="editable && gEl" :page="viewPage" :el="gEl" :data="store.undangan" designer :stage-height="stageH" :slot0="gedit.slot" @close="endGo" @delete="delEl(gedit.id)" @edit="onEdit" />
     <!-- ATUR SUSUNAN GALERI: toolbar ala Canva (sama dengan editor Tema 2) -->
     <Teleport to="body">
       <div v-if="editable && arrEl && !modalOpen" class="pe-arr" role="toolbar" aria-label="Atur susunan galeri">
@@ -466,9 +614,6 @@ watch(() => props.editable, (v) => { if (!v) { endText(); oedit.value = null; ge
         <button type="button" class="st-selbar-edit" @click="editor?.openEdit(sel)"><UIcon name="i-lucide-pencil-line" /><span>Edit {{ SEL_NAMES[selEl.type] || "elemen" }}</span></button>
         <button type="button" class="st-selbar-x" aria-label="Batal pilih" @click="sel = ''"><UIcon name="i-lucide-x" /></button>
       </div>
-    </Teleport>
-    <Teleport to="body">
-      <div v-if="showAddNav" class="st-addnav"><EditToolBar v-model="addTool" :tools="ADD_TOOLS" label="Tambah elemen" /></div>
     </Teleport>
     <Teleport to="body">
       <Transition name="st-snack">

@@ -5,7 +5,7 @@
 //  • bar alat di bawah: Layout · Ganti · Bentuk · Crop · Frame · Animasi
 //  • semua perubahan langsung ke data (simpan otomatis); "Selesai" menutup; tombol Back HP juga menutup
 // Layout apa pun otomatis jadi "Bebas" (letak tiap frame sama seperti layout aslinya) supaya bisa digeser.
-import { ref, computed, watch, onMounted, onBeforeUnmount } from "vue";
+import { ref, computed, watch, onMounted, onBeforeUnmount, inject } from "vue";
 import { useElementSize } from "@vueuse/core";
 import {
   PAGE_STAGE, GALLERY_MAX, galleryN, galleryCount, galleryFreeRects, freeNextRect, gridToFree, galleryRatio, safeUrl, fillGallerySlots, gallerySlotRoom
@@ -14,12 +14,17 @@ import { useBackClose } from "~/composables/useBackClose";
 import { useTapOutside } from "~/composables/useTapOutside";
 import PageStage from "~/components/themes/PageStage.vue";
 import PageGallery from "~/components/themes/PageGallery.vue";
+import { useAnimReplay } from "~/utils/anim-replay";
 import EditToolBar from "~/components/editor/EditToolBar.vue";
 import GalleryLayoutCards from "~/components/editor/GalleryLayoutCards.vue";
 import GalleryShapeChips from "~/components/editor/GalleryShapeChips.vue";
 import AnimPicker from "~/components/editor/AnimPicker.vue";
 import MediaPicker from "~/components/editor/MediaPicker.vue";
 import PhotoCropModal from "~/components/editor/PhotoCropModal.vue";
+import ModalHeadBar from "~/components/editor/ModalHeadBar.vue";
+
+const modalHead = inject("pageModalHead", null); // header modal Tema 1 (dari SectionTemplate); null = tidak ada
+const headH = computed(() => (modalHead?.value ? 44 : 0));
 
 const props = defineProps({
   page: { type: Object, required: true },
@@ -46,10 +51,11 @@ const ovStyle = computed(() => ({ top: `${vv.value.top}px`, height: `${vv.value.
 
 // ── skala halaman: selalu muat utuh ──
 const canvasBox = ref(null);
+useAnimReplay(() => canvasBox.value, () => props.el.id);
 const { width: cw, height: ch } = useElementSize(canvasBox);
 const mT = ref(0);
 const pageH = computed(() => Math.max(mT.value, props.stageHeight, 1));
-const scale = computed(() => (!cw.value || !ch.value ? 0.5 : Math.max(0.2, Math.min((cw.value - 24) / PAGE_STAGE.width, (ch.value - 24) / pageH.value))));
+const scale = computed(() => (!cw.value || !ch.value ? 0.5 : Math.max(0.2, Math.min((cw.value - 24) / PAGE_STAGE.width, (ch.value - 24 - headH.value) / pageH.value))));
 
 // ── galeri bergrid → mode Bebas (letak tiap frame sama seperti sebelumnya) ──
 function toFree() {
@@ -255,17 +261,20 @@ useTapOutside(canvasBox, deselect, { ignore: props.designer ? ".ps-layer" : "" }
         <span class="go-name">Galeri <small v-if="n > 1">· frame {{ sel + 1 }}/{{ n }}</small></span>
         <span class="go-acts">
           <button type="button" class="go-ic" aria-label="Urungkan" title="Urungkan" :disabled="!canUndo" @click="undo"><UIcon name="i-lucide-undo-2" /></button>
-          <button type="button" class="go-ic danger" aria-label="Hapus galeri" title="Hapus galeri" @click="emit('delete')"><UIcon name="i-lucide-trash-2" /></button>
+          <button type="button" class="go-ic danger" :aria-label="n > 1 ? 'Hapus frame ini' : 'Hapus galeri'" :title="n > 1 ? 'Hapus frame ini' : 'Hapus galeri'" @click="n > 1 ? frDel() : emit('delete')"><UIcon name="i-lucide-trash-2" /></button>
           <button type="button" class="go-done" aria-label="Selesai" @click="done"><UIcon name="i-lucide-check" /><span>Selesai</span></button>
         </span>
       </div>
 
       <div ref="canvasBox" class="go-canvas">
-        <div class="go-stagewrap" :style="{ width: PAGE_STAGE.width * scale + 'px', height: pageH * scale + 'px' }">
+        <div class="go-col" :class="{ hd: modalHead }" :style="{ width: PAGE_STAGE.width * scale + 'px' }">
+        <ModalHeadBar v-if="modalHead" :head="modalHead" />
+        <div class="go-stagewrap" :class="{ hd: modalHead }" :style="{ width: PAGE_STAGE.width * scale + 'px', height: pageH * scale + 'px', background: modalHead?.body }">
           <div class="go-clip">
             <PageStage :page="page" :scale="scale" :height="stageHeight" :data="data" :designer="designer" editable still active :arrange="picked ? arrange : null"
               @edit="onStageEdit" @edit-slot="onSlot" @gallery-rects="onRects" @gallery-crop="onCrop" @gallery-cropmode="onCropOpen" @measure="mT = $event" />
           </div>
+        </div>
         </div>
       </div>
 
@@ -311,6 +320,7 @@ useTapOutside(canvasBox, deselect, { ignore: props.designer ? ".ps-layer" : "" }
               <button type="button" :disabled="sel <= 0" @click="frOrder(-1)"><UIcon name="i-lucide-send-to-back" /><span>Ke belakang</span></button>
               <button type="button" @click="frTidy"><UIcon name="i-lucide-layout-grid" /><span>Rapikan</span></button>
               <button type="button" class="danger" :disabled="n <= 1" @click="frDel"><UIcon name="i-lucide-trash-2" /><span>Hapus frame</span></button>
+              <button type="button" class="danger" @click="emit('delete')"><UIcon name="i-lucide-trash-2" /><span>Hapus galeri</span></button>
             </div>
             <p class="go-hint">Seret frame di halaman untuk memindahkan, tarik titik sudut untuk ukuran, ⟲ untuk memutar.</p>
           </template>
@@ -347,6 +357,11 @@ useTapOutside(canvasBox, deselect, { ignore: props.designer ? ".ps-layer" : "" }
 .go-canvas { flex: 1 1 auto; min-height: 0; display: flex; overflow: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .go-stagewrap { position: relative; flex-shrink: 0; margin: auto; border-radius: 16px; box-shadow: 0 6px 24px rgba(15, 23, 42, .18); background: #fff; }
 .go-clip { position: absolute; inset: 0; border-radius: 16px; overflow: hidden; }
+.go-col { flex-shrink: 0; margin: auto; }
+.go-col.hd { border-radius: 16px; box-shadow: 0 6px 24px rgba(15, 23, 42, .18); }
+.go-col .go-stagewrap { margin: 0; }
+.go-stagewrap.hd { border-radius: 0 0 16px 16px; box-shadow: none; }
+.go-stagewrap.hd .go-clip { border-radius: 0 0 16px 16px; }
 .go-sheet { flex: 0 1 auto; background: #fff; border: 0; border-radius: 24px; box-shadow: 0 4px 22px rgba(15, 23, 42, .14); margin: 0 8px calc(8px + env(safe-area-inset-bottom, 0px)); padding: 10px 12px; max-height: 46%; overflow-x: hidden; overflow-y: auto; }
 .go-panel { display: flex; flex-direction: column; gap: 12px; min-height: 84px; max-height: 26dvh; overflow-y: auto; padding: 8px 2px 10px; }
 .go-hint { margin: 0; font-size: 12px; line-height: 1.45; color: #64748b; }

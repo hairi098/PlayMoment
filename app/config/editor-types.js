@@ -19,11 +19,12 @@ export function isPageTheme(temaSlug) {
 // Fitur yang dibedakan per tipe editor (Editor 1 = "visual"/"scroll", Editor 2 = "page").
 //  - animAutoDefaults : memilih animasi otomatis mengisi "Mulai" & "Lama" bawaan yang profesional
 //  - fullTextEditor   : ketuk teks → editor desain LENGKAP (font, warna, efek, animasi, dst). Mati = form isi teks sederhana
+//  - visualMode       : tampilan visual (mockup HP, ketuk objek) tersedia. Mati = hanya tampilan DAFTAR section
 //  - animLiveApply    : animasi di panel teks (HP) langsung diterapkan ke elemen saat dipilih
 // Mau menyalakan fitur di editor lain? Cukup ubah true/false di sini.
 export const EDITOR_FEATURES = {
   page: { fullTextEditor: true, animAutoDefaults: true, animLiveApply: true },
-  visual: { fullTextEditor: false, animAutoDefaults: false, animLiveApply: false },
+  visual: { visualMode: false, fullTextEditor: true, animAutoDefaults: true, animLiveApply: true }, // Tema 1: editing SAMA dengan Editor 2 (tanpa tambah halaman/elemen), tampilan daftar saja
   scroll: { fullTextEditor: false, animAutoDefaults: false, animLiveApply: false }
 };
 

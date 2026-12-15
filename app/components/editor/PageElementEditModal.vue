@@ -520,6 +520,8 @@ function removeFrameFromSlot() {
   const del = (a, v) => { const b = padTo(a, n, v); b.splice(draft.gSlot, 1); return b; };
   const rects = galleryFreeRects(el);
   rects.splice(draft.gSlot, 1);
+  committed = true; // hapus frame = sudah disimpan → jangan dikembalikan oleh restoreEdit() saat panel menutup
+  editSnap = null;
   updateElement(current.value, el.id, { photos: del(el.photos, ""), frames: del(el.frames, ""), focus: del(el.focus, ""), zoom: del(el.zoom, 0), pos: rects });
   modalOpen.value = false;
 }

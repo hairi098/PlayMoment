@@ -6,13 +6,12 @@ import LayoutPicker from "./LayoutPicker.vue";
 import { PAGE_FONT_URL } from "~/utils/page-defaults";
 import { ensureFontValue } from "~/utils/page-fonts";
 import { fxCssProps, textColorOf } from "~/utils/text-fx";
-import { templatesFor, plainPage, isTplKey, effectiveLayout } from "~/utils/section-templates";
+import { templatesFor, plainPage, isTplKey, effectiveLayout, quoteElements } from "~/utils/section-templates";
 import SectionTemplate from "./SectionTemplate.vue";
-import SectionQuotes from "./SectionQuotes.vue";
+import ModalStyleBar from "~/components/editor/ModalStyleBar.vue";
 import { playEffect, playTyping, soundPick } from "~/utils/sound-presets";
 import TextStyleEditor from "~/components/editor/TextStyleEditor.vue";
 import PageBgSlides from "~/components/themes/PageBgSlides.vue";
-import { editorFeatures } from "~/config/editor-types";
 
 // Font untuk layout "Elegan Terbuka" (Great Vibes, Cormorant Garamond, Work Sans) — sama dengan editor Tambah Halaman
 useHead({ link: [{ rel: "stylesheet", href: PAGE_FONT_URL }] });
@@ -52,6 +51,16 @@ const emit = defineEmits<{
   }): void;
 }>();
 const isEditMode = computed(() => !!props.editMode);
+
+// ── Warna PER MODAL (per halaman): sectionContents[key].modalStyle = { head, judul, bg } (diatur lewat ModalStyleBar di footer editor)
+function mHeadStyle(key: string) {
+  const m = ((store.sectionContents as any)?.[key]?.modalStyle || {}) as { head?: string; judul?: string };
+  return { background: m.head || store.customColors.popup || "transparent", ...(m.judul ? { "--c-judul": m.judul } : {}) };
+}
+function mBoxStyle(key: string) {
+  const m = ((store.sectionContents as any)?.[key]?.modalStyle || {}) as { bg?: string };
+  return m.bg ? { "--c-bgmodal": m.bg } : {};
+}
 
 // ── Aktif/nonaktif section langsung dari modal (mode editor visual)
 function isSecActive(key: string): boolean {
@@ -187,10 +196,15 @@ const onCoverClick = (e?: Event) => {
   }
   openInvitation();
 };
-// editor: klik area kosong di cover = ganti foto couple
+// Tombol di cover (template yang sama dengan editor Tema 2): aksi "next" = buka undangan (tamu); di editor tombol hanya diedit
+const onCoverTplAction = (a: { action?: string }) => {
+  if (isEditMode.value) return;
+  if (a?.action === "next" || a?.action === "toggle") openInvitation();
+};
+// editor: klik area kosong di cover = ganti background (foto couple)
 const onCoverAreaClick = (e: Event) => {
   if (!isEditMode.value) return;
-  if ((e.target as HTMLElement).closest(".te-edit, button")) return;
+  if ((e.target as HTMLElement).closest(".te-edit, button, .sec-tpl, [data-eid]")) return;
   emit("edit-image", "fotoCouple");
 };
 
@@ -277,7 +291,7 @@ function setSecLay(key: string, v: string) {
   // Template dari editor "Tambah Halaman": halaman polos (tanpa desain) disimpan di sectionContents[key].tpl
   if (isTplKey(v)) {
     const t = templatesFor(key).find((x) => x.key === v);
-    if (t && sc[key].tpl?.key !== v) sc[key].tpl = { key: v, page: plainPage(t, key, store.undangan, sc[key]) };
+    if (t && sc[key].tpl?.key !== v) sc[key].tpl = { key: v, page: plainPage(t, key, store.undangan, sc[key], key === "mempelai" ? quoteElements(store) : null) };
   }
   sc[key].layout = v;
 }
@@ -290,7 +304,7 @@ function isTpl(key: string): boolean {
   return isTplKey(effLay(key));
 }
 const TPL: Record<string, ReturnType<typeof templatesFor>> = {};
-["mempelai", "galeri", "acara", "lovestory", "rsvp", "gift", "dresscode", "maps", "rundown", "contact"].forEach((k) => { TPL[k] = templatesFor(k); });
+["opening", "mempelai", "galeri", "acara", "lovestory", "rsvp", "gift", "dresscode", "maps", "rundown", "contact"].forEach((k) => { TPL[k] = templatesFor(k); });
 const SEC_LAYOUTS: Record<string, { key: string; label: string; kind?: string; category?: string }[]> = {
   mempelai: [
     { key: "open", label: "Elegan Terbuka", kind: "mempelai-round" },
@@ -1309,9 +1323,9 @@ const vEdit = {
       const text = (el.innerText || "").replace(/\u00a0/g, " ").trim();
       const linkSpec = el.getAttribute("data-link-spec");
       const canRemove = typeof spec === "string" && !el.hasAttribute("data-nodelete");
-      // Editor lengkap (font, warna, bold, animasi, dst) hanya untuk tipe editor yang menyalakannya (config/editor-types.js).
-      // Tema 1 = template tetap → cukup form isi teks sederhana (sama seperti teks bertautan, mis. Instagram).
-      if (!linkSpec && typeof spec === "string" && textEd.value && editorFeatures(store.temaSlug).fullTextEditor) {
+      // Editor 1 (Tema 1) kini juga memakai editor teks lengkap (panel "Teks" + Selesai, ikon ketik / font / ukuran / warna).
+      // Teks bertautan (mis. Instagram) tetap memakai form sederhana karena butuh kolom link.
+      if (!linkSpec && typeof spec === "string" && textEd.value) {
         textEd.value.open({
           spec,
           dom: el,
@@ -2049,10 +2063,10 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
             class="cmodal-backdrop"
             @click.self="closeModal(() => (modalGallery = false))"
           >
-            <div class="cmodal-box">
+            <div class="cmodal-box" :style="mBoxStyle('galeri')">
               <div
                 class="modal-custom-header"
-                :style="{ background: store.customColors.popup || 'transparent' }"
+                :style="mHeadStyle('galeri')"
               >
                 <span class="modal-custom-header-title" v-edit="'sec.galeri.judul'">{{
                   (store.sectionContents as any).galeri?.judul || "Gallery"
@@ -2079,6 +2093,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                 <SectionTemplate section="galeri" :editable="isEditMode" />
               </div>
               <div v-if="isEditMode" class="te-edit-footer">
+                <ModalStyleBar section="galeri" />
                 <button
                   class="te-ft-off"
                   :class="{ 'te-ft-off-on': !isSecActive('galeri') }"
@@ -2098,10 +2113,10 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
             class="cmodal-backdrop"
             @click.self="closeModal(() => (modalProfile = false))"
           >
-            <div class="cmodal-box">
+            <div class="cmodal-box" :style="mBoxStyle('mempelai')">
               <div
                 class="modal-custom-header"
-                :style="{ background: store.customColors.popup || 'transparent' }"
+                :style="mHeadStyle('mempelai')"
               >
                 <span class="modal-custom-header-title" v-edit="'sec.mempelai.judulModal'">{{
                   (store.sectionContents as any).mempelai?.judulModal ||
@@ -2125,8 +2140,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                 :templates="TPL.mempelai"
                   section="mempelai"
                 />
-                <!-- Quotes: paling atas isi Mempelai, tampil polos (ketuk untuk mengubah di mode editor) -->
-                <SectionQuotes :editable="isEditMode" @edit="onQuotesEdit" />
+                <!-- Quotes/ayat: sekarang elemen teks di halaman Mempelai (SectionTemplate) -->
                 <SectionTemplate section="mempelai" :editable="isEditMode" />
                 <!-- Deskripsi / intro -->
                 <p class="mp-new-intro" v-edit="'sec.mempelai.desc'" v-if="isVisible('mempelai', 'mempelaiDesc')">
@@ -2221,6 +2235,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                   <button class="te-ft-btn te-ft-cancel" @click.stop="editCancel(() => (modalProfile = false))">Batal</button>
                   <button class="te-ft-btn te-ft-save" @click.stop="editSave(() => (modalProfile = false))">Simpan</button>
                 </div>
+                <ModalStyleBar section="mempelai" />
                 <button
                   class="te-ft-off"
                   :class="{ 'te-ft-off-on': !isSecActive('mempelai') }"
@@ -2240,10 +2255,10 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
             class="cmodal-backdrop"
             @click.self="closeModal(() => (modalEvent = false))"
           >
-            <div class="cmodal-box">
+            <div class="cmodal-box" :style="mBoxStyle('acara')">
               <div
                 class="modal-custom-header"
-                :style="{ background: store.customColors.popup || 'transparent' }"
+                :style="mHeadStyle('acara')"
               >
                 <span class="modal-custom-header-title" v-edit="'sec.acara.judulModal'">{{ (store.sectionContents as any).acara?.judulModal || "Acara" }}</span>
                 <button
@@ -2384,6 +2399,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                   <button class="te-ft-btn te-ft-cancel" @click.stop="editCancel(() => (modalEvent = false))">Batal</button>
                   <button class="te-ft-btn te-ft-save" @click.stop="editSave(() => (modalEvent = false))">Simpan</button>
                 </div>
+                <ModalStyleBar section="acara" />
                 <button
                   class="te-ft-off"
                   :class="{ 'te-ft-off-on': !isSecActive('acara') }"
@@ -2403,10 +2419,10 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
             class="cmodal-backdrop"
             @click.self="closeModal(() => (modalLoveStory = false))"
           >
-            <div class="cmodal-box">
+            <div class="cmodal-box" :style="mBoxStyle('lovestory')">
               <div
                 class="modal-custom-header"
-                :style="{ background: store.customColors.popup || 'transparent' }"
+                :style="mHeadStyle('lovestory')"
               >
                 <span class="modal-custom-header-title" v-edit="'sec.lovestory.judul'">{{
                   (store.sectionContents as any).lovestory?.judul ||
@@ -2662,6 +2678,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                   <button class="te-ft-btn te-ft-cancel" @click.stop="editCancel(() => (modalLoveStory = false))">Batal</button>
                   <button class="te-ft-btn te-ft-save" @click.stop="editSave(() => (modalLoveStory = false))">Simpan</button>
                 </div>
+                <ModalStyleBar section="lovestory" />
                 <button
                   class="te-ft-off"
                   :class="{ 'te-ft-off-on': !isSecActive('lovestory') }"
@@ -2681,10 +2698,10 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
             class="cmodal-backdrop"
             @click.self="closeModal(() => (modalRsvp = false))"
           >
-            <div class="cmodal-box">
+            <div class="cmodal-box" :style="mBoxStyle('rsvp')">
               <div
                 class="modal-custom-header"
-                :style="{ background: store.customColors.popup || 'transparent' }"
+                :style="mHeadStyle('rsvp')"
               >
                 <span class="modal-custom-header-title" v-edit="'sec.rsvp.judul'">{{
                   rsvpConfig.judul
@@ -2909,6 +2926,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                   <button class="te-ft-btn te-ft-cancel" @click.stop="editCancel(() => (modalRsvp = false))">Batal</button>
                   <button class="te-ft-btn te-ft-save" @click.stop="editSave(() => (modalRsvp = false))">Simpan</button>
                 </div>
+                <ModalStyleBar section="rsvp" />
                 <button
                   class="te-ft-off"
                   :class="{ 'te-ft-off-on': !isSecActive('rsvp') }"
@@ -2928,10 +2946,10 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
             class="cmodal-backdrop"
             @click.self="closeModal(() => (modalGift = false))"
           >
-            <div class="cmodal-box cmodal-box--gift">
+            <div class="cmodal-box cmodal-box--gift" :style="mBoxStyle('gift')">
               <div
                 class="modal-custom-header"
-                :style="{ background: store.customColors.popup || 'transparent' }"
+                :style="mHeadStyle('gift')"
               >
                 <span class="modal-custom-header-title" v-edit="'sec.gift.judul'">{{
                   (store.sectionContents as any).gift?.judul || "Amplop Digital"
@@ -3046,6 +3064,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                   <button class="te-ft-btn te-ft-cancel" @click.stop="editCancel(() => (modalGift = false))">Batal</button>
                   <button class="te-ft-btn te-ft-save" @click.stop="editSave(() => (modalGift = false))">Simpan</button>
                 </div>
+                <ModalStyleBar section="gift" />
                 <button
                   class="te-ft-off"
                   :class="{ 'te-ft-off-on': !isSecActive('gift') }"
@@ -3065,10 +3084,10 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
             class="cmodal-backdrop"
             @click.self="closeModal(() => (modalDresscode = false))"
           >
-            <div class="cmodal-box">
+            <div class="cmodal-box" :style="mBoxStyle('dresscode')">
               <div
                 class="modal-custom-header"
-                :style="{ background: store.customColors.popup || 'transparent' }"
+                :style="mHeadStyle('dresscode')"
               >
                 <span class="modal-custom-header-title" v-edit="'sec.dresscode.judul'">{{
                   (store.sectionContents as any).dresscode?.judul ||
@@ -3127,6 +3146,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                   <button class="te-ft-btn te-ft-cancel" @click.stop="editCancel(() => (modalDresscode = false))">Batal</button>
                   <button class="te-ft-btn te-ft-save" @click.stop="editSave(() => (modalDresscode = false))">Simpan</button>
                 </div>
+                <ModalStyleBar section="dresscode" />
                 <button
                   class="te-ft-off"
                   :class="{ 'te-ft-off-on': !isSecActive('dresscode') }"
@@ -3146,10 +3166,10 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
             class="cmodal-backdrop"
             @click.self="closeModal(() => (modalMaps = false))"
           >
-            <div class="cmodal-box">
+            <div class="cmodal-box" :style="mBoxStyle('maps')">
               <div
                 class="modal-custom-header"
-                :style="{ background: store.customColors.popup || 'transparent' }"
+                :style="mHeadStyle('maps')"
               >
                 <span class="modal-custom-header-title" v-edit="'sec.maps.judul'">{{
                   mapLocation.judul
@@ -3230,6 +3250,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                   <button class="te-ft-btn te-ft-cancel" @click.stop="editCancel(() => (modalMaps = false))">Batal</button>
                   <button class="te-ft-btn te-ft-save" @click.stop="editSave(() => (modalMaps = false))">Simpan</button>
                 </div>
+                <ModalStyleBar section="maps" />
                 <button
                   class="te-ft-off"
                   :class="{ 'te-ft-off-on': !isSecActive('maps') }"
@@ -3249,10 +3270,10 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
             class="cmodal-backdrop"
             @click.self="closeModal(() => (modalRundown = false))"
           >
-            <div class="cmodal-box">
+            <div class="cmodal-box" :style="mBoxStyle('rundown')">
               <div
                 class="modal-custom-header"
-                :style="{ background: store.customColors.popup || 'transparent' }"
+                :style="mHeadStyle('rundown')"
               >
                 <span class="modal-custom-header-title" v-edit="'sec.rundown.judul'">{{
                   rundownData.judul
@@ -3318,6 +3339,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                   <button class="te-ft-btn te-ft-cancel" @click.stop="editCancel(() => (modalRundown = false))">Batal</button>
                   <button class="te-ft-btn te-ft-save" @click.stop="editSave(() => (modalRundown = false))">Simpan</button>
                 </div>
+                <ModalStyleBar section="rundown" />
                 <button
                   class="te-ft-off"
                   :class="{ 'te-ft-off-on': !isSecActive('rundown') }"
@@ -3337,10 +3359,10 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
             class="cmodal-backdrop"
             @click.self="closeModal(() => (modalContact = false))"
           >
-            <div class="cmodal-box">
+            <div class="cmodal-box" :style="mBoxStyle('contact')">
               <div
                 class="modal-custom-header"
-                :style="{ background: store.customColors.popup || 'transparent' }"
+                :style="mHeadStyle('contact')"
               >
                 <span class="modal-custom-header-title" v-edit="'sec.contact.judul'">{{
                   (store.sectionContents as any).contact?.judul ||
@@ -3455,6 +3477,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                   <button class="te-ft-btn te-ft-cancel" @click.stop="editCancel(() => (modalContact = false))">Batal</button>
                   <button class="te-ft-btn te-ft-save" @click.stop="editSave(() => (modalContact = false))">Simpan</button>
                 </div>
+                <ModalStyleBar section="contact" />
                 <button
                   class="te-ft-off"
                   :class="{ 'te-ft-off-on': !isSecActive('contact') }"
@@ -3502,48 +3525,14 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
         ></div>
         <div v-if="bgcOverlay" class="cover-tint" :style="bgcOverlay"></div>
 
-        <!-- Konten cover -->
-        <div class="cover-content" @click="onCoverAreaClick($event)">
-          <!-- Judul undangan -->
-          <div class="cover-title-area">
-            <div class="cover-badge" v-edit="'sec.opening.badge'">{{ scText("opening", "badge", "Wedding Invitation") }}</div>
-            <div class="cover-judul" v-edit="'und.judul'" v-if="isVisible('opening', 'judul')">
-              {{ openingData.judul }}
-            </div>
-            <div class="cover-line">
-              <span></span><span class="cover-diamond">◆</span><span></span>
-            </div>
-            <!-- Nama mempelai -->
-            <div class="cover-nama-mempelai" v-edit="'sec.opening.namaMempelai'" v-if="isVisible('opening', 'namaMempelai')">
-              {{
-                (store.sectionContents as any).opening?.namaMempelai ||
-                (profiles[0]?.namaLengkap && profiles[1]?.namaLengkap
-                  ? profiles[0].namaLengkap + " & " + profiles[1].namaLengkap
-                  : "Adam & Hawa")
-              }}
-            </div>
-          </div>
-
-          <!-- Nama tamu -->
-          <div class="cover-tamu" v-if="isVisible('opening', 'kepadaYth')">
-            <div class="cover-kepada" v-edit="'sec.opening.kepadaYth'">
-              {{ openingData.kepadaYth }}
-            </div>
-            <div class="cover-nama-tamu">{{ openingData.namaTamu }}</div>
-          </div>
-
-          <!-- Tombol buka -->
-          <button
-            v-if="isVisible('opening', 'openingBtnText')"
-            @click.stop="onCoverClick($event)"
-            class="btn-3d btn-play"
-            :style="{
-              background: store.customColors.tombol || 'transparent',
-              borderColor: store.customColors.border || 'transparent',
-            }"
-          >
-            <span v-edit="'sec.opening.btnText'" data-nodelete>{{ openingData.btnText }}</span>
-          </button>
+        <!-- Konten cover: halaman "Opening" dari katalog layout yang sama dengan editor Tema 2 (semua elemen bisa diklik & diedit) -->
+        <div class="cover-content cover-content-tpl" :class="{ 'cover-content-edit': isEditMode }" @click="onCoverAreaClick($event)">
+          <SectionTemplate
+            section="opening"
+            :editable="isEditMode"
+            @action="onCoverTplAction"
+            @bg="emit('edit-image', 'fotoCouple')"
+          />
         </div>
 
         <!-- Cover loading — bg putih + heart line, muncul 3 detik pertama -->
@@ -3732,6 +3721,23 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
   padding-inline: 6%;
   gap: 16px;
 }
+
+/* Cover berbasis template: halaman di tengah, bisa di-scroll di editor kalau lebih tinggi dari frame */
+.cover-content-tpl {
+  justify-content: center;
+  padding-bottom: 0;
+  padding-inline: 0;
+  gap: 0;
+}
+.cover-content-tpl :deep(.sec-tpl) { width: 100%; }
+.cover-content-tpl.cover-content-edit {
+  overflow-y: auto;
+  justify-content: flex-start;
+  scrollbar-width: none;
+}
+.cover-content-tpl.cover-content-edit::-webkit-scrollbar { display: none; }
+.cover-content-tpl :deep(.sec-tpl-reset) { display: none; }
+.cover-content-tpl.cover-content-edit :deep(.sec-tpl-reset) { display: flex; }
 
 /* Judul area atas */
 .cover-title-area {
@@ -4674,7 +4680,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
 .modal-custom-header-title {
   font-size: 17px;
   font-weight: 800;
-  color: #fff;
+  color: var(--c-judul, #fff);
   letter-spacing: 0.3px;
 }
 .modal-custom-close {
@@ -5163,7 +5169,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
 .modal-custom-header-title {
   font-size: 17px;
   font-weight: 800;
-  color: #fff;
+  color: var(--c-judul, #fff);
   letter-spacing: 0.3px;
 }
 .modal-custom-close {
@@ -6018,7 +6024,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
   overflow: hidden;
 }
 .cmodal-box {
-  background: #fff;
+  background: var(--c-bgmodal, #fff);
   border-radius: 20px;
   width: 100%;
   /* Lebar tidak boleh melebihi drawer — pakai min dari 420px vs lebar viewport */
@@ -6107,7 +6113,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
 .modal-custom-header-title {
   font-size: 17px;
   font-weight: 800;
-  color: #fff;
+  color: var(--c-judul, #fff);
   letter-spacing: 0.3px;
 }
 .modal-custom-close {

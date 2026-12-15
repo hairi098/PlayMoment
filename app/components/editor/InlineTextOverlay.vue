@@ -6,8 +6,9 @@
 //  • bar alat di bawah sama seperti elemen lain (TextToolSheet): Edit · Font · Ukuran · Warna · Gaya · Efek · Animasi; tombol selesai di pojok kanan atas
 //  • perubahan langsung ke data (simpan otomatis)
 //  • tombol Back HP menutup mode ini
-import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from "vue";
+import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount, inject } from "vue";
 import { useElementSize } from "@vueuse/core";
+import { usePinchZoom } from "~/composables/usePinchZoom";
 import { PAGE_STAGE, isGuestText } from "~/utils/page-defaults";
 import { useBackClose } from "~/composables/useBackClose";
 import { useTapOutside } from "~/composables/useTapOutside";
@@ -15,6 +16,8 @@ import PageStage from "~/components/themes/PageStage.vue";
 import TextToolSheet from "~/components/editor/TextToolSheet.vue";
 import ElementHandles from "~/components/editor/ElementHandles.vue";
 import { openKeyboard, closeKeyboard } from "~/utils/inline-kb";
+import ModalHeadBar from "~/components/editor/ModalHeadBar.vue";
+import { useAnimReplay } from "~/utils/anim-replay";
 
 const props = defineProps({
   page: { type: Object, required: true },
@@ -26,6 +29,10 @@ const props = defineProps({
 const emit = defineEmits(["close", "edit", "delete", "duplicate"]);
 
 useBackClose(computed(() => true), () => emit("close"));
+const layoutAction = inject("pageLayoutAction", null); // tombol "Layout" di bar atas (tetap ada di mode edit)
+const bgAction = inject("pageBgAction", null); // diberikan SectionTemplate (cover): tombol "Background" di bar atas
+const modalHead = inject("pageModalHead", null); // header modal Tema 1 (dari SectionTemplate); null = tidak ada
+const headH = computed(() => (modalHead?.value ? 44 : 0));
 
 // ── ruang yang tersedia di atas keyboard ──
 const vv = ref({ top: 0, height: 0 });
@@ -49,11 +56,16 @@ const ovStyle = computed(() => ({ top: `${vv.value.top}px`, height: `${vv.value.
 
 // ── skala halaman: muat seluruhnya kalau cukup besar (>= 0.6), kalau tidak → 0.6 dan bisa digeser ──
 const canvasBox = ref(null);
+useAnimReplay(() => canvasBox.value, () => props.el.id); // ganti animasi → teks langsung bergerak di halaman
 const { width: cw, height: ch } = useElementSize(canvasBox);
 const mT = ref(0);
 const pageH = computed(() => Math.max(mT.value, props.stageHeight, 1));
 // selalu muat UTUH di area atas (tidak terpotong, tidak perlu digulir)
-const scale = computed(() => (!cw.value || !ch.value ? 0.5 : Math.max(0.2, Math.min((cw.value - 24) / PAGE_STAGE.width, (ch.value - 24) / pageH.value))));
+const fitScale = computed(() => (!cw.value || !ch.value ? 0.5 : Math.max(0.2, Math.min((cw.value - 24) / PAGE_STAGE.width, (ch.value - 24 - headH.value) / pageH.value))));
+// zoom cubit hanya untuk kanvas halaman (bar atas & panel alat tidak ikut zoom); ganti elemen → kembali muat utuh
+const { zoom: pinchK, reset: resetZoom } = usePinchZoom(canvasBox);
+watch(() => props.el.id, resetZoom);
+const scale = computed(() => fitScale.value * pinchK.value);
 
 // gulir ke teks yang sedang diketik (di dalam kanvas saja)
 let revealT = null;
@@ -66,7 +78,7 @@ function reveal() {
   if (Math.abs(dy) > 4) c.scrollTop += dy;
 }
 const revealSoon = () => { clearTimeout(revealT); revealT = setTimeout(reveal, 60); };
-watch([ch, scale, mT], revealSoon);
+watch([ch, fitScale, mT], revealSoon); // zoom cubit tidak memicu gulir otomatis
 
 // ── alat bawah = sama seperti elemen lain (TextToolSheet): Edit · Font · Ukuran · Warna · Gaya · Efek · Animasi ──
 // ketuk teks 1× = terpilih, bar alat tampil tanpa keyboard. "Edit" (atau ketuk teks terpilih lagi) = keyboard muncul.
@@ -105,16 +117,23 @@ const handleTick = computed(() => `${props.el.text}|${props.el.size}|${props.el.
 
 <template>
   <Teleport to="body">
-    <div class="tx-ov" :style="ovStyle" @input.capture="revealSoon">
+    <div class="tx-ov" :style="ovStyle" @input.capture="revealSoon" @gesturestart.prevent @gesturechange.prevent>
       <div class="tx-top" @mousedown.prevent>
         <span class="tx-name">{{ isGuest ? "Nama Tamu" : "Teks" }}<small v-if="isGuest" class="tx-sub">otomatis diganti nama tamu</small></span>
-        <button type="button" class="tx-done" aria-label="Selesai" @click="done"><UIcon name="i-lucide-check" /><span>Selesai</span></button>
+        <span class="tx-acts">
+          <button v-if="layoutAction" type="button" class="tx-bg tx-lay" :class="{ 'has-bg': bgAction }" aria-label="Pilih layout" @click="layoutAction()"><UIcon name="i-lucide-layout-template" /><span>Layout</span></button>
+          <button v-if="bgAction" type="button" class="tx-bg" aria-label="Ganti background" @click="bgAction()"><UIcon name="i-lucide-image" /><span>Background</span></button>
+          <button type="button" class="tx-done" aria-label="Selesai" @click="done"><UIcon name="i-lucide-check" /><span>Selesai</span></button>
+        </span>
       </div>
 
       <div ref="canvasBox" class="tx-canvas">
-        <div class="tx-stagewrap" :style="{ width: PAGE_STAGE.width * scale + 'px', height: pageH * scale + 'px', touchAction: typing ? undefined : 'none' }">
+        <div class="tx-col" :class="{ hd: modalHead }" :style="{ width: PAGE_STAGE.width * scale + 'px' }">
+        <ModalHeadBar v-if="modalHead" :head="modalHead" />
+        <div class="tx-stagewrap" :class="{ hd: modalHead }" :style="{ width: PAGE_STAGE.width * scale + 'px', height: pageH * scale + 'px', touchAction: typing ? undefined : 'none', background: modalHead?.body }">
           <div class="tx-clip"><PageStage :page="page" :scale="scale" :height="stageHeight" :data="data" :designer="designer" editable still active :inline="picked ? el.id : ''" :typing="typing && picked" @inline-activate="startTyping" @edit="onStageEdit" @measure="mT = $event" /></div>
           <ElementHandles v-if="picked" :id="el.id" :el="el" :transform="!typing" :scale="scale" :tick="handleTick" :body-drag="!typing" :any-drag="!typing" @select="(id) => emit('edit', id)" @move="onMove" @duplicate="emit('duplicate')" @delete="emit('delete')" />
+        </div>
         </div>
       </div>
 
@@ -127,15 +146,24 @@ const handleTick = computed(() => `${props.el.text}|${props.el.size}|${props.el.
 
 <style scoped>
 .tx-sub { display: block; font-size: 11px; font-weight: 500; color: #64748b; letter-spacing: 0; }
-.tx-ov { position: fixed; left: 0; right: 0; z-index: 100005; display: flex; flex-direction: column; background: #eef0f4; overscroll-behavior: contain; }
+.tx-ov { touch-action: pan-x pan-y; position: fixed; left: 0; right: 0; z-index: 100005; display: flex; flex-direction: column; background: #eef0f4; overscroll-behavior: contain; }
 .tx-top { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; min-height: 48px; padding: 6px 14px; background: #fff; border-bottom: 1px solid #e2e8f0; }
 .tx-name { font-size: 15px; font-weight: 700; color: #1a2e45; letter-spacing: .01em; }
-.tx-canvas { flex: 1 1 auto; min-height: 0; display: flex; overflow: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.tx-canvas { touch-action: none; flex: 1 1 auto; min-height: 0; display: flex; overflow: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .tx-stagewrap { position: relative; flex-shrink: 0; margin: auto; border-radius: 16px; box-shadow: 0 6px 24px rgba(15, 23, 42, .18); background: #fff; }
 .tx-clip { position: absolute; inset: 0; border-radius: 16px; overflow: hidden; }
+.tx-col { flex-shrink: 0; margin: auto; }
+.tx-col.hd { border-radius: 16px; box-shadow: 0 6px 24px rgba(15, 23, 42, .18); }
+.tx-col .tx-stagewrap { margin: 0; }
+.tx-stagewrap.hd { border-radius: 0 0 16px 16px; box-shadow: none; }
+.tx-stagewrap.hd .tx-clip { border-radius: 0 0 16px 16px; }
 /* bar alat = kartu mengambang, lengkung di semua sudut, tanpa garis pemisah */
 .tx-sheet { flex: 0 1 auto; background: #fff; border: 0; border-radius: 24px; box-shadow: 0 4px 22px rgba(15, 23, 42, .14); margin: 0 8px calc(8px + env(safe-area-inset-bottom, 0px)); padding: 10px 12px; max-height: 42dvh; overflow-x: hidden; overflow-y: auto; }
 .tx-done { flex: 0 0 auto; height: 38px; padding: 0 16px 0 12px; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; background: #0f766e; border: 0; color: #fff; font-size: 14px; font-weight: 700; -webkit-tap-highlight-color: transparent; }
+.tx-acts { display: inline-flex; align-items: center; gap: 8px; }
+.tx-bg { height: 38px; padding: 0 14px 0 10px; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; background: #fff; border: 1px solid #cbd5e1; color: #1a2e45; font-size: 13px; font-weight: 700; -webkit-tap-highlight-color: transparent; }
+.tx-bg :deep(svg) { width: 17px; height: 17px; }
+@media (max-width: 420px) { .tx-lay.has-bg { padding: 0 10px; } .tx-lay.has-bg span { display: none; } }
 .tx-done:active { background: #115e59; }
 .tx-done :deep(svg) { width: 18px; height: 18px; }
 </style>

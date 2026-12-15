@@ -2,10 +2,11 @@
 // Katalog template halaman (utils/page-layouts.js) dipakai juga di modal Tema 1 (tap to open) — POLOS, tanpa desain:
 // tanpa latar, tanpa panel/lengkung, tanpa dekorasi (animasi elemen tetap ada). Teks default diganti data undangan yang sudah diisi.
 import { LAYOUTS } from "~/utils/page-layouts";
-import { DEFAULT_TEXT } from "~/utils/page-defaults";
+import { DEFAULT_TEXT, newTextElement } from "~/utils/page-defaults";
 
 // Section modal Tema 1 → kategori template di editor Tambah Halaman
 export const SECTION_CATEGORIES = {
+  opening: ["Opening"],
   mempelai: ["Mempelai", "Profil"],
   galeri: ["Gallery"],
   acara: ["Acara"],
@@ -33,6 +34,7 @@ export function templatesFor(section) {
 // Template bawaan tiap modal Tema 1 (dipakai saat user belum memilih template): isi modal SELALU dirender dari template,
 // jadi semua elemen bisa diklik & diedit dengan editor yang sama (font, ukuran, warna, bold, italic, posisi, animasi, dst).
 const DEFAULT_TPL_LABEL = {
+  opening: "Cover Klasik",
   mempelai: "Dua Mempelai",
   galeri: "Mosaik",
   acara: "Akad & Resepsi",
@@ -60,6 +62,7 @@ export function effectiveLayout(section, stored) {
 
 // Foto yang otomatis terisi dari data undangan (kalau sudah diisi)
 const PHOTO_BINDS = {
+  opening: ["fotoCouple"],
   mempelai: ["fotoBride", "fotoGroom"],
   dresscode: ["dresscodeImage"],
   contact: ["fotoContact"]
@@ -80,8 +83,28 @@ function rev() {
   return REV;
 }
 
+// ── Quotes / ayat di modal Mempelai: elemen teks biasa (id tetap) di paling atas halaman, diedit dengan editor teks yang sama ──
+export const QUOTE_TEXT_ID = "mp-quote-text";
+export const QUOTE_SRC_ID = "mp-quote-src";
+const QUOTE_DEF_TEXT = "Dan di antara tanda-tanda (kebesaran)-Nya ialah Dia menciptakan pasangan-pasangan untukmu dari jenismu sendiri agar kamu merasa tenteram kepadanya, dan Dia menjadikan di antaramu rasa kasih dan sayang.";
+const QUOTE_DEF_SRC = "QS. Ar-Rum: 21";
+
+// Elemen quote dari data lama (store.sectionContents.quotes) — section/field yang disembunyikan tidak dibuat. `store` = useUndanganStore()
+export function quoteElements(store) {
+  const q = store?.sectionContents?.quotes || {};
+  const st = store?.sectionStates?.quotes;
+  if (st?.active === false) return [];
+  const text = [q.text, q.text2].filter(Boolean).join(" ") || QUOTE_DEF_TEXT;
+  const src = q.source || QUOTE_DEF_SRC;
+  const out = [];
+  if (st?.fields?.quotesText !== false) out.push(newTextElement({ id: QUOTE_TEXT_ID, text: `\u201C${text}\u201D`, size: 13, italic: true, color: "#475569", mt: 4 }));
+  if (st?.fields?.quotesSource !== false) out.push(newTextElement({ id: QUOTE_SRC_ID, text: `\u2014 ${src}`, size: 12, italic: true, color: "#94a3b8", mt: 4 }));
+  return out;
+}
+export const hasQuoteElements = (page) => !!(page?.elements || []).some((e) => e.id === QUOTE_TEXT_ID || e.id === QUOTE_SRC_ID);
+
 // Template → halaman polos (tanpa latar/panel/dekorasi; animasi masuk animate.css TETAP dipertahankan), teks & foto terisi dari data undangan
-export function plainPage(tpl, section, data = {}, content = null) {
+export function plainPage(tpl, section, data = {}, content = null, quotes = null) {
   const p = tpl.build();
   p.bg = { color: "transparent", image: "" };
   p.panel = { shape: "none", color: "#ffffff", alpha: 1, border: "", borderW: 2 };
@@ -99,23 +122,19 @@ export function plainPage(tpl, section, data = {}, content = null) {
     }
   });
   seedFromContent(p, section, content, data);
+  if (section === "mempelai" && Array.isArray(quotes) && quotes.length) p.elements.unshift(...quotes); // quote/ayat paling atas
   return p;
 }
 
 // Isi lama (store.sectionContents[section]) ikut terbawa ke template, supaya undangan yang sudah diisi tidak kembali ke contoh.
 // Rundown: teks pertama = judul, sisanya berpasangan (jam, kegiatan) → diganti item rundown yang sudah ada.
-// Foto bawaan galeri (dipakai kalau slot belum diisi, sama seperti tampilan galeri sebelumnya)
-const DEFAULT_GALERI = [
-  "/assets/invitations/gallery1.png", "/assets/invitations/gallery2.jpeg", "/assets/invitations/gallery3.jpeg", "/assets/invitations/gallery4.jpeg",
-  "/assets/invitations/gallery5.jpeg", "/assets/invitations/gallery6.jpeg", "/assets/invitations/gallery7.jpeg", "/assets/invitations/gallery8.jpeg"
-];
-
 function seedFromContent(p, section, content, data) {
-  // Galeri: foto yang sudah diunggah (store.undangan.galeri) ikut masuk ke elemen galeri; slot kosong → foto bawaan
+  // Galeri: foto yang sudah diunggah (store.undangan.galeri) ikut masuk ke elemen galeri.
+  // Slot yang belum diisi dibiarkan KOSONG (tombol "+"), sama persis dengan editor Tema 2 — tidak lagi diisi foto contoh.
   if (section === "galeri") {
     const own = Array.isArray(data?.galeri) ? data.galeri : [];
     p.elements.filter((e) => e.type === "gallery").forEach((e) => {
-      e.photos = (e.photos || []).map((_, i) => (typeof own[i] === "string" && own[i].trim()) || DEFAULT_GALERI[i] || "");
+      e.photos = (e.photos || []).map((_, i) => (typeof own[i] === "string" && own[i].trim()) || "");
     });
     return;
   }

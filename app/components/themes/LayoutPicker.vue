@@ -140,6 +140,8 @@ function pick(k: string) {
   emit("update:modelValue", k);
   open.value = false;
 }
+// dipakai induk (editor 1): tombol "Layout" langsung membuka modal pilihan ini tanpa lewat tombol "Ganti ›"
+defineExpose({ openPicker });
 
 // ── Mini-mockup halaman (viewBox 60x80): menampilkan susunan isi modal tiap layout
 const A = "#7ecec4";
