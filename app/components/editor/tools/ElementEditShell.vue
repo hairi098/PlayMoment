@@ -36,7 +36,7 @@ useBackClose(computed(() => true), () => emit("close"));
 const layoutAction = inject("pageLayoutAction", null); // tombol "Layout" di bar atas (tetap ada di mode edit)
 const bgAction = inject("pageBgAction", null); // diberikan SectionTemplate (cover): tombol "Background" di bar atas
 const modalHead = inject("pageModalHead", null); // header modal Tema 1 (dari SectionTemplate); null = tidak ada
-const headH = computed(() => 0); // header sekarang di luar kanvas (menempel penuh), jadi tidak mengurangi tinggi kanvas
+const headH = computed(() => (modalHead?.value ? 44 : 0));
 
 // ── ruang yang tersedia di atas keyboard ──
 const vv = ref({ top: 0, height: 0 });
@@ -59,7 +59,27 @@ const fitScale = computed(() => (!cw.value || !ch.value ? 0.5 : Math.max(0.2, Ma
 // zoom cubit hanya untuk kanvas halaman (bar atas & panel alat tidak ikut zoom); ganti elemen → kembali muat utuh
 const { zoom: pinchK, reset: resetZoom } = usePinchZoom(canvasBox);
 watch(() => props.el.id, resetZoom);
-const scale = computed(() => fitScale.value * pinchK.value);
+// halaman panjang + keyboard muncul: otomatis zoom ke lebar layar supaya teks yang diedit besar & terlihat; selesai mengetik → kembali muat utuh
+const widthFit = computed(() => (cw.value ? Math.min(1.2, Math.max(0.2, (cw.value - 24) / PAGE_STAGE.width)) : 0));
+const zoomText = ref(false);
+const scale = computed(() => (zoomText.value ? Math.max(fitScale.value, widthFit.value) : fitScale.value) * pinchK.value);
+// gulir ke teks yang sedang diketik (di dalam kanvas saja)
+let revealT = null;
+function reveal() {
+  const c = canvasBox.value;
+  const t = c?.querySelector(".ps-inline");
+  if (!c || !t) return;
+  const r = t.getBoundingClientRect(), cr = c.getBoundingClientRect();
+  const dy = r.top + r.height / 2 - (cr.top + cr.height / 2);
+  if (Math.abs(dy) > 4) c.scrollTop += dy;
+}
+const revealSoon = () => { clearTimeout(revealT); revealT = setTimeout(reveal, 60); };
+watch(() => props.typing, (v) => {
+  if (v) zoomText.value = true;
+  else if (zoomText.value) { zoomText.value = false; resetZoom(); }
+  revealSoon(); setTimeout(reveal, 400);
+});
+watch([ch, mT], () => { if (props.typing) revealSoon(); });
 
 watch(() => props.el, () => { picked.value = true; }); // pindah ke elemen lain → terpilih lagi
 function onStageEdit(id, part) { if (id === props.el.id) picked.value = true; emit("edit", id, part); }
@@ -98,10 +118,10 @@ const handleTick = computed(() => {
         </span>
       </div>
 
-      <ModalHeadBar v-if="modalHead" :head="modalHead" flat /> <!-- header menempel penuh ke kiri-kanan layar, tidak ikut zoom -->
       <div ref="canvasBox" class="eo-canvas">
-        <div class="eo-col" :style="{ width: PAGE_STAGE.width * scale + 'px' }">
-        <div class="eo-stagewrap" :style="{ width: PAGE_STAGE.width * scale + 'px', height: pageH * scale + 'px', touchAction: typing ? undefined : 'none', background: modalHead?.body }">
+        <div class="eo-col" :class="{ hd: modalHead }" :style="{ width: PAGE_STAGE.width * scale + 'px' }">
+        <ModalHeadBar v-if="modalHead" :head="modalHead" />
+        <div class="eo-stagewrap" :class="{ hd: modalHead }" :style="{ width: PAGE_STAGE.width * scale + 'px', height: pageH * scale + 'px', touchAction: typing ? undefined : 'none', background: modalHead?.body }">
           <div class="eo-clip"><PageStage :page="page" :scale="scale" :height="stageHeight" :data="data" :designer="designer" editable still active :inline="inlineId" :gift-parts="parts" :typing="typing" @inline-activate="emit('inline-activate')" @edit="onStageEdit" @measure="mT = $event" /></div>
           <ElementHandles v-if="picked" :id="partId || el.id" :el="partId ? partEl : el" :actions="!partId" :transform="!typing" :scale="scale" :tick="handleTick" :body-drag="!typing" :any-drag="!typing" @select="(id) => emit('edit', id)" @move="onMove" @duplicate="emit('duplicate')" @delete="emit('delete')" />
         </div>

@@ -122,7 +122,11 @@ export function plainPage(tpl, section, data = {}, content = null, quotes = null
     }
   });
   seedFromContent(p, section, content, data);
-  if (section === "mempelai" && Array.isArray(quotes) && quotes.length) p.elements.unshift(...quotes); // quote/ayat paling atas
+  if (section === "mempelai" && Array.isArray(quotes) && quotes.length) {
+    const first = p.elements[0]; // elemen pertama template (foto) dijauhkan sedikit dari quote/ayat di atasnya
+    if (first) first.mt = (Number(first.mt) || 0) + 14;
+    p.elements.unshift(...quotes); // quote/ayat paling atas
+  }
   return p;
 }
 

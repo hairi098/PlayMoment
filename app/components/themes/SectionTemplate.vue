@@ -538,7 +538,7 @@ watch(() => props.editable, (v) => { if (!v) { endText(); oedit.value = null; ge
 
 <template>
   <div v-if="page" ref="box" class="sec-tpl" @click="onAreaClick">
-    <ModalHeadBar v-if="showHead && modalHead" :head="modalHead" />
+    <ModalHeadBar v-if="showHead && modalHead" :head="modalHead" bleed />
     <div class="sec-tpl-wrap" :style="{ height: wrapH + 'px', width: scale < baseScale ? PAGE_STAGE.width * scale + 'px' : null, margin: scale < baseScale ? '0 auto' : null }">
       <ElementHandles v-if="handleId" :id="handleId" :el="elById(handleId)" :scale="scale" :tick="`${measured}|${scale}`" @move="onHandleMove" @duplicate="onHandleDup" @delete="delEl(handleId)" />
       <PageStage
