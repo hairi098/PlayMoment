@@ -151,6 +151,14 @@
 
       </div>
 
+      <!-- ── MUSIK: baris ringkas (sama seperti Editor 2) — saklar langsung di sini, daftar lagu di modal ── -->
+      <div v-if="!isPageType" class="ep-mrow">
+        <UIcon name="i-lucide-music" class="ep-mrow-ico" />
+        <span class="ep-mrow-name">{{ !store.musikAktif ? "Musik nonaktif" : store.undangan.musik || "Belum ada lagu dipilih" }}</span>
+        <button type="button" class="ep-mrow-sw" :class="{ on: store.musikAktif }" role="switch" :aria-checked="!!store.musikAktif" aria-label="Musik latar aktif" @click="store.musikAktif = !store.musikAktif"><i /></button>
+        <button type="button" class="ep-mrow-pick" @click="musikOpen = true">Pilih Musik</button>
+      </div>
+
       <!-- ── EDITOR VISUAL (Tema 1): tampil seperti preview, klik objek → form edit ── -->
       <div v-if="veActive" class="ve-wrap" data-tour="sections">
         <div class="ve-tabs">
@@ -939,54 +947,6 @@
         </Transition>
       </div>
 
-      <!-- ── MUSIC FOOTER STRIP ── -->
-      <div v-if="!isPageType" class="ep-music-strip">
-        <div class="ep-music-strip-header">
-          <span class="ep-music-strip-title">Music</span>
-          <span class="ep-badge-aktif" v-if="store.musikAktif">Aktif</span>
-          <span class="ep-badge-nonaktif" v-else>Nonaktif</span>
-          <button
-            class="ep-toggle ep-toggle-sm"
-            :class="{ 'ep-toggle-on': store.musikAktif }"
-            style="margin-left: auto"
-            @click="store.musikAktif = !store.musikAktif"
-          >
-            <span class="ep-toggle-knob"></span>
-          </button>
-        </div>
-        <div class="ep-music-now">
-          <svg width="16" height="16" fill="none" viewBox="0 0 24 24">
-            <circle cx="12" cy="12" r="10" stroke="#7ecec4" stroke-width="2" />
-            <polygon points="10 8 16 12 10 16 10 8" fill="#7ecec4" />
-          </svg>
-          <span class="ep-music-name">{{
-            store.undangan.musik || "Bermuara - Mahalini & Rizky Febian"
-          }}</span>
-          <button class="ep-music-ganti-btn" @click="musikOpen = true">
-            Ganti
-          </button>
-        </div>
-        <div class="ep-music-actions">
-          <button class="ep-btn-outline" @click="musikOpen = true">
-            Costum Music
-          </button>
-          <button class="ep-btn-primary" @click="musikOpen = true">
-            <svg
-              width="14"
-              height="14"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              stroke-width="2.5"
-            >
-              <line x1="12" y1="5" x2="12" y2="19" />
-              <line x1="5" y1="12" x2="19" y2="12" />
-            </svg>
-            Tambah Music
-          </button>
-        </div>
-      </div>
-
         <!-- Sound Effect & Sound Typing -->
       <div v-if="!isPageType" class="ep-status-row">
         <!-- Sound Effect (hanya tema tap to open) -->
@@ -1502,7 +1462,7 @@
     </UModal>
 
     <!-- ── MODAL: Pengaturan ── -->
-    <UModal v-model:open="pengaturanOpen" title="Pengaturan" :ui="modalUi">
+    <UModal v-model:open="pengaturanOpen" title="Pengaturan" :ui="modalUiCenter">
       <template #body>
         <div class="modal-body-pad">
           <p class="modal-section-label" style="margin-bottom: 12px">
@@ -1712,6 +1672,7 @@
       </template>
       <template #footer>
         <div class="modal-footer-btns">
+          <UButton class="btn-footer-cancel" as="a" :href="waCustomMusikUrl" target="_blank" rel="noopener" icon="i-lucide-music-4">Custom Musik</UButton>
           <UButton class="btn-footer-primary" @click="musikOpen = false">Selesai</UButton>
         </div>
       </template>
@@ -1912,7 +1873,7 @@
     <MediaPicker v-model:open="imageModalOpen" deletable @select="onImagePicked" />
 
     <!-- ── MODAL: Tutorial (pilih topik → tutorial interaktif menyorot objek di layar) ── -->
-    <UModal v-model:open="tutorialOpen" title="Tutorial" :ui="modalUi">
+    <UModal v-model:open="tutorialOpen" title="Tutorial" :ui="modalUiCenter">
       <template #body>
         <div class="modal-body-pad">
           <p class="tutorial-intro">Pilih topik. Layar akan menuntunmu langkah demi langkah sambil menunjukkan bagian yang dimaksud.</p>
@@ -2067,174 +2028,94 @@
     </UModal>
 
     <!-- ── MODAL: Kirim Undangan ── -->
-    <UModal v-model:open="kirimOpen" title="Kirim Undangan" :ui="{ content: 'w-[calc(100vw-32px)] max-w-[550px] mx-auto rounded-2xl !bg-white !text-slate-900 ring-1 ring-slate-200' }">
+    <UModal v-model:open="kirimOpen" title="Kirim Undangan" :ui="{ overlay: '!z-[100000]', content: '!z-[100001] w-[calc(100vw-32px)] max-w-[540px] mx-auto my-auto max-h-[88dvh] rounded-2xl !bg-white !text-slate-900 ring-1 ring-slate-200', body: 'overflow-y-auto overscroll-contain', title: '!text-[#1a2e45]' }">
       <template #body>
-        <div class="modal-body-pad kirim-modal-scroll" style="max-height: min(70dvh, 600px); overflow-y: auto;">
-          <p class="kirim-subtitle" style="font-size: 13px; color: #6b7280; margin: 0 0 14px; font-weight: 600;">
-            {{ store.undangan.judul || "Undangan Digital" }}
-          </p>
+        <div class="kx">
+          <p class="kx-event">{{ store.undangan.judul || "Undangan Digital" }}</p>
 
-          <div class="kirim-note-box" style="border: 1px solid #e5e7eb; border-radius: 12px; padding: 14px; background: #fafbfc; margin-bottom: 14px;">
-            <p class="kirim-note-title" style="font-size: 13px; font-weight: 800; color: #1a2e45; margin: 0 0 8px;">Catatan</p>
-            <ul class="kirim-note-list" style="margin: 0; padding-left: 18px; font-size: 12px; color: #6b7280; line-height: 1.55;">
-              <li>Share link umum cocok untuk grup (keluarga, alumni, komunitas).</li>
-              <li>Untuk tamu bernama spesifik, tambah ke daftar tamu lalu kirim via WhatsApp agar pesan personal.</li>
-            </ul>
-          </div>
+          <!-- Link undangan -->
+          <section class="kx-card">
+            <p class="kx-label">Link undangan</p>
+            <a :href="undanganLink" target="_blank" rel="noopener" class="kx-link" :title="undanganLink">{{ undanganLink }}</a>
 
-          <!-- Link -->
-          <section class="kirim-section-card" style="border: 1px solid #e5e7eb; border-radius: 14px; padding: 14px; background: #fff; margin-bottom: 12px;">
-            <p class="kirim-card-title" style="font-size: 14px; font-weight: 800; color: #1a2e45; margin: 0 0 10px;">Link Undangan</p>
-            <a :href="undanganLink" target="_blank" rel="noopener" class="kirim-link-url" style="display: block; font-size: 12px; color: #1a2e45; font-weight: 600; word-break: break-all; margin-bottom: 10px;">
-              {{ undanganLink }}
-            </a>
-            <input
-              v-model="namaTamu"
-              class="modal-input"
-              type="text"
-              placeholder="Nama tamu (untuk preview link & pesan)"
-              style="margin-bottom: 10px;"
-            />
-            <div class="kirim-link-actions" style="display: flex; gap: 10px; flex-wrap: wrap;">
-              <button type="button" class="btn-outline" style="background: #fff; border: 1.5px solid #7ecec4; color: #1a2e45; flex: 1; border-radius: 10px; font-size: 13px; font-weight: 700; padding: 10px 16px; cursor: pointer;" @click="shareUndangan">
-                Share
+            <label class="kx-label" for="kx-nama">Nama tamu <span class="kx-opt">(opsional)</span></label>
+            <input id="kx-nama" v-model="namaTamu" class="kx-input" type="text" placeholder="Contoh: Budi &amp; Keluarga" autocomplete="off" />
+            <p class="kx-help">Nama ini tampil di preview link dan di pesan yang dikirim.</p>
+
+            <div class="kx-row">
+              <button type="button" class="kx-btn" @click="copyLink()">
+                <UIcon :name="copied ? 'i-lucide-check' : 'i-lucide-copy'" /> {{ copied ? "Tersalin" : "Salin Link" }}
               </button>
-              <button type="button" class="btn-primary" style="background: #7ecec4; color: #1a2e45; flex: 1; border-radius: 10px; font-size: 13px; font-weight: 700; padding: 10px 16px; cursor: pointer; border: none;" @click="copyLink()">
-                {{ copied ? "✓ Disalin" : "Copy Link" }}
+              <button type="button" class="kx-btn kx-btn-primary" @click="shareUndangan">
+                <UIcon name="i-lucide-share-2" /> Bagikan
               </button>
             </div>
+            <p class="kx-note"><UIcon name="i-lucide-info" /> Link umum cocok untuk grup. Untuk tamu tertentu, tambahkan ke daftar tamu lalu kirim lewat WhatsApp agar pesannya personal.</p>
           </section>
 
-          <!-- Template -->
-          <section class="kirim-section-card" style="border: 1px solid #e5e7eb; border-radius: 14px; padding: 14px; background: #fff; margin-bottom: 12px;">
-            <div class="kirim-card-head" style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px;">
-              <p class="kirim-card-title" style="font-size: 14px; font-weight: 800; color: #1a2e45; margin: 0;">Template Pesan</p>
-              <button type="button" class="btn-text" style="background: none; color: #1a2e45; padding: 4px 8px; border: none; font-size: 13px; font-weight: 700; cursor: pointer;" @click="openTemplateModal">
-                Edit Template
-              </button>
+          <!-- Template pesan -->
+          <section class="kx-card">
+            <div class="kx-head">
+              <p class="kx-title">Template Pesan</p>
+              <button type="button" class="kx-link-btn" @click="openTemplateModal"><UIcon name="i-lucide-pencil" /> Edit</button>
             </div>
-            <div class="kirim-pesan-preview" style="background: #f8fafc; border: 1px solid #edf2f7; border-radius: 10px; padding: 12px; font-size: 12px; color: #374151; line-height: 1.7; margin-bottom: 10px;" v-html="templatePreview" />
+            <div class="kx-preview" v-html="templatePreview" />
           </section>
 
-          <!-- Stats -->
-          <div class="kirim-stats-row" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px;">
-            <div class="kirim-stat-card" style="border: 1px solid #e5e7eb; border-radius: 12px; padding: 12px 8px; text-align: center; background: #fff;">
-              <span class="kirim-stat-label" style="display: block; font-size: 10px; color: #6b7280; font-weight: 600; margin-bottom: 4px;">Hadir</span>
-              <span class="kirim-stat-val hadir" style="font-size: 22px; font-weight: 900; color: #16a34a;">{{ store.tamuHadir }}</span>
-            </div>
-            <div class="kirim-stat-card" style="border: 1px solid #e5e7eb; border-radius: 12px; padding: 12px 8px; text-align: center; background: #fff;">
-              <span class="kirim-stat-label" style="display: block; font-size: 10px; color: #6b7280; font-weight: 600; margin-bottom: 4px;">Tidak Hadir</span>
-              <span class="kirim-stat-val tidak" style="font-size: 22px; font-weight: 900; color: #dc2626;">{{ store.tamuTidakHadir }}</span>
-            </div>
-            <div class="kirim-stat-card" style="border: 1px solid #e5e7eb; border-radius: 12px; padding: 12px 8px; text-align: center; background: #fff;">
-              <span class="kirim-stat-label" style="display: block; font-size: 10px; color: #6b7280; font-weight: 600; margin-bottom: 4px;">Belum Konfirmasi</span>
-              <span class="kirim-stat-val belum" style="font-size: 22px; font-weight: 900; color: #d97706;">{{ tamuBelum }}</span>
-            </div>
-          </div>
-
-          <!-- Tamu actions -->
-          <div class="kirim-tamu-actions" style="display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px;">
-            <input
-              ref="importInput"
-              type="file"
-              accept=".csv,.txt"
-              style="display: none;"
-              @change="handleImportFile"
-            />
-            <button type="button" class="btn-outline" style="background: #fff; border: 1.5px solid #7ecec4; color: #1a2e45; flex: 1; border-radius: 10px; font-size: 13px; font-weight: 700; padding: 10px 16px; cursor: pointer;" @click="triggerImport">
-              Impor (.txt / .csv)
-            </button>
-            <button type="button" class="btn-primary" style="background: #7ecec4; color: #1a2e45; flex: 1; border-radius: 10px; font-size: 13px; font-weight: 700; padding: 10px 16px; cursor: pointer; border: none;" @click="openTamuModal">
-              + Tamu
-            </button>
+          <!-- Ringkasan RSVP -->
+          <div class="kx-stats" role="group" aria-label="Ringkasan konfirmasi kehadiran">
+            <div class="kx-stat"><b class="hadir">{{ store.tamuHadir }}</b><span>Hadir</span></div>
+            <div class="kx-stat"><b class="tidak">{{ store.tamuTidakHadir }}</b><span>Tidak hadir</span></div>
+            <div class="kx-stat"><b class="belum">{{ tamuBelum }}</b><span>Belum konfirmasi</span></div>
           </div>
 
           <!-- Daftar tamu -->
-          <section class="kirim-section-card" style="border: 1px solid #e5e7eb; border-radius: 14px; padding: 14px; background: #fff; margin-bottom: 12px;">
-            <p class="kirim-card-title" style="font-size: 14px; font-weight: 800; color: #1a2e45; margin: 0 0 10px;">Daftar Tamu</p>
+          <section class="kx-card">
+            <div class="kx-head">
+              <p class="kx-title">Daftar Tamu <span class="kx-count">{{ filteredTamu.length }}</span></p>
+              <div class="kx-head-acts">
+                <input ref="importInput" type="file" accept=".csv,.txt" style="display: none" @change="handleImportFile" />
+                <button type="button" class="kx-btn kx-btn-sm" @click="triggerImport"><UIcon name="i-lucide-upload" /> Impor</button>
+                <button type="button" class="kx-btn kx-btn-sm kx-btn-primary" @click="openTamuModal"><UIcon name="i-lucide-plus" /> Tamu</button>
+              </div>
+            </div>
 
-            <div class="kirim-filter-row" style="display: flex; gap: 8px; margin-bottom: 10px;">
-              <select v-model="filterStatus" class="kirim-select" style="flex: 0 0 auto; border: 1.5px solid #e2e8f0; border-radius: 10px; padding: 8px 10px; font-size: 12px; font-family: inherit;">
+            <div class="kx-filter">
+              <select v-model="filterStatus" class="kx-input kx-select" aria-label="Filter status">
                 <option value="semua">Semua status</option>
                 <option value="hadir">Hadir</option>
                 <option value="tidak">Tidak hadir</option>
                 <option value="belum">Belum konfirmasi</option>
               </select>
-              <input
-                v-model="searchTamu"
-                class="modal-input kirim-search"
-                type="search"
-                placeholder="Cari nama / WA..."
-                style="flex: 1; margin-bottom: 0;"
-              />
+              <input v-model="searchTamu" class="kx-input" type="search" placeholder="Cari nama atau WA…" />
             </div>
 
-            <div class="kirim-tamu-toolbar" style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px;">
-              <label class="kirim-check-all" style="display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: #374151; flex: 1; min-width: 140px;">
-                <input
-                  type="checkbox"
-                  :checked="allFilteredSelected"
-                  @change="toggleSelectAll"
-                />
-                Pilih semua ({{ filteredTamu.length }})
+            <div class="kx-bar">
+              <label class="kx-checkall">
+                <input type="checkbox" :checked="allFilteredSelected" @change="toggleSelectAll" />
+                {{ selectedIds.length ? `${selectedIds.length} dipilih` : "Pilih semua" }}
               </label>
-              <button
-                type="button"
-                class="btn-dark"
-                style="background: #1a2e45; color: #fff; border-radius: 10px; font-size: 13px; font-weight: 700; padding: 10px 16px; cursor: pointer; border: none;"
-                :disabled="!selectedIds.length"
-                @click="kirimKeTerpilih"
-              >
-                Kirim WA ({{ selectedIds.length }})
-              </button>
-              <button
-                type="button"
-                class="btn-danger"
-                style="background: #fee2e2; color: #dc2626; border-radius: 10px; font-size: 13px; font-weight: 700; padding: 10px 16px; cursor: pointer; border: none;"
-                :disabled="!selectedIds.length"
-                @click="hapusTerpilih"
-              >
-                Hapus
-              </button>
+              <button type="button" class="kx-btn kx-btn-sm kx-btn-dark" :disabled="!selectedIds.length" @click="kirimKeTerpilih"><UIcon name="i-lucide-send" /> Kirim WA</button>
+              <button type="button" class="kx-btn kx-btn-sm kx-btn-danger" :disabled="!selectedIds.length" @click="hapusTerpilih"><UIcon name="i-lucide-trash-2" /> Hapus</button>
             </div>
 
-            <div class="kirim-tamu-list" style="max-height: 250px; overflow-y: auto;">
-              <div
-                v-for="tamu in filteredTamu"
-                :key="tamu.id"
-                class="kirim-tamu-item"
-                style="display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 8px; padding: 10px 4px; border-bottom: 1px solid #f3f4f6;"
-              >
-                <label class="kirim-tamu-check" style="display: flex; align-items: center; gap: 8px; cursor: pointer; min-width: 0;">
-                  <input
-                    type="checkbox"
-                    :checked="selectedIds.includes(tamu.id)"
-                    @change="toggleSelect(tamu.id)"
-                  />
-                  <span class="kirim-tamu-nama" style="font-size: 13px; font-weight: 600; color: #1a2e45;">{{ tamu.nama }}</span>
-                  <span v-if="tamu.whatsapp" class="kirim-tamu-wa" style="font-size: 11px; color: #9ca3af;">{{ tamu.whatsapp }}</span>
+            <ul v-if="filteredTamu.length" class="kx-list">
+              <li v-for="tamu in filteredTamu" :key="tamu.id" class="kx-item">
+                <label class="kx-who">
+                  <input type="checkbox" :checked="selectedIds.includes(tamu.id)" @change="toggleSelect(tamu.id)" />
+                  <span class="kx-ava" aria-hidden="true">{{ (tamu.nama || "?").trim().charAt(0).toUpperCase() }}</span>
+                  <span class="kx-name"><b>{{ tamu.nama }}</b><small v-if="tamu.whatsapp">{{ tamu.whatsapp }}</small></span>
                 </label>
-                <span class="kirim-tamu-status" :class="statusClass(tamu)" style="font-size: 10px; font-weight: 700; white-space: nowrap;">
-                  {{ statusLabel(tamu) }}
+                <span class="kx-pill" :class="statusClass(tamu)">{{ statusLabel(tamu) }}</span>
+                <span class="kx-acts">
+                  <button type="button" class="kx-ic" title="Kirim WA" aria-label="Kirim WA" @click="kirimKeSatu(tamu)"><UIcon name="i-lucide-send" /></button>
+                  <button type="button" class="kx-ic danger" title="Hapus" aria-label="Hapus tamu" @click="hapusTamu(tamu.id)"><UIcon name="i-lucide-trash-2" /></button>
                 </span>
-                <div class="kirim-tamu-btns" style="display: flex; gap: 4px;">
-                  <button type="button" class="btn-icon" style="width: 34px; height: 34px; border: 1px solid #e5e7eb; border-radius: 8px; background: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; color: #1a2e45;" title="Kirim WA" @click="kirimKeSatu(tamu)">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <line x1="22" y1="2" x2="11" y2="13" />
-                      <polygon points="22 2 15 22 11 13 2 9 22 2" />
-                    </svg>
-                  </button>
-                  <button type="button" class="btn-icon danger" style="width: 34px; height: 34px; border: 1px solid #e5e7eb; border-radius: 8px; background: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; color: #dc2626;" title="Hapus" @click="hapusTamu(tamu.id)">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <polyline points="3 6 5 6 21 6" />
-                      <path d="M19 6l-1 14H6L5 6" />
-                    </svg>
-                  </button>
-                </div>
-              </div>
-              <div v-if="filteredTamu.length === 0" class="kirim-tamu-empty" style="font-size: 12px; color: #9ca3af; text-align: center; padding: 24px 8px; line-height: 1.5;">
-                Belum ada tamu. Tambah manual atau impor file (format: Nama atau Nama,0812xxx per baris).
-              </div>
+              </li>
+            </ul>
+            <div v-else class="kx-empty">
+              <UIcon name="i-lucide-users" />
+              <p>Belum ada tamu.<br />Tambah manual atau impor file (format: <i>Nama</i> atau <i>Nama,0812xxx</i> per baris).</p>
             </div>
           </section>
         </div>
@@ -2431,6 +2312,12 @@ const waHapusMusikUrl = computed(() => {
   const nama =
     store.undangan?.judul || store.undangan?.domain || store.slug || "-";
   const pesan = `Halo Admin PlayMoment, saya mau menghilangkan watermark nama musik di undangan saya "${nama}" (slug: ${store.slug || "-"}). Mohon info caranya.`;
+  return `https://wa.me/628123456789?text=${encodeURIComponent(pesan)}`;
+});
+// ── Link WA admin: request musik custom (lagu pilihan sendiri di luar daftar)
+const waCustomMusikUrl = computed(() => {
+  const nama = store.undangan?.judul || store.undangan?.domain || store.slug || "-";
+  const pesan = `Halo Admin PlayMoment, saya mau pakai musik custom (lagu pilihan sendiri) di undangan saya "${nama}" (slug: ${store.slug || "-"}). Mohon info caranya.`;
   return `https://wa.me/628123456789?text=${encodeURIComponent(pesan)}`;
 });
 const assetStore = useAssetStore();
@@ -4622,8 +4509,7 @@ function onPagePersist() {
 function bgcSave() {
   // Simpan background cover langsung ke DB (tidak tunggu autosave), lalu tutup modal
   persistEditorSnapshot();
-  bgcOpen.value = false;
-  showToast("✅ Background cover tersimpan");
+  bgcOpen.value = false; // tanpa toast sendiri: notifikasi simpan bawaan sudah muncul
 }
 function bgcFx(patch) { Object.assign(bgcData(), patch); }
 function bgcUseMain() { bgcData().active = false; }
@@ -5645,7 +5531,12 @@ async function simpanPengaturan() {
   gap: 12px;
   width: 100%;
 }
-.ep-cover-acts { display: inline-flex; gap: 8px; }
+.ep-cover-acts { display: inline-flex; gap: 8px; flex: 0 0 auto; }
+.ep-cover-ttl { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ep-cover-bg { flex: 0 0 auto; white-space: nowrap; }
+.ep-cover-bg :deep(svg), .ep-cover-bg :deep(.iconify), .ep-cover-bg :deep([class*="i-lucide"]) { flex: 0 0 auto; }
+/* layar sempit: tombol Layout/Background jadi ikon saja supaya judul & tombol tidak berdesakan */
+@media (max-width: 360px) { .ep-cover-bg { padding: 0; width: 38px; justify-content: center; } .ep-cover-bg span { display: none; } }
 .ep-tpl-bar { margin-bottom: 12px; }
 .ep-cover-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; }
 .ep-cover-ttl { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; color: #1a2e45; }
@@ -5787,6 +5678,16 @@ async function simpanPengaturan() {
 }
 
 /* ── MUSIC STRIP ── */
+.ep-mrow { margin: 10px 16px 0; display: flex; align-items: center; gap: 10px; background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 10px 16px; } /* sejajar dengan kartu Status Undangan di atasnya */
+.ep-mrow-ico { color: #b76b78; flex-shrink: 0; }
+.ep-mrow-name { flex: 1; min-width: 0; font-size: 13px; color: #1a2e45; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ep-mrow-sw { flex: none; width: 46px; height: 28px; border-radius: 999px; border: 0; background: #cbd5e1; padding: 3px; display: inline-flex; align-items: center; cursor: pointer; transition: background-color .2s; -webkit-tap-highlight-color: transparent; }
+.ep-mrow-sw i { width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(15, 23, 42, .3); transition: transform .2s; }
+.ep-mrow-sw.on { background: #0f766e; }
+.ep-mrow-sw.on i { transform: translateX(18px); }
+.ep-mrow-pick { flex: none; min-height: 34px; padding: 0 12px; border-radius: 10px; border: 1px solid #cbd5e1; background: #fff; color: #1a2e45; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; -webkit-tap-highlight-color: transparent; }
+.ep-mrow-pick:active { background: #e6f4f1; border-color: #7ecec4; }
+@media (prefers-reduced-motion: reduce) { .ep-mrow-sw, .ep-mrow-sw i { transition: none; } }
 .ep-music-strip {
   margin: 14px 16px 0;
   background: #fff;
@@ -8561,6 +8462,64 @@ async function simpanPengaturan() {
 
 <!-- FIX DARK MODE: tidak scoped, biar berlaku ke :root/html juga -->
 <style>
+/* ══ KIRIM UNDANGAN (modal) — bersih & konsisten ══ */
+.kx { display: flex; flex-direction: column; gap: 12px; color: #1a2e45; }
+.kx-event { margin: 0; font-size: 13px; font-weight: 600; color: #64748b; }
+.kx-card { border: 1px solid #e2e8f0; border-radius: 14px; padding: 14px; background: #fff; }
+.kx-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.kx-head-acts { display: inline-flex; gap: 6px; flex: 0 0 auto; }
+.kx-title { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 800; color: #1a2e45; }
+.kx-count { min-width: 22px; padding: 1px 7px; border-radius: 999px; background: #eef7f6; color: #0f766e; font-size: 11px; font-weight: 800; text-align: center; }
+.kx-label { display: block; margin: 0 0 6px; font-size: 12px; font-weight: 700; color: #475569; }
+.kx-opt { font-weight: 500; color: #94a3b8; }
+.kx-link { display: block; margin-bottom: 14px; padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 10px; background: #f8fafc; font-size: 12.5px; font-weight: 600; color: #0f766e; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: none; }
+.kx-input { width: 100%; box-sizing: border-box; height: 40px; padding: 0 12px; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; font-size: 14px; font-family: inherit; color: #1a2e45; outline: none; }
+.kx-input:focus { border-color: #7ecec4; box-shadow: 0 0 0 3px rgba(126, 206, 196, .25); }
+.kx-select { flex: 0 0 auto; width: auto; font-size: 13px; }
+.kx-help { margin: 6px 0 12px; font-size: 11.5px; color: #94a3b8; }
+.kx-row { display: flex; gap: 8px; }
+.kx-row .kx-btn { flex: 1; }
+.kx-note { display: flex; gap: 8px; align-items: flex-start; margin: 12px 0 0; padding: 10px 12px; border-radius: 10px; background: #f1f8f7; font-size: 11.5px; line-height: 1.55; color: #475569; }
+.kx-note svg, .kx-note .iconify { flex: 0 0 auto; margin-top: 2px; color: #0f766e; }
+.kx-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid #cbd5e1; background: #fff; color: #1a2e45; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; -webkit-tap-highlight-color: transparent; transition: background-color .15s, border-color .15s; }
+.kx-btn:active { background: #f1f5f9; }
+.kx-btn:disabled { opacity: .45; cursor: not-allowed; }
+.kx-btn-sm { height: 34px; padding: 0 11px; font-size: 12.5px; border-radius: 9px; }
+.kx-btn-primary { background: #0f766e; border-color: #0f766e; color: #fff; }
+.kx-btn-primary:active { background: #115e59; }
+.kx-btn-dark { background: #1a2e45; border-color: #1a2e45; color: #fff; }
+.kx-btn-dark:active { background: #0f1f33; }
+.kx-btn-danger { background: #fff; border-color: #fecaca; color: #dc2626; }
+.kx-btn-danger:active { background: #fef2f2; }
+.kx-link-btn { display: inline-flex; align-items: center; gap: 5px; border: 0; background: none; padding: 4px 6px; font-size: 13px; font-weight: 700; color: #0f766e; cursor: pointer; }
+.kx-preview { padding: 12px; border: 1px solid #edf2f7; border-radius: 10px; background: #f8fafc; font-size: 12.5px; line-height: 1.7; color: #374151; }
+.kx-stats { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid #e2e8f0; border-radius: 14px; background: #fff; }
+.kx-stat { padding: 12px 6px; text-align: center; }
+.kx-stat + .kx-stat { border-left: 1px solid #edf2f7; }
+.kx-stat b { display: block; font-size: 22px; font-weight: 800; line-height: 1.2; }
+.kx-stat span { display: block; margin-top: 2px; font-size: 11px; font-weight: 600; color: #64748b; }
+.kx-stat .hadir { color: #16a34a; } .kx-stat .tidak { color: #dc2626; } .kx-stat .belum { color: #d97706; }
+.kx-filter { display: flex; gap: 8px; margin-bottom: 10px; }
+.kx-filter .kx-input:not(.kx-select) { flex: 1; min-width: 0; }
+.kx-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 8px 10px; margin-bottom: 4px; border-radius: 10px; background: #f8fafc; }
+.kx-checkall { display: inline-flex; align-items: center; gap: 8px; flex: 1; min-width: 110px; font-size: 12.5px; font-weight: 700; color: #475569; cursor: pointer; }
+.kx-list { list-style: none; margin: 0; padding: 0; max-height: 260px; overflow-y: auto; overscroll-behavior: contain; }
+.kx-item { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; padding: 10px 4px; border-bottom: 1px solid #f1f5f9; }
+.kx-item:last-child { border-bottom: 0; }
+.kx-who { display: flex; align-items: center; gap: 10px; min-width: 0; cursor: pointer; }
+.kx-ava { flex: 0 0 auto; width: 32px; height: 32px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: #eef7f6; color: #0f766e; font-size: 13px; font-weight: 800; }
+.kx-name { display: flex; flex-direction: column; min-width: 0; }
+.kx-name b { font-size: 13px; font-weight: 700; color: #1a2e45; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kx-name small { font-size: 11px; color: #94a3b8; }
+.kx-pill { padding: 3px 9px; border-radius: 999px; font-size: 10.5px; font-weight: 700; white-space: nowrap; background: #fef3c7; color: #b45309; }
+.kx-pill.hadir { background: #dcfce7; color: #15803d; } .kx-pill.tidak { background: #fee2e2; color: #b91c1c; }
+.kx-acts { display: inline-flex; gap: 4px; }
+.kx-ic { width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #e2e8f0; border-radius: 9px; background: #fff; color: #475569; font-size: 16px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.kx-ic:active { background: #f1f5f9; } .kx-ic.danger { color: #dc2626; }
+.kx-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 24px 12px; text-align: center; font-size: 12px; line-height: 1.6; color: #94a3b8; }
+.kx-empty svg, .kx-empty .iconify { font-size: 28px; color: #cbd5e1; }
+.kx-empty p { margin: 0; }
+@media (max-width: 400px) { .kx-item { grid-template-columns: minmax(0, 1fr) auto; } .kx-pill { grid-column: 1; justify-self: start; margin-left: 74px; } .kx-acts { grid-row: 1; grid-column: 2; } }
 /* zoom bawaan browser dikunci di editor: topbar sticky & bottom nav fixed tidak ikut ter-zoom → jangan sampai bergeser */
 html.pe-nozoom, html.pe-nozoom body { touch-action: pan-x pan-y; }
 :root {

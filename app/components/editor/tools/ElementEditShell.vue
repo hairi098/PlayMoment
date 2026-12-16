@@ -140,7 +140,7 @@ const handleTick = computed(() => {
 .eo-ov { touch-action: pan-x pan-y; position: fixed; left: 0; right: 0; z-index: 100005; display: flex; flex-direction: column; background: #eef0f4; overscroll-behavior: contain; }
 .eo-top { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; min-height: 48px; padding: 6px 14px; background: #fff; border-bottom: 1px solid #e2e8f0; }
 .eo-name { font-size: 15px; font-weight: 700; color: #1a2e45; letter-spacing: .01em; }
-.eo-canvas { touch-action: none; flex: 1 1 auto; min-height: 0; display: flex; overflow: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.eo-canvas { touch-action: none; flex: 1 1 0; min-height: 0; display: flex; overflow: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .eo-stagewrap { touch-action: none; position: relative; flex-shrink: 0; margin: auto; border-radius: 16px; box-shadow: 0 6px 24px rgba(15, 23, 42, .18); background: #fff; }
 .eo-clip { position: absolute; inset: 0; border-radius: 16px; overflow: hidden; }
 .eo-col { flex-shrink: 0; margin: auto; }
@@ -149,12 +149,18 @@ const handleTick = computed(() => {
 .eo-stagewrap.hd { border-radius: 0 0 16px 16px; box-shadow: none; }
 .eo-stagewrap.hd .eo-clip { border-radius: 0 0 16px 16px; }
 /* bar alat = kartu mengambang, lengkung di SEMUA sudut (atas & bawah), tidak menempel ke tepi layar */
-.eo-sheet { flex: 0 1 auto; position: relative; background: #fff; border: 0; border-radius: 24px; box-shadow: 0 4px 22px rgba(15, 23, 42, .14); margin: 0 8px calc(8px + env(safe-area-inset-bottom, 0px)); padding: 10px 12px; max-height: 46%; overflow-x: hidden; overflow-y: auto; }
+.eo-sheet { flex: 0 0 auto; position: relative; background: #fff; border: 0; border-radius: 24px; box-shadow: 0 4px 22px rgba(15, 23, 42, .14); margin: 0 8px calc(8px + env(safe-area-inset-bottom, 0px)); padding: 10px 12px; max-height: 46%; overflow-x: hidden; overflow-y: auto; }
 .eo-done { flex: 0 0 auto; height: 38px; padding: 0 16px 0 12px; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; background: #0f766e; border: 0; color: #fff; font-size: 14px; font-weight: 700; -webkit-tap-highlight-color: transparent; }
 .eo-acts { display: inline-flex; align-items: center; gap: 8px; }
 .eo-bg { height: 38px; padding: 0 14px 0 10px; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; background: #fff; border: 1px solid #cbd5e1; color: #1a2e45; font-size: 13px; font-weight: 700; -webkit-tap-highlight-color: transparent; }
-.eo-bg :deep(svg) { width: 17px; height: 17px; }
-@media (max-width: 420px) { .eo-lay.has-bg { padding: 0 10px; } .eo-lay.has-bg span { display: none; } }
+.eo-bg :deep(svg), .eo-bg :deep(.iconify), .eo-bg :deep([class*="i-lucide"]) { width: 17px; height: 17px; flex: 0 0 17px; font-size: 17px; display: inline-block; } /* ikon selalu tampil, tidak ikut menyusut */
+/* responsif: nama menyusut (satu baris, …) — tombol tidak pernah tergencet; layar sempit → Layout/Background jadi ikon saja */
+.eo-top { gap: 8px; }
+.eo-name { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.eo-name small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.eo-acts { flex: 0 0 auto; }
+.eo-bg { flex: 0 0 auto; min-width: 38px; justify-content: center; }
+@media (max-width: 480px) { .eo-bg { padding: 0; width: 38px; } .eo-bg span { display: none; } .eo-top { padding: 6px 10px; } .eo-acts { gap: 6px; }  }
 .eo-done:active { background: #115e59; }
 .eo-done :deep(svg) { width: 18px; height: 18px; }
 </style>

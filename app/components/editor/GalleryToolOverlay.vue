@@ -345,7 +345,8 @@ useTapOutside(canvasBox, deselect, { ignore: props.designer ? ".ps-layer" : "" }
 <style scoped>
 .go-ov { position: fixed; left: 0; right: 0; z-index: 100005; display: flex; flex-direction: column; background: #eef0f4; overscroll-behavior: contain; }
 .go-top { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; padding: 6px 14px; background: #fff; border-bottom: 1px solid #e2e8f0; }
-.go-name { font-size: 15px; font-weight: 700; color: #1a2e45; letter-spacing: .01em; }
+.go-name { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 700; color: #1a2e45; letter-spacing: .01em; }
+.go-acts { flex: 0 0 auto; }
 .go-name small { font-weight: 500; font-size: 12px; color: #64748b; }
 .go-acts { display: inline-flex; align-items: center; gap: 6px; }
 .go-ic { width: 38px; height: 38px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; border: 0; background: #f1f5f9; color: #1a2e45; font-size: 18px; -webkit-tap-highlight-color: transparent; }
@@ -354,7 +355,7 @@ useTapOutside(canvasBox, deselect, { ignore: props.designer ? ".ps-layer" : "" }
 .go-done { height: 38px; padding: 0 16px 0 12px; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; background: #0f766e; border: 0; color: #fff; font-size: 14px; font-weight: 700; -webkit-tap-highlight-color: transparent; }
 .go-done:active { background: #115e59; }
 .go-done :deep(svg) { width: 18px; height: 18px; }
-.go-canvas { flex: 1 1 auto; min-height: 0; display: flex; overflow: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.go-canvas { flex: 1 1 0; min-height: 0; display: flex; overflow: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .go-stagewrap { position: relative; flex-shrink: 0; margin: auto; border-radius: 16px; box-shadow: 0 6px 24px rgba(15, 23, 42, .18); background: #fff; }
 .go-clip { position: absolute; inset: 0; border-radius: 16px; overflow: hidden; }
 .go-col { flex-shrink: 0; margin: auto; }
@@ -362,7 +363,7 @@ useTapOutside(canvasBox, deselect, { ignore: props.designer ? ".ps-layer" : "" }
 .go-col .go-stagewrap { margin: 0; }
 .go-stagewrap.hd { border-radius: 0 0 16px 16px; box-shadow: none; }
 .go-stagewrap.hd .go-clip { border-radius: 0 0 16px 16px; }
-.go-sheet { flex: 0 1 auto; background: #fff; border: 0; border-radius: 24px; box-shadow: 0 4px 22px rgba(15, 23, 42, .14); margin: 0 8px calc(8px + env(safe-area-inset-bottom, 0px)); padding: 10px 12px; max-height: 46%; overflow-x: hidden; overflow-y: auto; }
+.go-sheet { flex: 0 0 auto; background: #fff; border: 0; border-radius: 24px; box-shadow: 0 4px 22px rgba(15, 23, 42, .14); margin: 0 8px calc(8px + env(safe-area-inset-bottom, 0px)); padding: 10px 12px; max-height: 46%; overflow-x: hidden; overflow-y: auto; }
 .go-panel { display: flex; flex-direction: column; gap: 12px; min-height: 84px; max-height: 26dvh; overflow-y: auto; padding: 8px 2px 10px; }
 .go-hint { margin: 0; font-size: 12px; line-height: 1.45; color: #64748b; }
 .go-row { display: flex; gap: 8px; }

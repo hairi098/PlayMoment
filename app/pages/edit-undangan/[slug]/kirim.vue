@@ -1476,4 +1476,36 @@ watch(
   background-size: 800px 100%;
   animation: ks-shimmer 1.4s infinite;
 }
+
+/* ══ Penyegaran tampilan: bersih & konsisten dengan modal Kirim di editor ══ */
+.kirim-page { background: #f4f7f9; }
+.kirim-topbar { border-bottom: 1px solid #e2e8f0; }
+.kirim-back { background: #f1f5f9; }
+.kirim-back:active { background: #e2e8f0; }
+.kirim-title { font-size: 16px; }
+.kirim-subtitle { color: #64748b; }
+.kirim-note-box { border: 0; background: #f1f8f7; border-radius: 12px; padding: 12px 14px; }
+.kirim-note-title { color: #0f766e; font-size: 12.5px; margin-bottom: 6px; }
+.kirim-note-list { color: #475569; font-size: 12px; }
+.kirim-section-card { border-color: #e2e8f0; padding: 16px; }
+.kirim-card-title { font-size: 14px; }
+.kirim-link-url { padding: 10px 12px; margin-bottom: 12px; border: 1px solid #e2e8f0; border-radius: 10px; background: #f8fafc; color: #0f766e; word-break: normal; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: none; }
+.kirim-input { height: 40px; padding: 0 12px; border: 1px solid #cbd5e1; outline: none; font-family: inherit; color: #1a2e45; }
+.kirim-input:focus, .kirim-select:focus { border-color: #7ecec4; box-shadow: 0 0 0 3px rgba(126, 206, 196, .25); }
+.kirim-select { border: 1px solid #cbd5e1; border-radius: 10px; font-family: inherit; color: #1a2e45; }
+.btn-outline, .btn-primary, .btn-dark, .btn-danger { min-height: 40px; padding: 0 16px; border-radius: 10px; font-size: 13px; font-weight: 700; font-family: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.btn-outline { background: #fff; border: 1px solid #cbd5e1; color: #1a2e45; }
+.btn-outline:active { background: #f1f5f9; }
+.btn-primary { background: #0f766e; border: 1px solid #0f766e; color: #fff; }
+.btn-primary:active { background: #115e59; }
+.btn-danger { background: #fff; border: 1px solid #fecaca; color: #dc2626; }
+.btn-danger:active { background: #fef2f2; }
+.btn-outline:disabled, .btn-primary:disabled, .btn-dark:disabled, .btn-danger:disabled { opacity: .45; cursor: not-allowed; }
+.kirim-link-actions .btn-outline, .kirim-link-actions .btn-primary, .kirim-tamu-actions .btn-outline, .kirim-tamu-actions .btn-primary { flex: 1; }
+.kirim-stats-row { gap: 0; border: 1px solid #e2e8f0; border-radius: 14px; background: #fff; overflow: hidden; margin-bottom: 12px; }
+.kirim-stat-card { border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.kirim-stat-card + .kirim-stat-card { border-left: 1px solid #edf2f7; }
+.kirim-stat-val { font-weight: 800; }
+.kirim-tamu-item { border-bottom-color: #f1f5f9; }
+.kirim-tamu-nama { color: #1a2e45; font-weight: 700; }
 </style>

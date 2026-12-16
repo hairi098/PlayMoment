@@ -265,7 +265,7 @@ const modalUi = {
 .bgm-lbl { font-size: 12px; color: #475569; }
 .bgm-pv-wrap { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .bgm-pv-lbl { font-size: 12px; font-weight: 700; color: #475569; align-self: flex-start; }
-.bgm-pv { position: relative; width: 150px; aspect-ratio: 9 / 16; border-radius: 16px; overflow: hidden; background-size: cover; background-position: center; box-shadow: 0 6px 18px rgba(15, 23, 42, .25); border: 3px solid #1e293b; }
+.bgm-pv { position: relative; width: 150px; aspect-ratio: 9 / 16; border-radius: 16px; overflow: hidden; background-size: cover; background-position: center; box-shadow: 0 4px 16px rgba(15, 23, 42, .10); border: 1px solid #e2e8f0; }
 .bgm-pv-real { background: #fff; box-sizing: content-box; }
 .bgm-pv-txt { position: absolute; left: 0; right: 0; bottom: 14%; z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 2px; color: #fff; text-shadow: 0 1px 6px rgba(0, 0, 0, .55); pointer-events: none; }
 .bgm-pv-txt small { font-size: 9px; letter-spacing: .08em; text-transform: uppercase; }

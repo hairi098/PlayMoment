@@ -102,6 +102,20 @@ const titleStyle = computed(() => ({
   textAlign: draft.align || "left"
 }));
 
+// ── animasi judul: bawaan TANPA animasi; begitu user memilih animasi, judul langsung bergerak (pratinjau) ──
+const animCls = computed(() => (draft.anim && /^[A-Za-z]{2,32}$/.test(draft.anim) ? ["animate__animated", `animate__${draft.anim}`] : []));
+const animVars = computed(() => (draft.anim ? { "--animate-duration": `${Number(draft.dur) || 1.4}s`, animationDelay: `${Number(draft.delay) || 0}s` } : {}));
+function replayTitle() {
+  const n = titleEl.value;
+  if (!n || !draft.anim) return;
+  n.style.animationName = "none"; void n.offsetWidth; n.style.animationName = ""; // mulai ulang dari awal
+}
+const onAnimPicked = () => nextTick(() => nextTick(replayTitle)); // dikirim AnimPicker saat animasi dipilih
+let replayT = null;
+watch(() => [draft.dur, draft.delay], () => { clearTimeout(replayT); replayT = setTimeout(replayTitle, 250); }); // ubah durasi/delay → putar ulang
+onMounted(() => window.addEventListener("pm-anim-picked", onAnimPicked));
+onBeforeUnmount(() => { window.removeEventListener("pm-anim-picked", onAnimPicked); clearTimeout(replayT); });
+
 // ── mengetik judul langsung di header (keyboard dibuka di dalam ketukan supaya jalan di iOS) ──
 const titleEl = ref(null);
 const tab = ref("judul"); // judul | header
@@ -199,7 +213,7 @@ watch(htool, (v) => {
       <div ref="canvasBox" class="mh-canvas">
         <div class="mh-col" :style="{ width: PAGE_STAGE.width * scale + 'px' }">
           <div ref="headBox" class="mh-head" :style="{ background: head.bg }" @click="setTab('header')">
-            <div ref="titleEl" class="mh-title" :style="titleStyle" contenteditable="plaintext-only" inputmode="none" spellcheck="false" role="textbox" aria-label="Judul modal" :class="{ idle: !typing }" @click.stop="onTitleTap" @input="onInput" @paste="onPaste" />
+            <div ref="titleEl" class="mh-title" :style="[titleStyle, animVars]" contenteditable="plaintext-only" inputmode="none" spellcheck="false" role="textbox" aria-label="Judul modal" :class="[{ idle: !typing }, animCls]" @click.stop="onTitleTap" @input="onInput" @paste="onPaste" />
             <span class="mh-x" aria-hidden="true">✕</span>
           </div>
           <div class="mh-stage" :style="{ width: PAGE_STAGE.width * scale + 'px', height: pageH * scale + 'px', background: head.body }">
