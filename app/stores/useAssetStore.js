@@ -32,11 +32,16 @@ export const useAssetStore = defineStore("asset", {
   actions: {
     // ── LOAD ALL ASSETS FROM DATABASE ──────────────────────────
     async loadAssets() {
-      // Load Foto Assets
-      const { data: fotoData, error: fotoError } = await supabase
-        .from("foto_assets")
-        .select("*")
-        .order("uploaded_at", { ascending: false });
+      // Foto & musik diambil bersamaan (bukan satu per satu)
+      const [
+        { data: fotoData, error: fotoError },
+        { data: musikData, error: musikError },
+      ] = await Promise.all([
+        supabase.from("foto_assets").select("*").order("uploaded_at", { ascending: false }),
+        supabase.from("musik_assets").select("*").order("uploaded_at", { ascending: false }),
+      ]);
+      const fmtDate = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric" });
+      const dateOf = (v) => (v ? fmtDate.format(new Date(v)) : "-");
 
       if (fotoError) {
         console.error("loadAssets foto error:", fotoError);
@@ -49,22 +54,10 @@ export const useAssetStore = defineStore("asset", {
           storagePath: f.storage_path || null,
           ukuran: f.ukuran || "-",
           tipe: f.tipe || "image/jpeg",
-          uploadedAt: f.uploaded_at
-            ? new Date(f.uploaded_at).toLocaleDateString("id-ID", {
-                day: "numeric",
-                month: "short",
-                year: "numeric",
-              })
-            : "-",
+          uploadedAt: dateOf(f.uploaded_at),
           deskripsi: f.deskripsi || "",
         }));
       }
-
-      // Load Musik Assets
-      const { data: musikData, error: musikError } = await supabase
-        .from("musik_assets")
-        .select("*")
-        .order("uploaded_at", { ascending: false });
 
       if (musikError) {
         console.error("loadAssets musik error:", musikError);
@@ -78,13 +71,7 @@ export const useAssetStore = defineStore("asset", {
           ukuran: m.ukuran || "-",
           durasi: m.durasi || "-",
           tipe: m.tipe || "audio/mp3",
-          uploadedAt: m.uploaded_at
-            ? new Date(m.uploaded_at).toLocaleDateString("id-ID", {
-                day: "numeric",
-                month: "short",
-                year: "numeric",
-              })
-            : "-",
+          uploadedAt: dateOf(m.uploaded_at),
           deskripsi: m.deskripsi || "",
         }));
       }
@@ -183,6 +170,7 @@ export const useAssetStore = defineStore("asset", {
         this.fotoAsset = this.fotoAsset.filter((f) => f.id !== id);
       } catch (err) {
         console.error("deleteFotoAsset error:", err);
+        throw err;
       }
     },
 
@@ -256,6 +244,7 @@ export const useAssetStore = defineStore("asset", {
         this.musikAsset = this.musikAsset.filter((m) => m.id !== id);
       } catch (err) {
         console.error("deleteMusikAsset error:", err);
+        throw err;
       }
     },
   },

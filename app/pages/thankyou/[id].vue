@@ -40,8 +40,10 @@
         <!-- Card Header -->
         <div class="card-header">
           <div class="card-brand">
-            <span class="brand-play">Play</span
-            ><span class="brand-moment">Moment</span>
+            <span class="brand-lockup">
+              <img src="/playmoment/logo-teal.png" alt="" class="brand-logo" />
+              <span class="brand-name">Play<span>Moment</span></span>
+            </span>
           </div>
           <div class="card-meta">
             <span class="meta-date">{{ formattedDate }}</span>
@@ -373,16 +375,24 @@ const statusBadge = computed(() => {
   align-items: flex-start;
   margin-bottom: 16px;
 }
-.card-brand {
-  font-size: 22px;
+.brand-lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.brand-logo {
+  height: 30px;
+  width: auto;
+  display: block;
+}
+.brand-name {
+  font-size: 20px;
   font-weight: 900;
-  letter-spacing: -0.5px;
-}
-.brand-play {
+  letter-spacing: -0.4px;
   color: #1a2e45;
 }
-.brand-moment {
-  color: #1a2e45;
+.brand-name span {
+  color: #0d9488;
 }
 .card-meta {
   display: flex;

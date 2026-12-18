@@ -185,6 +185,25 @@ function applyGuestNameFromQuery() {
   store.undangan.namaTamu = nama;
 }
 
+// Lapor ke server bahwa tamu membuka undangan (total views + per kode tamu).
+// Tidak dihitung: pratinjau di dalam editor (iframe), pemilik/admin yang sedang login, dan refresh di tab yang sama.
+function trackOpen(slug) {
+  try {
+    if (typeof window === "undefined" || window.self !== window.top) return;
+    if (accountStore.currentUser) return;
+    const kode = String(route.query.k || "").trim().toLowerCase();
+    const key = `pm-open:${slug}:${kode}`;
+    if (sessionStorage.getItem(key)) return;
+    sessionStorage.setItem(key, "1");
+    $fetch(`/api/public/invitation/${encodeURIComponent(slug)}/view`, {
+      method: "POST",
+      body: { kode },
+    }).catch(() => {});
+  } catch {
+    /* pelacakan tidak boleh mengganggu tampilan undangan */
+  }
+}
+
 onMounted(async () => {
   const publicSlug = route.params.slug;
   console.log("[preview] 1. slug:", publicSlug);
@@ -259,6 +278,7 @@ onMounted(async () => {
   isHydrated.value = true;
 
   applyGuestNameFromQuery();
+  trackOpen(String(publicSlug));
   window.addEventListener("storage", onStorageChange);
 });
 

@@ -1,4 +1,4 @@
-import { ref, computed } from "vue";
+import { ref, computed, watch } from "vue";
 import { useUndanganStore } from "~/stores/useUndanganStore";
 
 const DEFAULT_TEMPLATE = `Kepada Yth.
@@ -18,8 +18,35 @@ Kami yang berbahagia
 
 \`Mohon maaf perihal undangan hanya dibagikan melalui pesan ini.\``;
 
+// Kode unik per tamu (link personal: ?to=Nama&k=KODE). Tanpa huruf/angka yang mirip (0/o, 1/l/i).
+const KODE_CHARS = "abcdefghjkmnpqrstuvwxyz23456789";
+function randomKode(len = 6) {
+  const bytes = new Uint8Array(len);
+  globalThis.crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => KODE_CHARS[b % KODE_CHARS.length]).join("");
+}
+
 export function useKirimUndangan() {
   const store = useUndanganStore();
+
+  // Beri kode ke tamu yang belum punya (tamu lama, tambah manual, impor, dll). Idempoten.
+  function ensureKodes() {
+    const list = store.daftarTamu;
+    if (!Array.isArray(list) || !list.length) return;
+    const used = new Set(list.map((t) => t?.kode).filter(Boolean));
+    list.forEach((t, i) => {
+      if (!t || t.kode) return;
+      let k;
+      do { k = randomKode(); } while (used.has(k));
+      used.add(k);
+      list[i] = { ...t, kode: k };
+    });
+  }
+  watch(
+    [() => store.daftarTamu, () => (store.daftarTamu || []).length],
+    ensureKodes,
+    { immediate: true },
+  );
 
   const namaTamu = ref("");
   const searchTamu = ref("");
@@ -57,11 +84,12 @@ export function useKirimUndangan() {
     },
   });
 
-  function linkForGuest(nama) {
+  function linkForGuest(nama, kode) {
     const slug = publicSlug.value || "undangan";
     const label = String(nama || "").trim();
     if (!label) return `https://playmoment.id/${slug}`;
-    return `https://playmoment.id/${slug}?to=${encodeURIComponent(label)}`;
+    const k = kode ? `&k=${encodeURIComponent(kode)}` : "";
+    return `https://playmoment.id/${slug}?to=${encodeURIComponent(label)}${k}`;
   }
 
   const undanganLink = computed(() => linkForGuest(namaTamu.value));
@@ -79,7 +107,7 @@ export function useKirimUndangan() {
 
   function buildMessageForGuest(tamu) {
     const nama = tamu?.nama || namaTamu.value || "Tamu Undangan";
-    const link = linkForGuest(nama);
+    const link = linkForGuest(nama, tamu?.kode);
     // Jangan strip format WhatsApp (*bold*, _italic_, `monospace`) — biarkan apa adanya
     return templatePesan.value
       .replace(/\{nama_tamu\}/g, nama)
@@ -102,7 +130,11 @@ export function useKirimUndangan() {
           (t.whatsapp || "").includes(q),
       );
     }
-    if (filterStatus.value === "hadir") {
+    if (filterStatus.value === "belum_kirim") {
+      list = list.filter((t) => !t.terkirim);
+    } else if (filterStatus.value === "terkirim") {
+      list = list.filter((t) => !!t.terkirim);
+    } else if (filterStatus.value === "hadir") {
       list = list.filter((t) => t.hadir === true);
     } else if (filterStatus.value === "tidak") {
       list = list.filter((t) => t.hadir === false);
@@ -110,6 +142,19 @@ export function useKirimUndangan() {
       list = list.filter((t) => t.hadir === null || t.hadir === undefined);
     }
     return list;
+  });
+
+  // Jumlah tamu per filter (untuk chip) + progres pengiriman
+  const counts = computed(() => {
+    const l = store.daftarTamu || [];
+    return {
+      semua: l.length,
+      belum_kirim: l.filter((t) => !t.terkirim).length,
+      terkirim: l.filter((t) => !!t.terkirim).length,
+      hadir: l.filter((t) => t.hadir === true).length,
+      tidak: l.filter((t) => t.hadir === false).length,
+      belum: l.filter((t) => t.hadir === null || t.hadir === undefined).length,
+    };
   });
 
   const allFilteredSelected = computed(() => {
@@ -317,6 +362,17 @@ export function useKirimUndangan() {
     return n;
   }
 
+  // ── Status terkirim (disimpan di record tamu → ikut tersimpan bersama daftar tamu) ──
+  function tandaiTerkirim(tamu, val = true) {
+    const idx = (store.daftarTamu || []).findIndex((t) => t.id === tamu.id);
+    if (idx === -1) return;
+    store.daftarTamu[idx] = {
+      ...store.daftarTamu[idx],
+      terkirim: !!val,
+      terkirimAt: val ? new Date().toISOString() : null,
+    };
+  }
+
   function openWhatsApp(tamu) {
     const text = encodeURIComponent(buildMessageForGuest(tamu));
     const phone = normalizeWa(tamu.whatsapp);
@@ -324,6 +380,125 @@ export function useKirimUndangan() {
       ? `https://wa.me/${phone}?text=${text}`
       : `https://wa.me/?text=${text}`;
     window.open(url, "_blank", "noopener,noreferrer");
+    tandaiTerkirim(tamu, true);
+  }
+
+  // ── Kirim berurutan: satu tamu per ketukan (tidak diblokir popup-blocker, tidak ada yang terlewat) ──
+  const antrean = ref({ aktif: false, ids: [], i: 0 });
+  const antreanTamu = computed(() => {
+    const a = antrean.value;
+    if (!a.aktif) return null;
+    return (store.daftarTamu || []).find((t) => t.id === a.ids[a.i]) || null;
+  });
+
+  function mulaiAntrean() {
+    const all = store.daftarTamu || [];
+    let list = all.filter((t) => selectedIds.value.includes(t.id));
+    if (!list.length) list = filteredTamu.value.filter((t) => !t.terkirim);
+    if (!list.length) {
+      showToast("Semua tamu sudah ditandai terkirim");
+      return;
+    }
+    antrean.value = { aktif: true, ids: list.map((t) => t.id), i: 0 };
+  }
+
+  function lanjutAntrean() {
+    const a = antrean.value;
+    if (a.i + 1 >= a.ids.length) {
+      const total = a.ids.length;
+      antrean.value = { aktif: false, ids: [], i: 0 };
+      selectedIds.value = [];
+      showToast(`Selesai — ${total} tamu diproses`);
+    } else {
+      antrean.value = { ...a, i: a.i + 1 };
+    }
+  }
+
+  function kirimAntrean() {
+    const t = antreanTamu.value;
+    if (!t) return;
+    openWhatsApp(t);
+    lanjutAntrean();
+  }
+
+  function hentikanAntrean() {
+    antrean.value = { aktif: false, ids: [], i: 0 };
+  }
+
+  // ── Tempel banyak nama sekaligus: "Budi 0812…", "Sari, 0813…", atau nama saja per baris ──
+  function parseTamuText(text) {
+    const out = [];
+    String(text || "")
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean)
+      .forEach((raw) => {
+        let line = raw.replace(/^\s*\d+\s*[.)]\s+/, ""); // buang penomoran "1." / "2)"
+        let wa = "";
+        const m = line.match(/(\+?\d[\d\s-]{7,17}\d)/);
+        if (m) {
+          wa = m[1].replace(/\D/g, "");
+          line = line.replace(m[1], " ");
+        }
+        const nama = line.replace(/[,;|\t:–-]+/g, " ").replace(/\s+/g, " ").trim();
+        if (nama) out.push({ nama, whatsapp: wa });
+      });
+    return out;
+  }
+
+  function tambahDariTeks(text) {
+    const items = parseTamuText(text);
+    if (!items.length) {
+      showToast("Tidak ada nama yang bisa dibaca");
+      return { added: 0, skipped: 0 };
+    }
+    ensureTamuList();
+    const key = (n, w) => `${String(n).toLowerCase()}|${w}`;
+    const seen = new Set(store.daftarTamu.map((t) => key(t.nama, t.whatsapp || "")));
+    let added = 0;
+    let skipped = 0;
+    items.forEach((it, idx) => {
+      const k = key(it.nama, it.whatsapp);
+      if (seen.has(k)) {
+        skipped++;
+        return;
+      }
+      seen.add(k);
+      store.daftarTamu.push({ id: Date.now() + idx, nama: it.nama, whatsapp: it.whatsapp, hadir: null, jumlah: null });
+      added++;
+    });
+    showToast(skipped ? `${added} tamu ditambahkan, ${skipped} duplikat dilewati` : `${added} tamu ditambahkan`);
+    return { added, skipped };
+  }
+
+  // ── Ekspor daftar tamu ke CSV (bisa dibuka di Excel) ──
+  function eksporCsv() {
+    const list = store.daftarTamu || [];
+    if (!list.length) {
+      showToast("Belum ada tamu untuk diekspor");
+      return;
+    }
+    const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const rows = [["Nama", "WhatsApp", "Status RSVP", "Jumlah Hadir", "Pesan Terkirim", "Kode", "Link Personal"]];
+    list.forEach((t) =>
+      rows.push([t.nama, t.whatsapp || "", statusLabel(t), t.jumlah || "", t.terkirim ? "Ya" : "Belum", t.kode || "", linkForGuest(t.nama, t.kode)]),
+    );
+    const csv = "\uFEFF" + rows.map((r) => r.map(esc).join(",")).join("\r\n");
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `daftar-tamu-${publicSlug.value || "undangan"}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast("Daftar tamu diekspor");
+  }
+
+  // Salin link personal saja (tanpa pesan)
+  function salinLinkSaja(tamu) {
+    navigator.clipboard
+      .writeText(linkForGuest(tamu.nama, tamu.kode))
+      .then(() => showToast(`Link untuk "${tamu.nama}" disalin`))
+      .catch(() => showToast("Gagal menyalin link"));
   }
 
   function kirimKeTerpilih() {
@@ -334,10 +509,7 @@ export function useKirimUndangan() {
       showToast("Pilih minimal satu tamu");
       return;
     }
-    list.forEach((tamu, i) => {
-      setTimeout(() => openWhatsApp(tamu), i * 400);
-    });
-    showToast(`Membuka WhatsApp untuk ${list.length} tamu`);
+    mulaiAntrean(); // buka WhatsApp satu per satu lewat ketukan (popup-blocker tidak memblokir)
   }
 
   function kirimKeSatu(tamu) {
@@ -491,5 +663,18 @@ export function useKirimUndangan() {
     statusLabel,
     statusClass,
     buildMessageForGuest,
+    editingTamuId,
+    counts,
+    tandaiTerkirim,
+    antrean,
+    antreanTamu,
+    mulaiAntrean,
+    kirimAntrean,
+    lanjutAntrean,
+    hentikanAntrean,
+    tambahDariTeks,
+    parseTamuText,
+    eksporCsv,
+    salinLinkSaja,
   };
 }

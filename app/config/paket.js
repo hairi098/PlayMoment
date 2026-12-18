@@ -13,7 +13,7 @@ export const PAKET_CATALOG = [
     priceYearlyIdr: 566_400, // ~20% hemat tahunan
     durationDays: 7,
     maxUndangan: 1,
-    creditPoints: 50, // credit yang didapat saat beli paket
+    creditPoints: 30, // credit yang didapat saat beli paket
     creditPerUndangan: 20, // credit yang terpakai tiap bikin 1 undangan
     featured: false,
     tagline: "Hemat & self-edit",
@@ -49,7 +49,7 @@ export const PAKET_CATALOG = [
     priceYearlyIdr: 1_238_400,
     durationDays: 30,
     maxUndangan: 2,
-    creditPoints: 100,
+    creditPoints: 40,
     creditPerUndangan: 15,
     featured: true,
     tagline: "Hemat tapi Aman",
@@ -85,7 +85,7 @@ export const PAKET_CATALOG = [
     priceYearlyIdr: 1_910_400,
     durationDays: 90,
     maxUndangan: 2,
-    creditPoints: 200,
+    creditPoints: 50,
     creditPerUndangan: 10,
     featured: false,
     tagline: "Terima beres & tenang",

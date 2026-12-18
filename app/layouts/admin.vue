@@ -1,5 +1,5 @@
 <template>
-  <div class="al-root" :class="{ 'al-sidebar-open': sidebarOpen }" @click="closeAll">
+  <div class="al-root" :class="{ 'al-sidebar-open': sidebarOpen, 'al-compact': aset.sistem.ringkas, 'al-calm': aset.sistem.hemat }" @click="closeAll">
     <!-- ══ OVERLAY mobile ══ -->
     <Transition name="al-overlay">
       <div v-if="sidebarOpen" class="al-overlay" @click.stop="sidebarOpen = false" />
@@ -24,7 +24,7 @@
 
       <!-- User Info -->
       <div class="al-user">
-        <div class="al-user-avatar">{{ userInitial }}</div>
+        <div class="al-user-avatar" :style="{ background: aset.profil.avatar }">{{ userInitial }}</div>
         <div class="al-user-info">
           <p class="al-user-name">{{ currentUser?.name || 'Admin' }}</p>
           <span class="al-user-role">Super Admin</span>
@@ -57,7 +57,7 @@
     <!-- ══ MAIN AREA ══ -->
     <div class="al-main">
       <!-- Topbar -->
-      <header class="al-topbar">
+      <header class="al-topbar pm-topbar-shared">
         <!-- Hamburger -->
         <button class="al-hamburger" aria-label="Buka menu" @click.stop="sidebarOpen = !sidebarOpen">
           <span /><span /><span />
@@ -67,22 +67,24 @@
         <div class="al-topbar-title">
           <slot name="title">
             <h1 class="al-page-title">{{ pageTitle }}</h1>
+            <p v-if="pageSubtitle" class="al-page-sub">{{ pageSubtitle }}</p>
           </slot>
         </div>
 
         <!-- Actions slot (tombol tambah, search, dll) -->
         <div class="al-topbar-actions">
           <slot name="actions" />
+          <AdminSearch />
 
           <!-- Profile dropdown -->
           <div class="al-profile-wrap" @click.stop="profileOpen = !profileOpen">
             <button class="al-profile-btn" aria-label="Profil admin">
-              <span class="al-profile-initial">{{ userInitial }}</span>
+              <span class="al-profile-initial" :style="{ background: aset.profil.avatar }">{{ userInitial }}</span>
             </button>
             <Transition name="al-dropdown">
               <div v-if="profileOpen" class="al-profile-dropdown" @click.stop>
                 <div class="al-pd-header">
-                  <div class="al-pd-avatar">{{ userInitial }}</div>
+                  <div class="al-pd-avatar" :style="{ background: aset.profil.avatar }">{{ userInitial }}</div>
                   <div>
                     <p class="al-pd-role">Super Admin</p>
                     <p class="al-pd-name">{{ currentUser?.name }}</p>
@@ -105,7 +107,14 @@
       </header>
 
       <!-- Page content -->
-      <main class="al-content">
+      <nav class="al-bottom" aria-label="Menu cepat">
+        <NuxtLink v-for="item in navItems.slice(0, 4)" :key="item.to" :to="item.to">
+          <span v-html="item.icon" />{{ item.label.split(' ').pop() }}<b v-if="item.badge">{{ item.badge }}</b>
+        </NuxtLink>
+        <button type="button" @click.stop="sidebarOpen = true"><span>☰</span>Lainnya</button>
+      </nav>
+
+      <main ref="contentEl" class="al-content">
         <slot />
       </main>
     </div>
@@ -113,15 +122,20 @@
 </template>
 
 <script setup>
-import { ref, computed } from "vue";
+import { ref, computed, watch, onMounted, onUnmounted } from "vue";
+import "~/assets/css/admin-shared.css";
+import AdminSearch from "~/components/admin/AdminSearch.vue";
 import { useRoute, useRouter } from "vue-router";
 import { useAccountStore } from "~/stores/useAccountStore";
 import { useCustomerIdentity } from "~/composables/useCustomerIdentity";
+import { useAdminSettings, useAdminIdle } from "~/composables/useAdminSettings";
 
 const route = useRoute();
 const accountStore = useAccountStore();
 const { logoutAndRedirect } = useCustomerIdentity();
 
+// Pengaturan admin (Pengaturan → Notifikasi / Keamanan / Tampilan) — satu sumber dengan halaman pengaturan
+const { settings: aset, ensureLoaded, adminNotify } = useAdminSettings();
 const sidebarOpen = ref(false);
 const profileOpen = ref(false);
 
@@ -131,7 +145,9 @@ const userInitial = computed(() => {
   return name.charAt(0).toUpperCase();
 });
 
+const pageSubtitle = computed(() => route.meta.subtitle || "");
 const pageTitle = computed(() => {
+  if (route.meta.title) return route.meta.title;
   const map = {
     "/admin/dashboard": "Dashboard",
     "/admin/pesanan": "Kelola Pesanan",
@@ -188,6 +204,80 @@ const navItems = computed(() => [
   },
 ]);
 
+// Cek pesanan/customer baru sesuai pengaturan admin (interval & jenis notifikasi)
+const contentEl = ref(null);
+let timer, observer;
+let knownStatus = null; // Map id pesanan → status (null = pengecekan pertama, belum ada pembanding)
+let knownCust = null;
+
+// Beri label kolom ke tiap sel agar tabel bisa jadi kartu di HP
+const labelTables = () => {
+  contentEl.value?.querySelectorAll("table.adm-table").forEach((t) => {
+    const heads = [...t.querySelectorAll("thead th")].map((th) => th.textContent.trim());
+    t.querySelectorAll("tbody tr").forEach((tr) =>
+      [...tr.children].forEach((td, i) => (td.dataset.label = heads[i] || "")),
+    );
+  });
+};
+
+const checkOrders = async () => {
+  const n = aset.value.notif;
+  // Tab tersembunyi dilewati, kecuali notifikasi browser aktif
+  if (document.hidden && !n.desktop) return;
+  await accountStore.loadOrders();
+  if (n.akunBaru) await accountStore.loadCustomers();
+
+  const status = new Map((accountStore.orders || []).map((o) => [o.id, o.status]));
+  if (knownStatus) {
+    const fresh = accountStore.ordersAwaitingConfirmation.filter((o) => knownStatus.get(o.id) !== "menunggu_konfirmasi");
+    let done = 0;
+    let canceled = 0;
+    for (const [id, st] of status) {
+      const prev = knownStatus.get(id);
+      if (!prev || prev === st) continue;
+      if (st === "dikonfirmasi") done++;
+      else if (st === "batal") canceled++;
+    }
+    if (n.pesananBaru && fresh.length) adminNotify(`${fresh.length} pesanan baru menunggu konfirmasi`);
+    if (n.pesananSelesai && done) adminNotify(`${done} pesanan dikonfirmasi`);
+    if (n.pesananBatal && canceled) adminNotify(`${canceled} pesanan dibatalkan`);
+  }
+  knownStatus = status;
+
+  if (n.akunBaru) {
+    const ids = new Set((accountStore.customers || []).map((c) => c.id));
+    if (knownCust) {
+      const added = [...ids].filter((id) => !knownCust.has(id)).length;
+      if (added) adminNotify(`${added} customer baru mendaftar`);
+    }
+    knownCust = ids;
+  } else {
+    knownCust = null;
+  }
+};
+
+const startPolling = () => {
+  clearInterval(timer);
+  timer = setInterval(checkOrders, Math.max(15, aset.value.sistem.pollDetik) * 1000);
+};
+watch(() => aset.value.sistem.pollDetik, startPolling);
+
+// Logout otomatis saat tidak aktif (diatur di Pengaturan → Keamanan)
+useAdminIdle(() => handleLogout());
+
+onMounted(() => {
+  ensureLoaded();
+  labelTables();
+  observer = new MutationObserver(labelTables);
+  observer.observe(contentEl.value, { childList: true, subtree: true, characterData: true });
+  checkOrders();
+  startPolling();
+});
+onUnmounted(() => {
+  clearInterval(timer);
+  observer?.disconnect();
+});
+
 function closeAll() {
   profileOpen.value = false;
 }
@@ -199,6 +289,11 @@ async function handleLogout() {
 
 <style>
 /* ── Admin Layout — Global (non-scoped agar slot konten bisa pakai) ── */
+/* Pengaturan → Tampilan */
+.al-compact .adm-table th, .al-compact .adm-table td { padding: 7px 12px; }
+.al-compact .adm-card-head { padding: 11px 16px; }
+.al-compact .adm-card-body { padding: 14px 16px; }
+.al-calm *, .al-calm *::before, .al-calm *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 .al-root {
   display: flex;
   min-height: 100dvh;
@@ -237,7 +332,7 @@ async function handleLogout() {
   display: flex;
   align-items: center;
   gap: 9px;
-  padding: 18px 16px 16px;
+  height: var(--pm-topbar-h); box-sizing: border-box; padding: 0 16px;
   border-bottom: 1px solid rgba(255,255,255,.07);
 }
 .al-logo { height: 26px; width: auto; }
@@ -334,18 +429,10 @@ async function handleLogout() {
 /* ══ MAIN AREA ══ */
 .al-main {
   flex: 1; display: flex; flex-direction: column;
-  min-width: 0; overflow: hidden;
+  min-width: 0; overflow-x: clip; /* clip (bukan hidden) agar sticky tetap bekerja */
 }
 
 /* ── Topbar ── */
-.al-topbar {
-  display: flex; align-items: center; gap: 12px;
-  padding: 0 20px; height: 60px;
-  background: #fff;
-  border-bottom: 1px solid #e8edf3;
-  position: sticky; top: 0; z-index: 100;
-  box-shadow: 0 1px 3px rgba(0,0,0,.04);
-}
 .al-hamburger {
   display: none; flex-direction: column; gap: 5px;
   background: none; border: none; cursor: pointer; padding: 6px;
@@ -359,10 +446,12 @@ async function handleLogout() {
 .al-hamburger:hover span { background: #1a2e45; }
 .al-topbar-title { flex: 1; min-width: 0; }
 .al-page-title {
-  font-size: 17px; font-weight: 800; color: #1a2e45;
-  margin: 0; letter-spacing: -.3px;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  font-size: 18px; font-weight: 800; color: var(--pm-ink);
+  margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
+.al-page-sub { display: none; margin: 1px 0 0; font-size: 13px; color: var(--pm-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (min-width: 640px) { .al-page-title { font-size: 20px; } }
+@media (min-width: 1024px) { .al-page-sub { display: block; } }
 .al-topbar-actions {
   display: flex; align-items: center; gap: 10px; flex-shrink: 0;
 }
@@ -415,9 +504,10 @@ async function handleLogout() {
 
 /* ── Content ── */
 .al-content {
-  flex: 1; padding: 24px;
-  overflow-y: auto; min-height: 0;
+  flex: 1; min-height: 0; padding: 16px;
 }
+@media (min-width: 640px) { .al-content { padding: 24px; } }
+@media (min-width: 1024px) { .al-content { padding: 32px; } }
 
 /* ══ RESPONSIVE ══ */
 @media (max-width: 768px) {
@@ -429,7 +519,35 @@ async function handleLogout() {
   .al-sidebar-close { display: flex; }
   .al-admin-tag { display: none; }
   .al-hamburger { display: flex; }
-  .al-content { padding: 16px; }
-  .al-topbar { padding: 0 14px; }
+}
+
+/* ── Tema bersih, selaras dengan area customer ── */
+.al-root { background:var(--pm-bg); color:var(--pm-ink); font-family:"Nunito","Segoe UI",sans-serif; }
+.al-root .al-sidebar { background:var(--pm-surface); border-right:1px solid var(--pm-line); }
+.al-root .al-brand-play, .al-root .al-user-name { color:var(--pm-ink); }
+.al-root .al-brand-moment { color:var(--pm-primary); }
+.al-root .al-logo { filter:brightness(0); }
+.al-root .al-brand, .al-root .al-user, .al-root .al-sidebar-footer { border-color:var(--pm-line); }
+.al-root .al-nav-item { color:var(--pm-ink-soft); }
+.al-root .al-nav-item:hover { background:var(--pm-bg); color:var(--pm-ink); }
+.al-root .al-nav-item.router-link-active, .al-root .al-nav-item.router-link-active .al-nav-icon { background:var(--pm-primary-soft); color:var(--pm-primary-dark); }
+.al-root :deep(.adm-card), .al-root :deep(.adm-stat) { background:var(--pm-surface); border:1px solid var(--pm-line); border-radius:var(--pm-radius); box-shadow:var(--pm-shadow); }
+.al-root .al-content :deep(.adm-btn-primary) { background:var(--pm-primary); color:#fff; }
+.al-root .al-content :deep(.adm-table th) { background:var(--pm-bg); color:var(--pm-muted); text-transform:none; letter-spacing:0; font-size:12px; }
+.al-bottom { display:none; }
+@media (max-width:768px) {
+  .al-bottom { display:flex; position:fixed; left:0; right:0; bottom:0; z-index:40; background:#fff; border-top:1px solid var(--pm-line); padding-bottom:env(safe-area-inset-bottom,0px); }
+  .al-bottom > * { flex:1; position:relative; display:flex; flex-direction:column; align-items:center; gap:2px; padding:8px 0; border:0; background:none; font:inherit; font-size:11px; font-weight:700; color:var(--pm-muted); text-decoration:none; }
+  .al-bottom .router-link-active { color:var(--pm-primary-dark); }
+  .al-bottom b { position:absolute; top:2px; right:22%; background:var(--pm-danger); color:#fff; border-radius:9px; padding:0 5px; font-size:10px; }
+  .al-root .al-content { padding-bottom:88px !important; }
+}
+@media (max-width:640px) {
+  .al-content :deep(table.adm-table) { display:block; min-width:0; }
+  .al-content :deep(.adm-table thead) { display:none; }
+  .al-content :deep(.adm-table tbody), .al-content :deep(.adm-table td) { display:block; }
+  .al-content :deep(.adm-table tr) { display:block; padding:8px 0; border-bottom:1px solid var(--pm-line); }
+  .al-content :deep(.adm-table td) { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:6px 14px; border:0; text-align:right; }
+  .al-content :deep(.adm-table td::before) { content:attr(data-label); font-size:12px; color:var(--pm-muted); text-align:left; }
 }
 </style>

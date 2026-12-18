@@ -1,71 +1,6 @@
 <template>
-  <div class="dashboard-layout" @click="closeDropdown">
-    <DashboardSidebar class="sidebar-slot" :user="user" />
-
-    <div class="main-area">
-      <!-- TOPBAR -->
-      <header class="topbar">
-        <button
-          class="topbar-menu mobile-only"
-          aria-label="Menu"
-          @click.stop="drawerOpen = !drawerOpen"
-        >
-          <span></span><span></span><span></span>
-        </button>
-        <h1 class="topbar-title">Pengaturan</h1>
-        <p class="topbar-welcome desktop-only">Kelola informasi akun Anda</p>
-
-        <CreditBadge />
-
-        <div class="avatar-wrap" @click.stop="toggleDropdown">
-          <button class="topbar-avatar" aria-label="Profil">
-            <span class="topbar-avatar-initials">{{ getInitials(user?.name) }}</span>
-          </button>
-
-          <Transition name="dropdown">
-            <div v-if="dropdownOpen" class="profile-dropdown">
-              <div class="dropdown-header">
-                <div class="dropdown-avatar">
-                  <span style="font-size:13px;font-weight:800;color:#fff;user-select:none;">{{ getInitials(user?.name) }}</span>
-                </div>
-                <div class="dropdown-userinfo">
-                  <p class="dropdown-paket">{{ user.paket }}</p>
-                  <p class="dropdown-name">{{ user.name }}</p>
-                  <p class="dropdown-email">{{ user.email }}</p>
-                </div>
-              </div>
-              <div class="dropdown-divider"></div>
-              <button class="dropdown-item" @click.stop="handleEditProfile">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16">
-                  <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
-                  <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
-                </svg>
-                Edit Profile
-              </button>
-              <button class="dropdown-item" @click.stop="handleTutorial">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16">
-                  <circle cx="12" cy="12" r="10" />
-                  <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
-                  <line x1="12" y1="17" x2="12.01" y2="17" />
-                </svg>
-                Tutorial
-              </button>
-              <div class="dropdown-divider"></div>
-              <button class="dropdown-item dropdown-logout" @click.stop="handleLogout">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16">
-                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-                  <polyline points="16 17 21 12 16 7" />
-                  <line x1="21" y1="12" x2="9" y2="12" />
-                </svg>
-                Logout
-              </button>
-            </div>
-          </Transition>
-        </div>
-      </header>
-
-      <!-- SCROLL BODY -->
-      <div class="scroll-body">
+  <div class="pg">
+    <div class="pg-body">
         <div class="card">
 
           <!-- AVATAR INISIAL -->
@@ -139,25 +74,14 @@
             {{ isSaving ? "Menyimpan..." : "Update Profile" }}
           </button>
         </div>
-      </div>
-
-      <DashboardBottomNav class="mobile-only" />
+      
     </div>
-
-    <Transition name="drawer">
-      <div v-if="drawerOpen" class="drawer-overlay" @click="drawerOpen = false">
-        <div class="drawer" @click.stop>
-          <DashboardSidebar :user="user" />
-        </div>
-      </div>
-    </Transition>
   </div>
 </template>
 
 <script setup>
+definePageMeta({ layout: "customer", title: "Pengaturan", subtitle: "Kelola informasi akun Anda" });
 import { ref, watch } from "vue";
-import DashboardSidebar from "~/components/dashboard/DashboardSidebar.vue";
-import DashboardBottomNav from "~/components/dashboard/DashboardBottomNav.vue";
 import { useCustomerIdentity } from "~/composables/useCustomerIdentity";
 
 const drawerOpen = ref(false);
@@ -276,159 +200,11 @@ const saveForm = async () => {
 <style scoped>
 * { box-sizing: border-box; }
 
-.dashboard-layout {
-  display: flex;
-  min-height: 100dvh;
-  background: #f0f7f6;
-  font-family: "Nunito", "Segoe UI", sans-serif;
-}
-.sidebar-slot { display: none; }
-.main-area {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
 /* TOPBAR */
-.topbar {
-  display: flex;
-  align-items: center;
-  padding: 12px 16px;
-  background: #fff;
-  border-bottom: 1px solid #edf2f7;
-  position: sticky;
-  top: 0;
-  z-index: 100;
-  gap: 12px;
-  min-height: 56px;
-}
-.topbar-menu {
-  background: none;
-  border: none;
-  cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  padding: 6px;
-  flex-shrink: 0;
-  min-width: 40px;
-  min-height: 40px;
-  align-items: center;
-  justify-content: center;
-}
-.topbar-menu span {
-  display: block;
-  width: 22px;
-  height: 2.5px;
-  background: #1a2e45;
-  border-radius: 2px;
-}
-.topbar-title {
-  flex: 1;
-  font-size: 18px;
-  font-weight: 800;
-  color: #1a2e45;
-  margin: 0;
-}
-.topbar-welcome {
-  flex: 1;
-  font-size: 14px;
-  color: #6b7280;
-}
-.avatar-wrap {
-  position: relative;
-  flex-shrink: 0;
-}
-.topbar-avatar {
-  width: 42px;
-  height: 42px;
-  border-radius: 50%;
-  background: #7ecec4;
-  color: #1a2e45;
-  border: none;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: background 0.2s;
-}
-.topbar-avatar:hover { background: #7ecec4; filter: brightness(0.94); }
-.topbar-avatar-initials {
-  font-size: 15px;
-  font-weight: 800;
-  letter-spacing: 0.5px;
-  user-select: none;
-  line-height: 1;
-}
 
 /* DROPDOWN */
-.profile-dropdown {
-  position: absolute;
-  top: calc(100% + 10px);
-  right: 0;
-  width: clamp(200px, 80vw, 240px);
-  background: #fff;
-  border-radius: 16px;
-  box-shadow: 0 8px 32px rgba(26, 46, 69, 0.15);
-  overflow: hidden;
-  z-index: 200;
-}
-.dropdown-header {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 14px 16px 12px;
-}
-.dropdown-avatar {
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  background: #7ecec4;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-.dropdown-paket { font-size: 10px; font-weight: 700; color: #7ecec4; text-transform: uppercase; letter-spacing: 0.5px; margin: 0 0 2px; }
-.dropdown-name { font-size: 13px; font-weight: 800; color: #1a2e45; margin: 0 0 1px; }
-.dropdown-email { font-size: 11px; color: #9ca3af; margin: 0; word-break: break-all; }
-.dropdown-divider { height: 1px; background: #f0f4f8; }
-.dropdown-item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 12px 16px;
-  min-height: 44px;
-  background: none;
-  border: none;
-  cursor: pointer;
-  font-size: 13px;
-  font-weight: 600;
-  color: #1a2e45;
-  font-family: inherit;
-  transition: background 0.15s;
-  text-align: left;
-}
-.dropdown-item:hover { background: #f7fafa; }
-.dropdown-logout { color: #e53e3e; }
-.dropdown-logout:hover { background: #fff5f5; }
-.dropdown-enter-active, .dropdown-leave-active { transition: opacity 0.15s, transform 0.15s; }
-.dropdown-enter-from, .dropdown-leave-to { opacity: 0; transform: translateY(-6px) scale(0.97); }
 
 /* SCROLL BODY */
-.scroll-body {
-  flex: 1;
-  padding: 16px 14px 90px;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  max-width: 640px;
-  width: 100%;
-  margin: 0 auto;
-}
 
 /* CARD */
 .card {
@@ -453,7 +229,7 @@ const saveForm = async () => {
   justify-content: center;
   font-size: 28px;
   font-weight: 900;
-  color: #1a2e45;
+  color: var(--pm-ink);
   letter-spacing: 1px;
   text-transform: uppercase;
 }
@@ -469,10 +245,11 @@ const saveForm = async () => {
 .paket-label { font-size: 13px; font-weight: 600; color: #6b7280; }
 .paket-expiry {
   display: flex; align-items: center; gap: 4px;
-  font-size: 11px; font-weight: 600; color: #1a2e45;
+  font-size: 11px; font-weight: 600; color: var(--pm-ink);
 }
 .paket-badge {
-  background: #1a2e45; color: #7ecec4;
+  background: var(--pm-primary-soft);
+  color: var(--pm-primary-dark);
   font-size: 11px; font-weight: 700;
   border-radius: 20px; padding: 4px 14px;
   white-space: nowrap;
@@ -482,12 +259,12 @@ const saveForm = async () => {
 /* FORM */
 .form-stack { display: flex; flex-direction: column; gap: 16px; margin-bottom: 22px; }
 .form-group { display: flex; flex-direction: column; gap: 6px; }
-.form-label { font-size: 13px; font-weight: 700; color: #1a2e45; }
+.form-label { font-size: 13px; font-weight: 700; color: var(--pm-ink); }
 .req { color: #e53e3e; }
 .form-input {
   width: 100%; padding: 12px 14px;
   border: 1.5px solid #d1e9e7; border-radius: 10px;
-  font-size: 14px; font-weight: 500; color: #1a2e45;
+  font-size: 14px; font-weight: 500; color: var(--pm-ink);
   font-family: inherit; background: #f0f7f6; outline: none;
   transition: border-color 0.2s, box-shadow 0.2s;
 }
@@ -502,14 +279,14 @@ const saveForm = async () => {
   min-width: 32px; min-height: 32px; justify-content: center;
   transition: color 0.15s;
 }
-.eye-btn:hover { color: #1a2e45; }
+.eye-btn:hover { color: var(--pm-ink); }
 .field-hint { font-size: 11px; color: #9ca3af; margin: 0; font-weight: 500; }
 
 /* BTN UPDATE */
 .btn-update {
   width: 100%; padding: 14px;
   background: #7ecec4; border: none; border-radius: 50px;
-  font-size: 15px; font-weight: 800; color: #1a2e45;
+  font-size: 15px; font-weight: 800; color: var(--pm-ink);
   cursor: pointer; font-family: inherit;
   transition: background 0.2s, transform 0.2s;
   min-height: 48px;
@@ -525,63 +302,19 @@ const saveForm = async () => {
   border-radius: 8px; padding: 10px 14px; margin-bottom: 12px; margin-top: -6px;
 }
 .msg-success {
-  font-size: 13px; font-weight: 600; color: #1a2e45;
+  font-size: 13px; font-weight: 600; color: var(--pm-ink);
   background: #f0fdf9; border: 1px solid #b2f0e8;
   border-radius: 8px; padding: 10px 14px; margin-bottom: 12px; margin-top: -6px;
 }
 
 /* DRAWER */
-.drawer-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.5);
-  z-index: 300;
-}
-.drawer {
-  position: absolute;
-  left: 0; top: 0; bottom: 0;
-  width: min(240px, 80vw);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  background: #1a2e45;
-  box-shadow: 4px 0 24px rgba(0, 0, 0, 0.25);
-}
-.drawer > :first-child {
-  flex: 1;
-  overflow-y: auto;
-  overflow-x: hidden;
-  min-height: 0;
-  width: 100% !important;
-  min-width: 0 !important;
-}
-.drawer-enter-active, .drawer-leave-active { transition: opacity 0.25s; }
-.drawer-enter-active .drawer, .drawer-leave-active .drawer { transition: transform 0.25s ease; }
-.drawer-enter-from, .drawer-leave-to { opacity: 0; }
-.drawer-enter-from .drawer, .drawer-leave-to .drawer { transform: translateX(-100%); }
-.drawer :deep(.sidebar) {
-  width: 100% !important;
-  min-width: 0 !important;
-  height: 100% !important;
-  min-height: 100% !important;
-  position: relative !important;
-  top: auto !important;
-  box-sizing: border-box;
-}
 
 /* HELPERS */
-.mobile-only { display: flex; }
-.desktop-only { display: none; }
 
 @media (min-width: 640px) {
-  .scroll-body { padding: 24px 24px 90px; }
   .card { padding: 24px; }
 }
-@media (min-width: 1024px) {
-  .mobile-only { display: none !important; }
-  .desktop-only { display: block; }
-  .sidebar-slot { display: flex; }
-  .topbar { padding: 14px 32px; }
-  .scroll-body { padding: 32px 40px 48px; }
-}
+
+/* Jarak antar blok konten (dulu di .scroll-body) */
+.pg-body { display: flex; flex-direction: column; gap: 16px; max-width: 640px; width: 100%; margin: 0 auto; }
 </style>

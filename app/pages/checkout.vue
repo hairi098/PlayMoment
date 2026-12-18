@@ -3,7 +3,13 @@
     <div class="co-phone">
       <!-- Header hijau -->
       <div class="co-header">
-        <span class="co-header-title">Checkout</span>
+        <div class="co-header-left">
+          <span class="co-brand">
+            <img src="/playmoment/logo-white.png" alt="" class="co-brand-logo" />
+            <span class="co-brand-name">PlayMoment</span>
+          </span>
+          <span class="co-header-title">Checkout</span>
+        </div>
         <button class="co-close" @click="handleClose">
           <svg
             viewBox="0 0 24 24"
@@ -584,10 +590,31 @@ const prosesCheckout = async () => {
   justify-content: space-between;
   flex-shrink: 0;
 }
-.co-header-title {
-  font-size: 17px;
-  font-weight: 800;
+.co-header-left {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.co-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.co-brand-logo {
+  height: 24px;
+  width: auto;
+  display: block;
+}
+.co-brand-name {
+  font-size: 15px;
+  font-weight: 900;
   color: #fff;
+  letter-spacing: -0.2px;
+}
+.co-header-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.85);
   letter-spacing: 0.2px;
 }
 .co-close {

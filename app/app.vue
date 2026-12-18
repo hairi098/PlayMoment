@@ -20,6 +20,9 @@
         </template>
       </ClientOnly>
 
+      <!-- ===== IKLAN KODE PROMO (di bawah topbar; hanya Beranda, Fitur, Tema, Paket, Tentang) ===== -->
+      <ClientOnly v-if="showNav"><PromoBanner /></ClientOnly>
+
       <!-- ===== KONTEN HALAMAN ===== -->
       <NuxtPage />
 
@@ -39,6 +42,7 @@ import NavbarDesktop from "~/components/layout/NavbarDesktop.vue";
 import NavbarMobile from "~/components/layout/NavbarMobile.vue";
 import AppFooter from "~/components/layout/AppFooter.vue";
 import FloatingWhatsapp from "~/components/layout/FloatingWhatsapp.vue";
+import PromoBanner from "~/components/layout/PromoBanner.vue";
 import { useAccountStore } from "~/stores/useAccountStore";
 
 const accountStore = useAccountStore();

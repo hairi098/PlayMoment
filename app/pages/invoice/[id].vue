@@ -48,8 +48,10 @@
         <div class="receipt-card">
           <!-- Brand -->
           <div class="receipt-brand">
-            <span class="brand-play">Play</span
-            ><span class="brand-moment">Moment</span>
+            <span class="brand-lockup">
+              <img src="/playmoment/logo-teal.png" alt="" class="brand-logo" />
+              <span class="brand-name">Play<span>Moment</span></span>
+            </span>
           </div>
 
           <!-- Meta: tanggal + kode invoice -->
@@ -545,18 +547,28 @@ onUnmounted(() => {
 
 /* ===== BRAND ===== */
 .receipt-brand {
-  font-size: 26px;
+  display: flex;
+  justify-content: center;
+  margin-bottom: 16px;
+}
+.brand-lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.brand-logo {
+  height: 30px;
+  width: auto;
+  display: block;
+}
+.brand-name {
+  font-size: 20px;
   font-weight: 900;
-  text-align: center;
-  margin-bottom: 14px;
-  letter-spacing: -0.5px;
-  font-family: "Nunito", "Segoe UI", sans-serif;
-}
-.brand-play {
+  letter-spacing: -0.4px;
   color: #1a2e45;
 }
-.brand-moment {
-  color: #1a2e45;
+.brand-name span {
+  color: #0d9488;
 }
 
 /* ===== META ===== */

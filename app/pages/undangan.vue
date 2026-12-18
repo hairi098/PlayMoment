@@ -1,7 +1,6 @@
 <template>
-  <div class="dashboard-layout" @click="closeDropdown">
-
-    <!-- ===== NAV LOADING OVERLAY ===== -->
+  <div class="pg">
+<!-- ===== NAV LOADING OVERLAY ===== -->
     <Transition name="nav-loading">
       <div v-if="navLoading" class="nav-loading-overlay">
         <div class="nav-loading-box">
@@ -19,117 +18,7 @@
       </div>
     </Transition>
     <!-- ===== SIDEBAR (desktop only) ===== -->
-    <DashboardSidebar class="sidebar-slot" :user="user" />
-
-    <!-- ===== MAIN AREA ===== -->
-    <div class="main-area">
-      <!-- ===== TOPBAR ===== -->
-      <header class="topbar">
-        <!-- Mobile: hamburger -->
-        <button
-          class="topbar-menu mobile-only"
-          aria-label="Menu"
-          @click.stop="drawerOpen = !drawerOpen"
-        >
-          <span></span><span></span><span></span>
-        </button>
-        <h1 class="topbar-title">Undangan Saya</h1>
-        <!-- Desktop: welcome text -->
-        <p class="topbar-welcome desktop-only">
-          Kelola semua undangan Anda di sini
-        </p>
-
-        <CreditBadge />
-
-        <!-- Avatar + Dropdown -->
-        <div class="avatar-wrap" @click.stop="toggleDropdown">
-          <button class="topbar-avatar" aria-label="Profil">
-            <span class="topbar-avatar-initials">{{ getInitials(user?.name) }}</span>
-          </button>
-
-          <Transition name="dropdown">
-            <div v-if="dropdownOpen" class="profile-dropdown">
-              <div class="dropdown-header">
-                <div class="dropdown-avatar">
-                  <span style="font-size:13px;font-weight:800;color:#7ecec4;user-select:none;">{{ getInitials(user?.name) }}</span>
-                </div>
-                <div class="dropdown-userinfo">
-                  <p class="dropdown-paket">{{ user.paket }}</p>
-                  <p class="dropdown-name">{{ user.name }}</p>
-                  <p class="dropdown-email">{{ user.email }}</p>
-                </div>
-              </div>
-
-              <div class="dropdown-divider"></div>
-
-              <button class="dropdown-item" @click.stop="handleEditProfile">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  width="16"
-                  height="16"
-                >
-                  <path
-                    d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"
-                  />
-                  <path
-                    d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"
-                  />
-                </svg>
-                Edit Profile
-              </button>
-
-              <button class="dropdown-item" @click.stop="handleTutorial">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  width="16"
-                  height="16"
-                >
-                  <circle cx="12" cy="12" r="10" />
-                  <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
-                  <line x1="12" y1="17" x2="12.01" y2="17" />
-                </svg>
-                Tutorial
-              </button>
-
-              <div class="dropdown-divider"></div>
-
-              <button
-                class="dropdown-item dropdown-logout"
-                @click.stop="handleLogoutSynced"
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  width="16"
-                  height="16"
-                >
-                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-                  <polyline points="16 17 21 12 16 7" />
-                  <line x1="21" y1="12" x2="9" y2="12" />
-                </svg>
-                Logout
-              </button>
-            </div>
-          </Transition>
-        </div>
-      </header>
-
-      <!-- ===== SCROLL BODY ===== -->
-      <div class="scroll-body">
+    <div class="pg-body">
         <!-- ===== TOOLBAR ===== -->
         <div class="toolbar">
           <div class="toolbar-row">
@@ -245,276 +134,169 @@
 
         <!-- ===== DAFTAR UNDANGAN ===== -->
         <div v-else class="invitation-list">
-          <div
+          <article
             v-for="inv in filteredInvitations"
             :key="inv.id"
             class="invitation-card"
           >
-            <!-- Thumbnail Foto -->
+            <!-- Thumbnail -->
             <div class="card-thumb">
-              <img
-                v-if="inv.foto"
-                :src="inv.foto"
-                :alt="inv.judul"
-                class="card-thumb-img"
-              />
-              <div
-                v-else
-                class="card-thumb-placeholder"
-                :style="{ background: inv.themeColor }"
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="rgba(255,255,255,0.7)"
-                  stroke-width="1.5"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  width="32"
-                  height="32"
-                >
-                  <rect x="3" y="3" width="18" height="18" rx="2" />
-                  <circle cx="8.5" cy="8.5" r="1.5" />
-                  <polyline points="21 15 16 10 5 21" />
-                </svg>
-                <span class="card-thumb-noimg">Belum ada foto</span>
+              <img v-if="inv.foto" :src="inv.foto" :alt="inv.judul" class="card-thumb-img" loading="lazy" />
+              <div v-else class="card-thumb-placeholder" :style="{ background: inv.thumbBg || inv.themeColor || '#7ecec4' }">
+                <span class="card-thumb-initial">{{ getInitials(inv.judul) }}</span>
               </div>
-              <!-- Overlay badge tema -->
-              <div class="card-thumb-overlay">
-                <span class="card-theme-label">{{ getThemeLabel(inv.tema) }}</span>
-              </div>
+              <span class="card-theme-label">{{ getThemeLabel(inv.tema) }}</span>
             </div>
 
-            <!-- Info Utama -->
-            <div class="card-body">
-              <div class="card-header-row">
-                <h3 class="card-title">{{ inv.judul }}</h3>
-                <span class="card-status" :class="'status-' + inv.status">
-                  {{ statusLabel(inv.status) }}
-                </span>
+            <div class="card-content">
+              <div class="card-body">
+                <div class="card-header-row">
+                  <h3 class="card-title">{{ inv.judul }}</h3>
+                  <span class="card-status" :class="'status-' + inv.status">{{ statusLabel(inv.status) }}</span>
+                </div>
+                <p v-if="inv.mempelai" class="card-mempelai">{{ inv.mempelai }}</p>
+
+                <dl class="card-stats">
+                  <div class="card-stat card-stat-date">
+                    <dt>Tanggal acara</dt>
+                    <dd class="acara-dd">
+                      <span>{{ inv.acara.text }}<template v-if="inv.waktuAcara"> · {{ inv.waktuAcara }}</template></span>
+                      <em v-if="inv.acara.badge" class="acara-badge" :class="'ab-' + inv.acara.state">{{ inv.acara.badge }}</em>
+                    </dd>
+                  </div>
+                  <div class="card-stat card-stat-created">
+                    <dt>Dibuat</dt>
+                    <dd>{{ inv.dibuat }}</dd>
+                  </div>
+                  <div class="card-stat">
+                    <dt>Tamu</dt>
+                    <dd>{{ inv.tamu }}</dd>
+                  </div>
+                  <div class="card-stat">
+                    <dt>Hadir</dt>
+                    <dd>{{ inv.hadir }}</dd>
+                  </div>
+                  <div class="card-stat">
+                    <dt>Ucapan</dt>
+                    <dd>{{ inv.ucapan }}</dd>
+                  </div>
+                  <div class="card-stat card-stat-views">
+                    <dt>Views</dt>
+                    <dd>
+                      <button type="button" class="views-btn" title="Lihat siapa yang sudah membuka" :aria-label="`${inv.views || 0} views, lihat tamu yang sudah membuka`" @click.stop="openViews(inv)">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" /><circle cx="12" cy="12" r="3" /></svg>
+                        {{ inv.views || 0 }}
+                      </button>
+                    </dd>
+                  </div>
+                </dl>
+
+                <div class="card-link-row">
+                  <span class="card-link-text">{{ inv.link }}</span>
+                  <button
+                    type="button"
+                    class="btn-copy"
+                    :class="{ copied: copiedId === inv.id }"
+                    @click.stop="
+                      copiedId = inv.id;
+                      copyLink(inv.link);
+                    "
+                  >
+                    <svg v-if="copiedId !== inv.id" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="13" height="13">
+                      <rect x="9" y="9" width="13" height="13" rx="2" />
+                      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                    </svg>
+                    <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="13" height="13">
+                      <polyline points="20 6 9 17 4 12" />
+                    </svg>
+                    {{ copiedId === inv.id ? "Disalin" : "Salin" }}
+                  </button>
+                </div>
               </div>
 
-              <p class="card-mempelai">{{ inv.mempelai }}</p>
-
-              <div class="card-meta-row">
-                <span class="card-meta-item">
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    width="14"
-                    height="14"
-                  >
-                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-                    <line x1="16" y1="2" x2="16" y2="6" />
-                    <line x1="8" y1="2" x2="8" y2="6" />
-                    <line x1="3" y1="10" x2="21" y2="10" />
+              <!-- Aksi -->
+              <div class="card-footer">
+                <button type="button" class="btn-act btn-act-primary" @click="handleEdit(inv)">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="15" height="15">
+                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
                   </svg>
-                  {{ inv.tanggal }}
-                </span>
-                <span class="card-meta-item">
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    width="14"
-                    height="14"
-                  >
-                    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-                    <circle cx="9" cy="7" r="4" />
-                    <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
-                    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                  Edit
+                </button>
+                <button type="button" class="btn-act" @click="handleKirim(inv)">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="15" height="15">
+                    <line x1="22" y1="2" x2="11" y2="13" />
+                    <polygon points="22 2 15 22 11 13 2 9 22 2" />
                   </svg>
-                  {{ inv.tamu }} Tamu
-                </span>
-                <span class="card-meta-item">
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    width="14"
-                    height="14"
-                  >
-                    <path
-                      d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"
-                    />
+                  Kirim
+                </button>
+                <button type="button" class="btn-act" @click="handleLihat(inv)">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="15" height="15">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                    <circle cx="12" cy="12" r="3" />
                   </svg>
-                  {{ inv.ucapan }} Ucapan
-                </span>
-              </div>
-
-              <!-- Link undangan -->
-              <div class="card-link-row">
-                <span class="card-link-text">{{ inv.link }}</span>
-                <button
-                  class="btn-copy"
-                  @click="copyLink(inv.link)"
-                  :class="{ copied: copiedId === inv.id }"
-                  @click.stop="
-                    copiedId = inv.id;
-                    copyLink(inv.link);
-                  "
-                >
-                  <svg
-                    v-if="copiedId !== inv.id"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    width="13"
-                    height="13"
-                  >
-                    <rect x="9" y="9" width="13" height="13" rx="2" />
-                    <path
-                      d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"
-                    />
+                  Lihat
+                </button>
+                <button type="button" class="btn-act btn-act-danger" title="Hapus undangan" aria-label="Hapus undangan" @click="handleHapus(inv)">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="15" height="15">
+                    <polyline points="3 6 5 6 21 6" />
+                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
                   </svg>
-                  <svg
-                    v-else
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2.5"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    width="13"
-                    height="13"
-                  >
-                    <polyline points="20 6 9 17 4 12" />
-                  </svg>
-                  {{ copiedId === inv.id ? "Disalin!" : "Salin" }}
                 </button>
               </div>
             </div>
-
-            <!-- Aksi baris atas: Lihat, Kirim, Hapus -->
-            <div class="card-actions">
-              <button
-                class="btn-action btn-lihat"
-                @click="handleLihat(inv)"
-                title="Lihat Undangan"
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  width="15"
-                  height="15"
-                >
-                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                  <circle cx="12" cy="12" r="3" />
-                </svg>
-                <span>Lihat</span>
-              </button>
-              <button
-                class="btn-action btn-kirim"
-                @click="handleKirim(inv)"
-                title="Kirim Undangan"
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  width="15"
-                  height="15"
-                >
-                  <line x1="22" y1="2" x2="11" y2="13" />
-                  <polygon points="22 2 15 22 11 13 2 9 22 2" />
-                </svg>
-                <span>Kirim</span>
-              </button>
-              <button
-                class="btn-action btn-hapus"
-                @click="handleHapus(inv)"
-                title="Hapus Undangan"
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  width="15"
-                  height="15"
-                >
-                  <polyline points="3 6 5 6 21 6" />
-                  <path
-                    d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"
-                  />
-                </svg>
-                <span>Hapus</span>
-              </button>
-            </div>
-
-            <!-- Aksi baris bawah: Edit -->
-            <div class="card-actions-edit">
-              <button
-                class="btn-edit-full"
-                @click="handleEdit(inv)"
-                style="
-                  border-top-left-radius: 0 !important;
-                  border-top-right-radius: 0 !important;
-                  border-bottom-left-radius: 18px !important;
-                  border-bottom-right-radius: 18px !important;
-                "
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  width="15"
-                  height="15"
-                >
-                  <path
-                    d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"
-                  />
-                  <path
-                    d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"
-                  />
-                </svg>
-                Edit Undangan
-              </button>
-            </div>
-          </div>
+          </article>
         </div>
-      </div>
-      <!-- end scroll-body -->
-
-      <!-- ===== BOTTOM NAV (mobile only) ===== -->
-      <DashboardBottomNav class="mobile-only" />
+      
     </div>
+<!-- ===== MODAL VIEWS (tamu yang sudah membuka) ===== -->
+    <Transition name="modal">
+      <div v-if="viewsTarget" class="modal-overlay" @click="closeViews">
+        <div class="views-box" role="dialog" aria-modal="true" aria-label="Views undangan" @click.stop>
+          <div class="views-head">
+            <div class="views-head-txt">
+              <h3 class="views-title">Views undangan</h3>
+              <p class="views-sub">{{ viewsTarget.judul }}</p>
+            </div>
+            <button type="button" class="views-close" aria-label="Tutup" @click="closeViews">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" width="18" height="18"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
+            </button>
+          </div>
 
-    <!-- ===== MOBILE DRAWER ===== -->
-    <Transition name="drawer">
-      <div v-if="drawerOpen" class="drawer-overlay" @click="drawerOpen = false">
-        <div class="drawer" @click.stop>
-          <DashboardSidebar :user="user" />
+          <div class="views-sum">
+            <div><b>{{ viewsData ? viewsData.views : (viewsTarget.views || 0) }}</b><span>Total views</span></div>
+            <div><b>{{ viewsData ? viewsData.opens.length : "–" }}</b><span>Tamu membuka</span></div>
+            <div><b>{{ viewsData ? viewsData.anonim : "–" }}</b><span>Tanpa kode</span></div>
+          </div>
+
+          <div class="views-body">
+            <p v-if="viewsLoading" class="views-state">Memuat…</p>
+            <p v-else-if="viewsError" class="views-state views-err">{{ viewsError }}</p>
+            <template v-else-if="viewsData">
+              <p v-if="viewsData.tableMissing" class="views-state views-err">Pencatatan per tamu belum aktif di server. Hubungi admin.</p>
+              <p v-else-if="!viewsData.opens.length" class="views-state">Belum ada tamu yang membuka link pribadinya. Kirim undangan dari tombol <b>Kirim</b>; setiap tamu mendapat kode berbeda.</p>
+              <ul v-else class="views-list">
+                <li v-for="o in viewsData.opens" :key="o.kode" class="views-item">
+                  <div class="views-item-top">
+                    <span class="views-name">{{ o.nama || "Tamu" }}</span>
+                    <span class="views-kode" title="Kode undangan tamu">{{ o.kode }}</span>
+                  </div>
+                  <p class="views-meta">Dibuka {{ o.open_count }}× · terakhir {{ formatWaktu(o.last_opened_at) }}</p>
+                  <div class="card-link-row">
+                    <span class="card-link-text">{{ linkTamu(viewsTarget, o) }}</span>
+                    <button type="button" class="btn-copy" :class="{ copied: copiedKode === o.kode }" @click="salinLinkTamu(viewsTarget, o)">
+                      {{ copiedKode === o.kode ? "Disalin" : "Salin" }}
+                    </button>
+                  </div>
+                </li>
+              </ul>
+            </template>
+          </div>
         </div>
       </div>
     </Transition>
 
-    <!-- ===== MODAL KONFIRMASI HAPUS ===== -->
+<!-- ===== MODAL KONFIRMASI HAPUS ===== -->
     <Transition name="modal">
       <div v-if="hapusTarget" class="modal-overlay" @click="hapusTarget = null">
         <div class="modal-box" @click.stop>
@@ -559,13 +341,13 @@
 </template>
 
 <script setup>
+definePageMeta({ layout: "customer", title: "Undangan Saya", subtitle: "Kelola semua undangan Anda di sini" });
 import { ref, computed, onMounted } from "vue";
 const router = useRouter();
-import DashboardSidebar from "~/components/dashboard/DashboardSidebar.vue";
-import DashboardBottomNav from "~/components/dashboard/DashboardBottomNav.vue";
 import { useAccountStore } from "~/stores/useAccountStore";
 import { getThemeLabel } from "~/config/themes";
 import { getCreditCost } from "~/config/paket";
+import { acaraInfo, tglPendek } from "~/utils/waktu";
 import { useCustomerIdentity } from "~/composables/useCustomerIdentity";
 
 // ===== DRAWER =====
@@ -652,6 +434,13 @@ function getInitials(name) {
   return String(name).trim().split(/\s+/).slice(0, 2).map(w => w[0].toUpperCase()).join("");
 }
 
+const formatTanggal = (v) => {
+  if (!v) return "Belum diatur";
+  const d = new Date(v);
+  if (Number.isNaN(d.getTime())) return String(v);
+  return d.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
+};
+
 // ===== STATUS LABEL =====
 const statusLabel = (s) => {
   if (s === "aktif") return "Aktif";
@@ -679,13 +468,20 @@ const filteredInvitations = computed(() => {
     .map((inv) => ({
       ...inv,
       mempelai: inv.customer,
-      tanggal: inv.tanggalAcara,
+      // Tgl Acara Utama dari editor (paling baru); kolom database sebagai cadangan
+      tanggal: inv.editorData?.undangan?.tglAcaraUtama || inv.tanggalAcara,
+      acara: acaraInfo(inv.editorData?.undangan?.tglAcaraUtama || inv.tanggalAcara),
+      waktuAcara: [inv.editorData?.undangan?.waktuAcaraUtama, inv.editorData?.undangan?.zonaWaktuAcara].filter(Boolean).join(" "),
+      dibuat: tglPendek(inv.createdAt),
       judul: inv.editorData?.undangan?.judulPengaturan || inv.judul || "",
       // Foto: pakai thumbnailWa dari editorData, fallback ke fotoCouple, lalu kolom foto DB
       foto: inv.editorData?.undangan?.thumbnailWa
         || inv.editorData?.undangan?.fotoCouple
         || inv.foto
         || "",
+      hadir: Array.isArray(inv.editorData?.daftarTamu)
+        ? inv.editorData.daftarTamu.filter(t => t.hadir === true).length
+        : 0,
       // Total semua tamu (hadir, tidak hadir, belum konfirmasi)
       tamu: Array.isArray(inv.editorData?.daftarTamu)
         ? inv.editorData.daftarTamu.length
@@ -695,6 +491,57 @@ const filteredInvitations = computed(() => {
         : (inv.ucapan ?? 0),
     }));
 });
+
+// ===== VIEWS: tamu yang sudah membuka link =====
+const viewsTarget = ref(null);
+const viewsData = ref(null);
+const viewsLoading = ref(false);
+const viewsError = ref("");
+const copiedKode = ref("");
+
+const formatWaktu = (v) => {
+  const d = new Date(v);
+  if (Number.isNaN(d.getTime())) return "-";
+  return d.toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+};
+
+// Link personal tamu = link undangan + nama + kode uniknya
+const linkTamu = (inv, o) => {
+  const base = String(inv?.link || "").split("?")[0] || `https://playmoment.id/${inv?.slug || ""}`;
+  return `${base}?to=${encodeURIComponent(o.nama || "")}&k=${encodeURIComponent(o.kode)}`;
+};
+const salinLinkTamu = (inv, o) => {
+  navigator.clipboard.writeText(linkTamu(inv, o)).catch(() => {});
+  copiedKode.value = o.kode;
+  setTimeout(() => { if (copiedKode.value === o.kode) copiedKode.value = ""; }, 2000);
+};
+
+const openViews = async (inv) => {
+  viewsTarget.value = inv;
+  viewsData.value = null;
+  viewsError.value = "";
+  viewsLoading.value = true;
+  const target = inv;
+  try {
+    const res = await $fetch("/api/invitations/opens", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${accountStore.currentUser?.sessionToken || ""}` },
+      body: { invitationId: inv.id },
+    });
+    if (viewsTarget.value === target) viewsData.value = res;
+  } catch (err) {
+    if (viewsTarget.value === target) {
+      viewsError.value =
+        err?.data?.message ||
+        (err?.statusCode === 404 || err?.response?.status === 404
+          ? "Server belum mendukung fitur views. Pasang endpoint terbaru."
+          : "Gagal memuat data views. Coba lagi.");
+    }
+  } finally {
+    if (viewsTarget.value === target) viewsLoading.value = false;
+  }
+};
+const closeViews = () => { viewsTarget.value = null; viewsData.value = null; };
 
 // ===== SUMMARY STATS =====
 const summaryStats = computed(() => [
@@ -711,6 +558,10 @@ const summaryStats = computed(() => [
     label: "Total Tamu",
     value: invitations.value.reduce((a, b) => a + b.tamu, 0),
   },
+  {
+    label: "Total Views",
+    value: invitations.value.reduce((a, b) => a + (Number(b.views) || 0), 0),
+  },
 ]);
 </script>
 
@@ -718,608 +569,175 @@ const summaryStats = computed(() => [
 /* ===========================
    LAYOUT (sama persis dashboard)
 =========================== */
-.dashboard-layout {
-  display: flex;
-  min-height: 100dvh;
-  background: #f0f7f6;
-  font-family: "Nunito", "Segoe UI", sans-serif;
-}
-
-.sidebar-slot {
-  display: none;
-}
-
-.main-area {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
 
 /* ===========================
    TOPBAR
 =========================== */
-.topbar {
-  display: flex;
-  align-items: center;
-  padding: 14px 20px;
-  background: #fff;
-  border-bottom: 1px solid #edf2f7;
-  position: sticky;
-  top: 0;
-  z-index: 100;
-  gap: 12px;
-}
-
-.topbar-menu {
-  background: none;
-  border: none;
-  cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  padding: 4px;
-  flex-shrink: 0;
-}
-.topbar-menu span {
-  display: block;
-  width: 22px;
-  height: 2.5px;
-  background: #1a2e45;
-  border-radius: 2px;
-}
-
-.topbar-title {
-  flex: 1;
-  font-size: 20px;
-  font-weight: 800;
-  color: #1a2e45;
-}
-
-.topbar-welcome {
-  flex: 1;
-  font-size: 15px;
-  color: #6b7280;
-}
-
-.avatar-wrap {
-  position: relative;
-  flex-shrink: 0;
-}
-
-.topbar-avatar {
-  width: 42px;
-  height: 42px;
-  border-radius: 50%;
-  background: #7ecec4;
-  color: #1a2e45;
-  border: none;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: background 0.2s;
-}
-.topbar-avatar:hover {
-  background: #7ecec4; filter: brightness(0.94); }
-.topbar-avatar-initials {
-  font-size: 15px;
-  font-weight: 800;
-  letter-spacing: 0.5px;
-  user-select: none;
-  line-height: 1;
-}
 
 /* ===========================
    DROPDOWN
 =========================== */
-.profile-dropdown {
-  position: absolute;
-  top: calc(100% + 10px);
-  right: 0;
-  width: 230px;
-  background: #fff;
-  border-radius: 16px;
-  box-shadow: 0 8px 32px rgba(26, 46, 69, 0.15);
-  overflow: hidden;
-  z-index: 200;
-}
-
-.dropdown-header {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 14px 16px 12px;
-}
-.dropdown-avatar {
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  background: #1a2e45;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-.dropdown-paket {
-  font-size: 10px;
-  font-weight: 700;
-  color: #7ecec4;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  margin: 0 0 2px;
-}
-.dropdown-name {
-  font-size: 13px;
-  font-weight: 800;
-  color: #1a2e45;
-  margin: 0 0 1px;
-}
-.dropdown-email {
-  font-size: 11px;
-  color: #9ca3af;
-  margin: 0;
-  word-break: break-all;
-}
-.dropdown-divider {
-  height: 1px;
-  background: #f0f4f8;
-}
-.dropdown-item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 12px 16px;
-  background: none;
-  border: none;
-  cursor: pointer;
-  font-size: 13px;
-  font-weight: 600;
-  color: #1a2e45;
-  font-family: inherit;
-  transition: background 0.15s;
-  text-align: left;
-}
-.dropdown-item:hover {
-  background: #f7fafa;
-}
-.dropdown-logout {
-  color: #e53e3e;
-}
 
 /* ===========================
    SCROLL BODY
 =========================== */
-.scroll-body {
-  flex: 1;
-  overflow-y: auto;
-  padding: 20px 16px 100px;
-}
 
 /* ===========================
    TOOLBAR
 =========================== */
-.toolbar {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-bottom: 16px;
-}
-
-.toolbar-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.search-wrap {
-  flex: 1;
-  position: relative;
-  display: flex;
-  align-items: center;
-}
-.search-icon {
-  position: absolute;
-  left: 12px;
-  color: #9ca3af;
-  pointer-events: none;
-}
+.toolbar { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
+.toolbar-row { display: flex; align-items: center; gap: 10px; }
+.search-wrap { flex: 1; position: relative; display: flex; align-items: center; }
+.search-icon { position: absolute; left: 12px; color: var(--pm-muted); pointer-events: none; }
 .search-input {
-  width: 100%;
-  padding: 10px 14px 10px 36px;
-  background: #fff;
-  border: 1.5px solid #e2e8f0;
-  border-radius: 12px;
-  font-size: 13px;
-  color: #1a2e45;
-  font-weight: 600;
-  font-family: inherit;
-  outline: none;
-  transition: border-color 0.2s;
+  width: 100%; padding: 10px 14px 10px 36px; background: var(--pm-surface);
+  border: 1px solid var(--pm-line); border-radius: 10px; font-size: 13.5px; color: var(--pm-ink);
+  font-family: inherit; outline: none; transition: border-color 0.15s, box-shadow 0.15s;
 }
-.search-input:focus {
-  border-color: #7ecec4;
-}
-.search-input::placeholder {
-  color: #b0bec5;
-  font-weight: 500;
-}
-
+.search-input:focus { border-color: var(--pm-primary); box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.12); }
+.search-input::placeholder { color: #94a3b8; }
 .filter-select {
-  background: #fff;
-  border: 1.5px solid #e2e8f0;
-  border-radius: 12px;
-  padding: 10px 14px;
-  font-size: 13px;
-  color: #1a2e45;
-  font-weight: 600;
-  outline: none;
-  font-family: inherit;
-  transition: border-color 0.2s;
-  cursor: pointer;
-  flex-shrink: 0;
+  background: var(--pm-surface); border: 1px solid var(--pm-line); border-radius: 10px;
+  padding: 10px 12px; font-size: 13.5px; color: var(--pm-ink-soft); font-weight: 600; outline: none;
+  font-family: inherit; cursor: pointer; flex-shrink: 0; transition: border-color 0.15s;
 }
-.filter-select:focus {
-  border-color: #7ecec4;
-}
-
+.filter-select:focus { border-color: var(--pm-primary); }
 .btn-buat-undangan {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  width: 100%;
-  background: #1a2e45;
-  color: #fff;
-  border: none;
-  border-radius: 12px;
-  padding: 12px 18px;
-  font-size: 14px;
-  font-weight: 800;
-  cursor: pointer;
-  font-family: inherit;
-  transition:
-    background 0.2s,
-    transform 0.18s;
+  display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%;
+  background: var(--pm-primary); color: #fff; border: none; border-radius: 10px; padding: 11px 18px;
+  font-size: 13.5px; font-weight: 700; cursor: pointer; font-family: inherit; transition: background 0.15s;
 }
-.btn-buat-undangan:hover {
-  background: #243d5c;
-  transform: translateY(-1px);
-}
+.btn-buat-undangan:hover { background: var(--pm-primary-dark); }
 
 /* ===========================
    SUMMARY STRIP
 =========================== */
-.summary-strip {
-  display: flex;
-  gap: 10px;
-  margin-bottom: 20px;
-  flex-wrap: wrap;
-}
+.summary-strip { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 18px; }
+.summary-strip .summary-item:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .summary-item {
-  flex: 1;
-  min-width: 100px;
-  background: #fff;
-  border-radius: 14px;
-  padding: 14px 16px;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  border: 1.5px solid #e2f4f2;
-  border-left: 4px solid #7ecec4;
+  background: var(--pm-surface); border: 1px solid var(--pm-line); border-radius: var(--pm-radius);
+  box-shadow: var(--pm-shadow); padding: 14px 16px; display: flex; flex-direction: column; gap: 4px;
 }
-.summary-num {
-  font-size: 26px;
-  font-weight: 900;
-  color: #1a2e45;
-  line-height: 1;
-}
-.summary-label {
-  font-size: 11px;
-  color: #6b7280;
-  font-weight: 600;
-  margin-top: 4px;
-}
+.summary-num { font-size: 24px; font-weight: 900; color: var(--pm-ink); line-height: 1.1; }
+.summary-label { font-size: 12px; color: var(--pm-muted); font-weight: 600; }
 
 /* ===========================
    EMPTY STATE
 =========================== */
 .empty-state {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 60px 24px;
-  gap: 12px;
-  background: #fff;
-  border-radius: 20px;
-  border: 2px dashed #d1ede9;
+  display: flex; flex-direction: column; align-items: center; padding: 56px 24px; gap: 10px;
+  background: var(--pm-surface); border-radius: var(--pm-radius); border: 1px dashed #cbd5e1;
 }
-.empty-icon {
-  width: 80px;
-  height: 80px;
-  background: #e8f7f5;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-bottom: 4px;
-}
-.empty-title {
-  font-size: 18px;
-  font-weight: 800;
-  color: #1a2e45;
-  margin: 0;
-}
-.empty-sub {
-  font-size: 14px;
-  color: #6b7280;
-  margin: 0 0 8px;
-  text-align: center;
-}
+.empty-icon { width: 72px; height: 72px; background: var(--pm-primary-soft); border-radius: 18px; display: flex; align-items: center; justify-content: center; margin-bottom: 4px; }
+.empty-title { font-size: 17px; font-weight: 800; color: var(--pm-ink); margin: 0; }
+.empty-sub { font-size: 13.5px; color: var(--pm-muted); margin: 0 0 8px; text-align: center; }
+.empty-state .btn-buat-undangan { width: auto; }
 
 /* ===========================
    INVITATION LIST
 =========================== */
-.invitation-list {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
+.invitation-list { display: flex; flex-direction: column; gap: 14px; }
 
 .invitation-card {
-  background: #fff;
-  border-radius: 18px;
-  border: 1.5px solid #e2f4f2;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  transition:
-    box-shadow 0.22s,
-    transform 0.22s;
+  background: var(--pm-surface); border: 1px solid var(--pm-line); border-radius: var(--pm-radius);
+  box-shadow: var(--pm-shadow); overflow: hidden; display: flex; flex-direction: column;
+  transition: border-color 0.15s, box-shadow 0.15s;
 }
-.invitation-card:hover {
-  box-shadow: 0 6px 28px rgba(126, 206, 196, 0.16);
-  transform: translateY(-2px);
-}
+.invitation-card:hover { border-color: #cbd5e1; box-shadow: 0 2px 4px rgba(15, 23, 42, 0.05), 0 8px 24px rgba(15, 23, 42, 0.07); }
 
-/* Thumbnail Foto */
-.card-thumb {
-  position: relative;
-  height: 160px;
-  overflow: hidden;
-  background: #e2f4f2;
-  flex-shrink: 0;
-}
-.card-thumb-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-  transition: transform 0.35s ease;
-}
-.invitation-card:hover .card-thumb-img {
-  transform: scale(1.04);
-}
-.card-thumb-placeholder {
-  width: 100%;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-}
-.card-thumb-noimg {
-  font-size: 11px;
-  font-weight: 700;
-  color: rgba(255, 255, 255, 0.75);
-  letter-spacing: 0.3px;
-}
-.card-thumb-overlay {
-  position: absolute;
-  bottom: 10px;
-  left: 12px;
-}
+/* Thumbnail */
+.card-thumb { position: relative; height: 150px; overflow: hidden; background: var(--pm-primary-soft); flex-shrink: 0; }
+.card-thumb-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.card-thumb-placeholder { width: 100%; height: 100%; display: grid; place-items: center; }
+.card-thumb-initial { font-size: 36px; font-weight: 900; letter-spacing: 1px; color: rgba(255, 255, 255, 0.92); }
 .card-theme-label {
-  font-size: 11px;
-  font-weight: 700;
-  color: #fff;
-  background: rgba(0, 0, 0, 0.38);
-  padding: 4px 10px;
-  border-radius: 20px;
-  letter-spacing: 0.3px;
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
+  position: absolute; left: 10px; bottom: 10px; font-size: 11px; font-weight: 700; color: #fff;
+  background: rgba(15, 23, 42, 0.6); padding: 4px 10px; border-radius: 6px; backdrop-filter: blur(4px);
 }
 
-/* Body */
-.card-body {
-  padding: 16px 18px 12px;
-  flex: 1;
-}
+/* Isi */
+.card-content { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.card-body { padding: 16px 16px 14px; flex: 1; display: flex; flex-direction: column; gap: 12px; }
+.card-header-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.card-title { font-size: 15.5px; font-weight: 800; color: var(--pm-ink); margin: 0; flex: 1; line-height: 1.35; overflow-wrap: anywhere; }
+.card-status { font-size: 11px; font-weight: 700; padding: 3px 10px; border-radius: 999px; white-space: nowrap; flex-shrink: 0; }
+.status-aktif { background: #dcfce7; color: #166534; }
+.status-draft { background: #fef3c7; color: #92400e; }
+.status-kadaluarsa { background: #fee2e2; color: #991b1b; }
+.status-nonaktif { background: #f1f5f9; color: #64748b; }
+.card-mempelai { font-size: 13px; color: var(--pm-muted); margin: -6px 0 0; }
 
-button.btn-edit-full {
-  border-radius: 0 0 12px 12px !important;
+/* Statistik */
+.card-stats {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; margin: 0;
+  border: 1px solid var(--pm-line-soft); border-radius: 10px; background: var(--pm-bg);
 }
-.card-header-row {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 4px;
-}
-.card-title {
-  font-size: 16px;
-  font-weight: 800;
-  color: #1a2e45;
-  margin: 0;
-  flex: 1;
-  line-height: 1.3;
-}
-.card-status {
-  font-size: 10px;
-  font-weight: 700;
-  padding: 4px 10px;
-  border-radius: 20px;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-.status-aktif {
-  background: #d1fae5;
-  color: #065f46;
-}
-.status-draft {
-  background: #fef3c7;
-  color: #92400e;
-}
-.status-kadaluarsa {
-  background: #fee2e2;
-  color: #991b1b;
-}
-.status-nonaktif {
-  background: #f3f4f6;
-  color: #6b7280;
-}
+.card-stat { padding: 10px 12px; min-width: 0; }
+.card-stat + .card-stat { border-left: 1px solid var(--pm-line); }
+.card-stat-date, .card-stat-created { grid-column: span 2; border-bottom: 1px solid var(--pm-line); }
+.card-stat-created + .card-stat { border-left: none; }
+.acara-dd { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 13px !important; line-height: 1.3; }
+.acara-badge { font-style: normal; font-size: 10.5px; font-weight: 800; padding: 1px 7px; border-radius: 999px; background: var(--pm-line-soft); color: var(--pm-muted); }
+.acara-badge.ab-soon { background: #fef3c7; color: #b45309; }
+.acara-badge.ab-future { background: var(--pm-primary-soft); color: var(--pm-primary-dark); }
+.card-stat dt { font-size: 11px; font-weight: 600; color: var(--pm-muted); margin: 0 0 2px; }
+.card-stat dd { font-size: 14px; font-weight: 800; color: var(--pm-ink); margin: 0; }
 
-.card-mempelai {
-  font-size: 13px;
-  color: #6b7280;
-  font-weight: 600;
-  margin: 0 0 12px;
-}
-.card-meta-row {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  flex-wrap: wrap;
-  margin-bottom: 12px;
-}
-.card-meta-item {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 12px;
-  font-weight: 600;
-  color: #9ca3af;
-}
-.card-meta-item svg {
-  flex-shrink: 0;
-}
-
-/* Link row */
-.card-link-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  background: #f0f7f6;
-  border-radius: 10px;
-  padding: 8px 12px;
-}
-.card-link-text {
-  flex: 1;
-  font-size: 12px;
-  color: #7ecec4;
-  font-weight: 700;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
+/* Link */
+.card-link-row { display: flex; align-items: center; gap: 8px; border: 1px solid var(--pm-line); border-radius: 10px; padding: 5px 5px 5px 12px; }
+.card-link-text { flex: 1; min-width: 0; font-size: 12.5px; color: var(--pm-ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .btn-copy {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  background: #7ecec4;
-  color: #1a2e45;
-  border: none;
-  border-radius: 8px;
-  padding: 5px 10px;
-  font-size: 11px;
-  font-weight: 700;
-  cursor: pointer;
-  font-family: inherit;
-  white-space: nowrap;
-  transition: background 0.2s;
-  flex-shrink: 0;
+  display: flex; align-items: center; gap: 5px; background: var(--pm-bg); color: var(--pm-ink-soft);
+  border: 1px solid var(--pm-line); border-radius: 7px; padding: 6px 10px; font-size: 12px; font-weight: 700;
+  cursor: pointer; font-family: inherit; white-space: nowrap; flex-shrink: 0; transition: background 0.15s;
 }
-.btn-copy.copied {
-  background: #7ecec4;
-}
-.btn-copy:hover {
-  background: #7ecec4; filter: brightness(0.94); }
+.btn-copy:hover { background: var(--pm-line-soft); }
+.btn-copy.copied { background: var(--pm-primary-soft); color: var(--pm-primary-dark); border-color: #99f6e4; }
 
-/* Aksi baris atas */
-.card-actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
-  border-top: 1px solid #edf2f7;
+/* Views */
+.views-btn {
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px 2px 6px; margin: -2px 0 -2px -6px;
+  border: 1px solid transparent; border-radius: 8px; background: none; cursor: pointer; font: inherit; font-weight: 800;
+  color: var(--pm-primary-dark); transition: background .15s, border-color .15s;
 }
-.btn-action {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 11px 6px;
-  border: none;
-  cursor: pointer;
-  font-size: 12px;
-  font-weight: 700;
-  font-family: inherit;
-  background: #fff;
-  color: #1a2e45;
-  transition:
-    background 0.15s,
-    color 0.15s;
-  letter-spacing: 0.2px;
+.views-btn:hover { background: var(--pm-primary-soft); border-color: #99f6e4; }
+.views-box {
+  background: #fff; border-radius: 20px; width: 100%; max-width: 480px; max-height: min(86dvh, 640px);
+  display: flex; flex-direction: column; box-shadow: 0 16px 64px rgba(0,0,0,.2); overflow: hidden;
 }
-.btn-action + .btn-action {
-  border-left: 1px solid #edf2f7;
-}
-.btn-lihat:hover {
-  background: #f0f7f6;
-  color: #1a2e45;
-}
-.btn-kirim:hover {
-  background: #f0f7f6;
-  color: #1a2e45;
-}
-.btn-hapus {
-  color: #9ca3af;
-}
-.btn-hapus:hover {
-  background: #fff5f5;
-  color: #e53e3e;
-}
+.views-head { display: flex; align-items: flex-start; gap: 12px; padding: 18px 18px 12px; }
+.views-head-txt { flex: 1; min-width: 0; }
+.views-title { margin: 0; font-size: 17px; font-weight: 800; color: var(--pm-ink); }
+.views-sub { margin: 2px 0 0; font-size: 13px; color: var(--pm-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.views-close { width: 34px; height: 34px; display: grid; place-items: center; border: 0; border-radius: 10px; background: var(--pm-bg); color: var(--pm-ink-soft); cursor: pointer; flex-shrink: 0; }
+.views-close:hover { background: var(--pm-line); }
+.views-sum { display: grid; grid-template-columns: repeat(3, 1fr); margin: 0 18px; border: 1px solid var(--pm-line-soft); border-radius: 12px; background: var(--pm-bg); }
+.views-sum > div { padding: 10px 12px; min-width: 0; }
+.views-sum > div + div { border-left: 1px solid var(--pm-line); }
+.views-sum b { display: block; font-size: 18px; font-weight: 800; color: var(--pm-ink); }
+.views-sum span { font-size: 11px; font-weight: 600; color: var(--pm-muted); }
+.views-body { padding: 12px 18px 18px; overflow-y: auto; min-height: 0; }
+.views-state { margin: 18px 0; text-align: center; font-size: 13.5px; line-height: 1.5; color: var(--pm-muted); }
+.views-err { color: var(--pm-danger); }
+.views-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.views-item { border: 1px solid var(--pm-line); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.views-item-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.views-name { font-size: 14px; font-weight: 800; color: var(--pm-ink); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.views-kode { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; font-weight: 700; letter-spacing: .5px; padding: 2px 8px; border-radius: 999px; background: var(--pm-primary-soft); color: var(--pm-primary-dark); flex-shrink: 0; }
+.views-meta { margin: 0; font-size: 12px; color: var(--pm-muted); }
 
-/* Aksi baris bawah — Edit full width */
-.card-actions-edit {
-  border-top: 1px solid #edf2f7;
-  border-radius: 0 0 18px 18px;
-  overflow: hidden;
+/* Aksi */
+.card-footer { display: flex; gap: 8px; padding: 12px 16px 16px; border-top: 1px solid var(--pm-line-soft); }
+.btn-act {
+  flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 9px 10px;
+  border-radius: 9px; border: 1px solid var(--pm-line); background: var(--pm-surface); color: var(--pm-ink-soft);
+  font-size: 13px; font-weight: 700; font-family: inherit; cursor: pointer; transition: background 0.15s, border-color 0.15s, color 0.15s;
 }
-.btn-edit-full {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  border-radius: 0px 0px 12px 12px !important;
-  width: 100%;
-  padding: 11px;
-  border: none;
-  cursor: pointer;
-  font-size: 13px;
-  font-weight: 700;
-  font-family: inherit;
-  background: #7ecec4;
-  color: #1a2e45;
-  transition:
-    background 0.15s,
-    color 0.15s;
-  letter-spacing: 0.2px;
-}
-.btn-edit-full:hover {
-  background: #7ecec4;
-  color: #1a2e45; filter: brightness(0.94); }
+.btn-act:hover { background: var(--pm-bg); color: var(--pm-ink); }
+.btn-act-primary { background: var(--pm-primary); border-color: var(--pm-primary); color: #fff; }
+.btn-act-primary:hover { background: var(--pm-primary-dark); border-color: var(--pm-primary-dark); color: #fff; }
+.btn-act-danger { flex: 0 0 auto; padding: 9px 11px; color: #94a3b8; }
+.btn-act-danger:hover { background: #fef2f2; border-color: #fecaca; color: var(--pm-danger); }
 
 /* ===========================
    MODAL KONFIRMASI HAPUS
@@ -1356,7 +774,7 @@ button.btn-edit-full {
 .modal-title {
   font-size: 18px;
   font-weight: 800;
-  color: #1a2e45;
+  color: var(--pm-ink);
   margin: 0 0 8px;
 }
 .modal-desc {
@@ -1377,7 +795,7 @@ button.btn-edit-full {
   border-radius: 12px;
   font-size: 14px;
   font-weight: 700;
-  color: #1a2e45;
+  color: var(--pm-ink);
   cursor: pointer;
   font-family: inherit;
   transition: background 0.2s;
@@ -1405,64 +823,10 @@ button.btn-edit-full {
 /* ===========================
    MOBILE DRAWER
 =========================== */
-.drawer-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.5);
-  z-index: 300;
-}
-.drawer {
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: min(240px, 80vw);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  background: #1a2e45;
-  box-shadow: 4px 0 24px rgba(0, 0, 0, 0.25);
-}
-.drawer > :first-child {
-  flex: 1;
-  overflow-y: auto;
-  overflow-x: hidden;
-  min-height: 0;
-  width: 100% !important;
-  min-width: 0 !important;
-}
 
 /* ===========================
    TRANSITIONS
 =========================== */
-.dropdown-enter-active,
-.dropdown-leave-active {
-  transition:
-    opacity 0.18s,
-    transform 0.18s;
-}
-.dropdown-enter-from,
-.dropdown-leave-to {
-  opacity: 0;
-  transform: translateY(-6px);
-}
-
-.drawer-enter-active,
-.drawer-leave-active {
-  transition: opacity 0.25s;
-}
-.drawer-enter-active .drawer,
-.drawer-leave-active .drawer {
-  transition: transform 0.25s ease;
-}
-.drawer-enter-from,
-.drawer-leave-to {
-  opacity: 0;
-}
-.drawer-enter-from .drawer,
-.drawer-leave-to .drawer {
-  transform: translateX(-100%);
-}
 
 .modal-enter-active,
 .modal-leave-active {
@@ -1487,163 +851,28 @@ button.btn-edit-full {
 /* ===========================
    HELPERS
 =========================== */
-.mobile-only {
-  display: flex;
-}
-.desktop-only {
-  display: none;
-}
 
 /* Override sidebar di drawer */
-.drawer :deep(.sidebar) {
-  width: 100% !important;
-  min-width: 0 !important;
-  height: 100% !important;
-  min-height: 100% !important;
-  position: relative !important;
-  top: auto !important;
-  box-sizing: border-box;
-}
 
 /* ===========================
-   RESPONSIVE — TABLET 640px+
+   RESPONSIVE
 =========================== */
 @media (min-width: 640px) {
-  .scroll-body {
-    padding: 24px 24px 100px;
-  }
-  .invitation-card {
-    flex-direction: row;
-    align-items: stretch;
-  }
-  .card-thumb {
-    width: 140px;
-    height: auto;
-    min-height: 100px;
-    flex-shrink: 0;
-  }
-  .card-thumb-overlay {
-    bottom: 8px;
-    left: 8px;
-  }
-  .card-actions {
-    grid-template-columns: 1fr;
-    grid-template-rows: repeat(3, 1fr);
-    border-top: none;
-    border-left: 1px solid #edf2f7;
-    min-width: 68px;
-  }
-  .btn-action + .btn-action {
-    border-left: none;
-    border-top: 1px solid #edf2f7;
-  }
-  .btn-action span {
-    display: none;
-  }
-  .btn-action {
-    padding: 0;
-  }
-  .card-actions-edit {
-    border-top: none;
-    border-left: 1px solid #edf2f7;
-    border-radius: 0 0 18px 0;
-    min-width: 68px;
-  }
-  .btn-edit-full {
-    height: 100%;
-    font-size: 11px;
-    padding: 8px 4px;
-    flex-direction: column;
-    gap: 4px;
-  }
+  .summary-strip { grid-template-columns: repeat(5, 1fr); }
+  .summary-strip .summary-item:last-child:nth-child(odd) { grid-column: auto; }
+  .invitation-card { flex-direction: row; }
+  .card-thumb { width: 190px; height: auto; min-height: 100%; }
 }
-
-/* ===========================
-   RESPONSIVE — DESKTOP 1024px+
-=========================== */
 @media (min-width: 1024px) {
-  .mobile-only {
-    display: none !important;
-  }
-  .desktop-only {
-    display: block;
-  }
-  .sidebar-slot {
-    display: flex;
-  }
-
-  .scroll-body {
-    padding: 32px 32px 40px;
-  }
-
-  .toolbar {
-    flex-direction: row;
-    align-items: center;
-  }
-  .toolbar-row {
-    flex: 1;
-  }
-  .btn-buat-undangan {
-    width: auto;
-    flex-shrink: 0;
-    white-space: nowrap;
-  }
-
-  .btn-action span {
-    display: inline;
-  }
-
-  .invitation-list {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-  }
-  .invitation-card {
-    flex-direction: column;
-  }
-  .card-thumb {
-    width: auto;
-    height: 180px;
-  }
-  .card-thumb-overlay {
-    bottom: 10px;
-    left: 12px;
-  }
-  .card-actions {
-    grid-template-columns: 1fr 1fr 1fr;
-    grid-template-rows: auto;
-    border-left: none;
-    border-top: 1px solid #edf2f7;
-    min-width: unset;
-  }
-  .btn-action {
-    padding: 11px 6px;
-  }
-  .btn-action + .btn-action {
-    border-top: none;
-    border-left: 1px solid #edf2f7;
-  }
-  .card-actions-edit {
-    border-left: none;
-    border-top: 1px solid #edf2f7;
-    border-radius: 0 0 18px 18px;
-    min-width: unset;
-  }
-  .btn-edit-full {
-    flex-direction: row;
-    font-size: 13px;
-    padding: 11px;
-    height: auto;
-    gap: 7px;
-  }
+  .toolbar { flex-direction: row; align-items: center; }
+  .toolbar-row { flex: 1; }
+  .btn-buat-undangan { width: auto; flex-shrink: 0; white-space: nowrap; }
+  .invitation-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .invitation-card { flex-direction: column; }
+  .card-thumb { width: auto; height: 170px; min-height: 0; }
 }
-
-/* ===========================
-   RESPONSIVE — WIDE 1280px+
-=========================== */
 @media (min-width: 1280px) {
-  .invitation-list {
-    grid-template-columns: repeat(3, 1fr);
-  }
+  .invitation-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
 /* ===========================
@@ -1655,9 +884,9 @@ button.btn-edit-full {
 }
 
 .skeleton-card {
-  background: #fff;
-  border-radius: 18px;
-  border: 1.5px solid #e2f4f2;
+  background: var(--pm-surface);
+  border-radius: var(--pm-radius);
+  border: 1px solid var(--pm-line);
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -1778,4 +1007,10 @@ button.btn-edit-full {
 .nav-loading-enter-active,
 .nav-loading-leave-active { transition: opacity 0.35s ease; }
 .nav-loading-enter-from,
-.nav-loading-leave-to     { opacity: 0; }</style>
+.nav-loading-leave-to     { opacity: 0; }
+/* Jarak antar blok konten (dulu di .scroll-body) */
+
+
+/* Jarak antar blok konten (dulu di .scroll-body) */
+
+</style>

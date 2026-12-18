@@ -43,6 +43,9 @@ function applyInvitationToStore(store, invitation, { editorId, publicSlug }) {
     // Guard: hanya apply kalau nilainya object valid, bukan string corrupt
     const undangan = safeObj(data.undangan);
     if (undangan) Object.assign(store.undangan, undangan);
+    // Domain/link yang diisi di halaman "Atur Undangan" tersimpan di kolom slug (editor_data masih kosong).
+    // Tanpa ini kolom "Link Undangan" di Pengaturan kosong sampai editor menyimpan pertama kali.
+    if (!String(store.undangan.domain || "").trim() && publicSlug) store.undangan.domain = publicSlug;
     const sectionContents = safeObj(data.sectionContents);
     if (sectionContents) Object.assign(store.sectionContents, sectionContents);
     const sectionStates = safeObj(data.sectionStates);

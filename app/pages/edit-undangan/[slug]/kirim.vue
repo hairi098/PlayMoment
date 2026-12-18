@@ -16,252 +16,17 @@
     </header>
 
     <div class="kirim-body">
-      <p v-if="store.undangan.judulPengaturan || store.undangan.judul" class="kirim-subtitle">
-        {{ store.undangan.judulPengaturan || store.undangan.judul }}
-      </p>
+      <KirimOverview :k="kirimApi" :title="store.undangan.judulPengaturan || store.undangan.judul || 'Undangan Digital'" />
+      <div class="kirim-gap" />
 
-      <div class="kirim-note-box">
-        <p class="kirim-note-title">Catatan</p>
-        <ul class="kirim-note-list">
-          <li>
-            Share link umum cocok untuk grup (keluarga, alumni, komunitas).
-          </li>
-          <li>
-            Untuk tamu bernama spesifik, tambah ke daftar tamu lalu kirim via
-            WhatsApp agar pesan personal.
-          </li>
-        </ul>
-      </div>
-
-      <!-- Link -->
-      <section class="kirim-section-card">
-        <p class="kirim-card-title">Link Undangan</p>
-        <a :href="undanganLink" target="_blank" rel="noopener" class="kirim-link-url">
-          {{ undanganLink }}
-        </a>
-        <input
-          v-model="namaTamu"
-          class="kirim-input"
-          type="text"
-          placeholder="Nama tamu"
-        />
-        <div class="kirim-link-actions">
-          <button type="button" class="btn-outline" @click="shareUndangan">
-            Share
-          </button>
-          <button type="button" class="btn-primary" @click="copyLink()">
-            {{ copied ? "✓ Disalin" : "Copy Link" }}
-          </button>
-        </div>
-      </section>
-
-      <!-- Template -->
-      <section class="kirim-section-card">
-        <div class="kirim-card-head">
-          <p class="kirim-card-title">Template Pesan</p>
-          <button type="button" class="btn-text" @click="openTemplateModal">
-            Edit Template
-          </button>
-        </div>
-        <div class="kirim-pesan-preview" v-html="templatePreview" />
-      </section>
-
-      <!-- Stats -->
-      <div class="kirim-stats-row">
-        <div class="kirim-stat-card">
-          <span class="kirim-stat-label">Hadir</span>
-          <span class="kirim-stat-val hadir">{{ store.tamuHadir }}</span>
-        </div>
-        <div class="kirim-stat-card">
-          <span class="kirim-stat-label">Tidak Hadir</span>
-          <span class="kirim-stat-val tidak">{{ store.tamuTidakHadir }}</span>
-        </div>
-        <div class="kirim-stat-card">
-          <span class="kirim-stat-label">Belum Konfirmasi</span>
-          <span class="kirim-stat-val belum">{{ tamuBelum }}</span>
-        </div>
-      </div>
-
-      <!-- Tamu actions -->
-      <div class="kirim-tamu-actions">
-        <input
-          ref="importInput"
-          type="file"
-          accept=".csv,.txt"
-          class="hidden-input"
-          @change="handleImportFile"
-        />
-        <button type="button" class="btn-outline" @click="importModalOpen = true">
-          Impor Excel / CSV
-        </button>
-        <button type="button" class="btn-primary" @click="openTamuModal">
-          + Tamu
-        </button>
-      </div>
-
-      <!-- Daftar tamu -->
-      <section class="kirim-section-card">
-        <p class="kirim-card-title">Daftar Tamu</p>
-
-        <!-- Skeleton loading saat data belum siap -->
-        <div v-if="isLoadingTamu" class="kirim-tamu-skeleton" style="min-height:180px">
-          <div v-for="i in 3" :key="i" class="kirim-skeleton-row">
-            <div class="ks-check"></div>
-            <div class="ks-body">
-              <div class="ks-line w60"></div>
-              <div class="ks-line w40"></div>
-            </div>
-            <div class="ks-status"></div>
-            <div class="ks-btns"></div>
-          </div>
-        </div>
-
-        <template v-else>
-
-        <div class="kirim-filter-row">
-          <select v-model="filterStatus" class="kirim-select">
-            <option value="semua">Semua status</option>
-            <option value="hadir">Hadir</option>
-            <option value="tidak">Tidak hadir</option>
-            <option value="belum">Belum konfirmasi</option>
-          </select>
-          <input
-            v-model="searchTamu"
-            class="kirim-input kirim-search"
-            type="search"
-            placeholder="Cari nama / WA..."
-          />
-        </div>
-
-        <div class="kirim-tamu-toolbar">
-          <label class="kirim-check-all">
-            <input
-              type="checkbox"
-              :checked="allFilteredSelected"
-              @change="toggleSelectAll"
-            />
-            Pilih semua ({{ filteredTamu.length }})
-          </label>
-          <!-- Tombol Kirim WA massal disembunyikan sementara (belum ada API broadcast) -->
-          <!-- <button
-            type="button"
-            class="btn-dark"
-            :disabled="!selectedIds.length"
-            @click="kirimKeTerpilih"
-          >
-            Kirim WA ({{ selectedIds.length }})
-          </button> -->
-          <button
-            type="button"
-            class="btn-danger"
-            :disabled="!selectedIds.length"
-            @click="hapusTerpilih"
-          >
-            Hapus
-          </button>
-        </div>
-
-        <div class="kirim-tamu-list">
-          <div
-            v-for="tamu in showAllTamu ? filteredTamu : filteredTamu.slice(0, 10)"
-            :key="tamu.id"
-            class="kirim-tamu-item"
-          >
-            <!-- Baris utama: checkbox + info + status + tombol -->
-            <div class="kirim-tamu-main">
-              <label class="kirim-tamu-check">
-                <input
-                  type="checkbox"
-                  :checked="selectedIds.includes(tamu.id)"
-                  @change="toggleSelect(tamu.id)"
-                />
-                <div class="kirim-tamu-info">
-                  <div class="kirim-tamu-row1">
-                    <span class="kirim-tamu-nama">{{ tamu.nama }}</span>
-                    <span v-if="tamu.whatsapp" class="kirim-tamu-wa">{{ tamu.whatsapp }}</span>
-                  </div>
-                  <!-- Badge jumlah & ucapan singkat -->
-                  <div v-if="tamu.hadir !== null && tamu.hadir !== undefined" class="kirim-tamu-detail">
-                    <span v-if="tamu.jumlah" class="kirim-detail-badge jumlah">
-                      <svg width="12" height="12" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
-                        <circle cx="9" cy="7" r="4"/>
-                        <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
-                        <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
-                      </svg>
-                      {{ tamu.jumlah }} orang
-                    </span>
-                    <span v-if="tamu.ucapan" class="kirim-detail-ucapan">
-                      <svg width="11" height="11" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
-                      </svg>
-                      {{ tamu.ucapan }}
-                    </span>
-                  </div>
-                </div>
-              </label>
-              <div class="kirim-tamu-right">
-                <span class="kirim-tamu-status" :class="statusClass(tamu)">
-                  {{ statusLabel(tamu) }}
-                </span>
-                <div class="kirim-tamu-btns">
-                  <!-- Preview detail (hanya kalau sudah konfirmasi) -->
-                  <button
-                    v-if="tamu.hadir !== null && tamu.hadir !== undefined"
-                    type="button"
-                    class="btn-icon preview"
-                    title="Lihat Detail"
-                    @click="previewTamu = tamu"
-                  >
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
-                      <circle cx="12" cy="12" r="3"/>
-                    </svg>
-                  </button>
-                  <button type="button" class="btn-icon" title="Salin Link" @click="salinLinkTamu(tamu)">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <rect x="9" y="9" width="13" height="13" rx="2" />
-                      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-                    </svg>
-                  </button>
-                  <button type="button" class="btn-icon edit" title="Edit Tamu" @click="openEditTamu(tamu)">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
-                      <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
-                    </svg>
-                  </button>
-                  <button type="button" class="btn-icon" title="Kirim WA" @click="kirimKeSatu(tamu)">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <line x1="22" y1="2" x2="11" y2="13" />
-                      <polygon points="22 2 15 22 11 13 2 9 22 2" />
-                    </svg>
-                  </button>
-                  <button type="button" class="btn-icon danger" title="Hapus" @click="hapusTamu(tamu.id)">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <polyline points="3 6 5 6 21 6" />
-                      <path d="M19 6l-1 14H6L5 6" />
-                    </svg>
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-          <div v-if="filteredTamu.length === 0" class="kirim-tamu-empty">
-            Belum ada tamu. Tambah manual atau impor file (format: Nama atau Nama,0812xxx per baris).
-          </div>
-
-          <!-- Tombol Lihat Semua / Sembunyikan -->
-          <button
-            v-if="filteredTamu.length > 10"
-            type="button"
-            class="btn-lihat-semua"
-            @click="showAllTamu = !showAllTamu"
-          >
-            {{ showAllTamu ? 'Sembunyikan' : `Lihat Semua (${filteredTamu.length} tamu)` }}
-          </button>
-        </div>
-        </template>
-      </section>
+      <!-- Daftar tamu + alat kirim (komponen bersama dengan modal Kirim di editor) -->
+      <KirimGuestList
+        :k="kirimApi"
+        :loading="isLoadingTamu"
+        :show-toast="false"
+        @import="importModalOpen = true"
+        @detail="previewTamu = $event"
+      />
     </div>
 
     <!-- Modal: Tambah Tamu -->
@@ -464,6 +229,8 @@ import { useUndanganStore } from "~/stores/useUndanganStore";
 import { useAccountStore } from "~/stores/useAccountStore";
 import { hydrateUndanganStoreFromEditor } from "~/composables/useInvitationEditorHydration";
 import { useKirimUndangan } from "~/composables/useKirimUndangan";
+import KirimGuestList from "~/components/editor/KirimGuestList.vue";
+import KirimOverview from "~/components/editor/KirimOverview.vue";
 
 const route = useRoute();
 const router = useRouter();
@@ -472,7 +239,9 @@ const accountStore = useAccountStore();
 
 const editorId = computed(() => String(route.params.slug || ""));
 
+const kirimApi = useKirimUndangan();
 const {
+  editingTamuId,
   namaTamu,
   searchTamu,
   filterStatus,
@@ -511,7 +280,7 @@ const {
   resetTemplate,
   statusLabel,
   statusClass,
-} = useKirimUndangan();
+} = kirimApi;
 
 function goBack() {
   router.replace(`/edit-undangan/${editorId.value}`);
@@ -1508,4 +1277,6 @@ watch(
 .kirim-stat-val { font-weight: 800; }
 .kirim-tamu-item { border-bottom-color: #f1f5f9; }
 .kirim-tamu-nama { color: #1a2e45; font-weight: 700; }
+
+.kirim-gap { height: 12px; }
 </style>

@@ -15,7 +15,7 @@ import {
   getPackageCredits,
   getPackageDays,
 } from "~/config/paket";
-import { calculatePromoDiscount } from "~/utils/promo";
+import { calculatePromoDiscount, isPromoExpired } from "~/utils/promo";
 import { adminQuery } from "~/utils/admin-query";
 
 const palette = [
@@ -101,7 +101,10 @@ export const useAccountStore = defineStore("account", {
       const key = String(code || "")
         .trim()
         .toUpperCase();
-      return state.promos.find((p) => p.code === key && p.active) ?? null;
+      return (
+        state.promos.find((p) => p.code === key && p.active && !isPromoExpired(p)) ??
+        null
+      );
     },
     customerOrders: (state) => (customerRef) => {
       if (!customerRef) return [];
@@ -207,8 +210,10 @@ export const useAccountStore = defineStore("account", {
           );
           if (mine) this.currentUser = { ...me, credits: mine.credits };
         }
+        return true;
       } catch (err) {
         console.error("loadCustomers:", err);
+        return false;
       }
     },
 
@@ -253,9 +258,17 @@ export const useAccountStore = defineStore("account", {
       const { data, error } = await query;
       if (error) {
         console.error("loadInvitations:", error);
-        return;
+        return false;
       }
-      this.invitations = data.map(mapInvitation);
+      // Pertahankan editor_data yang sudah dimuat (foto thumbnail) supaya refresh tidak mengosongkannya
+      const kept = new Map(this.invitations.map((i) => [i.id, i.editorData]));
+      this.invitations = data.map((row) => {
+        const inv = mapInvitation(row);
+        const prev = kept.get(inv.id);
+        if (prev) inv.editorData = prev;
+        return inv;
+      });
+      return true;
     },
 
     // Ambil editor_data untuk satu undangan — dipanggil saat editor/preview butuh data lengkap
@@ -466,7 +479,7 @@ export const useAccountStore = defineStore("account", {
 
     async updateCustomer(id, patch, opts = {}) {
       const target = this.customers.find((c) => c.id === id);
-      if (!target) return;
+      if (!target) return { ok: false, message: "Customer tidak ditemukan." };
 
       const row = {};
       if (patch.nama !== undefined) row.nama = patch.nama;
@@ -499,8 +512,12 @@ export const useAccountStore = defineStore("account", {
           notify: opts.notify ? "Data customer berhasil disimpan" : undefined,
         });
         Object.assign(target, patch);
+        if (row.expiry_date && patch.expiryDate === undefined)
+          target.expiryDate = row.expiry_date;
+        return { ok: true };
       } catch (err) {
         console.error("updateCustomer:", err);
+        return { ok: false, message: err?.message };
       }
     },
 
@@ -513,8 +530,10 @@ export const useAccountStore = defineStore("account", {
           notify: "Customer berhasil dihapus",
         });
         this.customers = this.customers.filter((c) => c.id !== id);
+        return true;
       } catch (err) {
         console.error("deleteCustomer:", err);
+        return false;
       }
     },
 
@@ -585,6 +604,47 @@ export const useAccountStore = defineStore("account", {
       } catch (err) {
         console.error("updateOrder:", err);
       }
+    },
+
+    // Dipanggil dari halaman invoice (pembeli belum tentu login)
+    async markOrderPaymentSubmitted(invoiceCode) {
+      const { data, error } = await supabase
+        .from("orders")
+        .update({ status: "menunggu_konfirmasi" })
+        .eq("invoice_code", invoiceCode)
+        .eq("status", "pending")
+        .select("id");
+      if (error) console.error("markOrderPaymentSubmitted:", error);
+      return !!data?.length;
+    },
+
+    async patchCustomer(id, row, patch, notify) {
+      const target = this.customers.find((c) => c.id === id);
+      if (!target) return { ok: false, message: "Customer tidak ditemukan." };
+      try {
+        await adminQuery({ table: "customers", operation: "update", data: row, match: { id }, notify });
+        Object.assign(target, patch);
+        return { ok: true };
+      } catch (err) {
+        return { ok: false, message: err.message };
+      }
+    },
+
+    async toggleCustomerStatus(id) {
+      const c = this.customers.find((x) => x.id === id);
+      const status = c?.status === "aktif" ? "nonaktif" : "aktif";
+      return this.patchCustomer(id, { status }, { status }, "Status customer diperbarui");
+    },
+
+    async extendCustomerExpiry(id, days) {
+      const n = Number(days);
+      if (!(n > 0)) return { ok: false, message: "Jumlah hari harus lebih dari 0." };
+      const c = this.customers.find((x) => x.id === id);
+      const old = c?.expiryDate ? new Date(c.expiryDate) : null;
+      const date = old && old > new Date() ? old : new Date();
+      date.setDate(date.getDate() + n);
+      const iso = date.toISOString();
+      return this.patchCustomer(id, { expiry_date: iso }, { expiryDate: iso }, "Masa aktif diperpanjang");
     },
 
     async deleteOrder(id) {
@@ -1021,9 +1081,9 @@ export const useAccountStore = defineStore("account", {
       return res;
     },
 
-    async updateInvitation(id, patch) {
+    async updateInvitation(id, patch, opts = {}) {
       const target = this.invitations.find((i) => i.id === id);
-      if (!target) return;
+      if (!target) return { ok: false, message: "Undangan tidak ditemukan." };
       const row = toDbInvitationPatch(patch);
       try {
         await adminQuery({
@@ -1031,10 +1091,14 @@ export const useAccountStore = defineStore("account", {
           operation: "update",
           data: row,
           match: { id },
+          notify: opts.notify,
+          notifyId: opts.notifyId,
         });
         Object.assign(target, patch);
+        return { ok: true };
       } catch (err) {
         console.error("updateInvitation:", err);
+        return { ok: false, message: err?.message };
       }
     },
 
@@ -1188,9 +1252,12 @@ export const useAccountStore = defineStore("account", {
           : (invitation.showMusikWatermark ?? true),
         // Tema
         tema_slug: snapshot?.temaSlug || invitation.temaSlug || "tema-1",
-        // Tanggal acara dari data undangan
+        // Tanggal acara: dari kolom "Tgl Acara Utama" di Pengaturan (terpisah dari teks tema).
+        // Belum pernah diisi → pertahankan nilai lama di database.
         tanggal_acara:
-          snapshot?.undangan?.tanggalAkad || invitation.tanggalAcara || null,
+          typeof snapshot?.undangan?.tglAcaraUtama === "string"
+            ? snapshot.undangan.tglAcaraUtama || null
+            : invitation.tanggalAcara || null,
       };
 
       if (snapshot?.slug) patch.slug = snapshot.slug;
@@ -1361,6 +1428,8 @@ function mapInvitation(row) {
     undanganAktif: row.undangan_aktif ?? true,
     musikAktif: row.musik_aktif ?? true,
     rsvpAktif: row.rsvp_aktif ?? true,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
     soundEffectAktif: row.sound_effect_aktif ?? false,
     soundTypingAktif: row.sound_typing_aktif ?? false,
     showLogoWatermark: row.show_logo_watermark ?? true,
@@ -1378,11 +1447,20 @@ function mapPromo(row) {
     minBelanja: row.min_belanja,
     maxDiskon: row.max_diskon,
     active: row.active,
+    // iklan banner website (kolom baru: lihat promo-iklan.sql)
+    showAd: !!row.tampil_iklan,
+    validUntil: row.berlaku_sampai || null,
+    adCols: "tampil_iklan" in row,
   };
 }
 
 function toDbPromo(p) {
+  const ad =
+    p.adCols || p.showAd || p.validUntil
+      ? { tampil_iklan: !!p.showAd, berlaku_sampai: p.validUntil || null }
+      : {};
   return {
+    ...ad,
     id: p.id,
     code: p.code,
     label: p.label,

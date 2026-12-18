@@ -445,72 +445,52 @@
 
 <script setup>
 import { ref, computed, onMounted, watch } from "vue";
+import { PORTO_KATEGORI, PORTO_SEMUA } from "~/config/portofolio";
 
 const handleDaftar = () => alert("Menuju halaman daftar...");
 
-// ===== PORTOFOLIO REALTIME =====
-const portoCategories = [
-  "Semua Kategori",
-  "Wedding",
-  "Kids & Birthday",
-  "Aqiqah & Tasmiyah",
-  "Tasyakuran Khitan",
-  "Umum & Seminar",
-  "Christmas & New Year",
-  "Syukuran & Islami",
-  "Party & Dinner",
-  "School & Graduation",
-];
+// ===== PORTOFOLIO (data asli dari undangan yang dipilih admin) =====
+const portoCategories = [PORTO_SEMUA, ...PORTO_KATEGORI];
 
-const activePortoCategory = ref("Semua Kategori");
+const activePortoCategory = ref(PORTO_SEMUA);
 const portoLoading = ref(true);
 const loadingMore = ref(false);
 const hasMore = ref(false);
 const portoList = ref([]);
 const portoPage = ref(1);
 const PORTO_LIMIT = 8;
+let portoReq = 0; // cegah respons lama menimpa respons baru saat ganti kategori cepat
 
-const filteredPortfolio = computed(() => {
-  if (activePortoCategory.value === "Semua Kategori") return portoList.value;
-  return portoList.value.filter(
-    (p) => p.kategori === activePortoCategory.value,
-  );
-});
+// Filter dilakukan di server, jadi daftar yang tampil = daftar yang diterima
+const filteredPortfolio = computed(() => portoList.value);
 
-// Fetch dari API / Supabase
-// Ganti URL ini dengan endpoint database kamu
 const fetchPortofolio = async (page = 1) => {
+  const reqId = ++portoReq;
   try {
-    // === CONTOH FETCH API ===
-    // const res = await fetch(`/api/portofolio?page=${page}&limit=${PORTO_LIMIT}`);
-    // const data = await res.json();
-    // portoList.value = page === 1 ? data.items : [...portoList.value, ...data.items];
-    // hasMore.value = data.hasMore;
-
-    // === CONTOH SUPABASE ===
-    // const { data, error } = await supabase
-    //   .from("portofolio")
-    //   .select("*")
-    //   .order("created_at", { ascending: false })
-    //   .range((page - 1) * PORTO_LIMIT, page * PORTO_LIMIT - 1);
-    // if (!error) {
-    //   portoList.value = page === 1 ? data : [...portoList.value, ...data];
-    //   hasMore.value = data.length === PORTO_LIMIT;
-    // }
-
-    // PLACEHOLDER - hapus ini setelah connect database
-    await new Promise((r) => setTimeout(r, 800));
-    portoList.value = [];
-    hasMore.value = false;
+    const query = { page, limit: PORTO_LIMIT };
+    if (activePortoCategory.value !== PORTO_SEMUA) {
+      query.kategori = activePortoCategory.value;
+    }
+    const data = await $fetch("/api/public/portofolio", { query });
+    if (reqId !== portoReq) return;
+    const items = Array.isArray(data?.items) ? data.items : [];
+    portoList.value = page === 1 ? items : [...portoList.value, ...items];
+    hasMore.value = !!data?.hasMore;
   } catch (err) {
+    if (reqId !== portoReq) return;
     console.error("Gagal memuat portofolio:", err);
+    if (page === 1) portoList.value = [];
+    hasMore.value = false;
   } finally {
-    portoLoading.value = false;
-    loadingMore.value = false;
+    if (reqId === portoReq) {
+      portoLoading.value = false;
+      loadingMore.value = false;
+    }
   }
 };
 
 const loadMore = async () => {
+  if (loadingMore.value) return;
   loadingMore.value = true;
   portoPage.value++;
   await fetchPortofolio(portoPage.value);
@@ -526,9 +506,9 @@ onMounted(() => {
 });
 
 watch(activePortoCategory, () => {
-  // filter di client side — data sudah di-fetch semua
-  // kalau mau filter di server, uncomment baris berikut:
-  // portoLoading.value = true; portoPage.value = 1; fetchPortofolio(1);
+  portoLoading.value = true;
+  portoPage.value = 1;
+  fetchPortofolio(1);
 });
 
 const brandValues = [

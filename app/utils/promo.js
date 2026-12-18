@@ -15,3 +15,20 @@ export function calculatePromoDiscount(promo, subtotal) {
 
   return Math.min(Math.max(0, diskon), base)
 }
+
+/** Promo sudah lewat masa berlaku? `validUntil` = "YYYY-MM-DD", berlaku sampai akhir hari itu (waktu setempat). */
+export function isPromoExpired(promo, now = Date.now()) {
+  const v = promo?.validUntil
+  if (!v) return false
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v))
+  if (!m) return false
+  const end = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 23, 59, 59, 999).getTime()
+  return now > end
+}
+
+/** "31 Des 2026" */
+export function formatPromoDate(v) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || ''))
+  if (!m) return ''
+  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
+}

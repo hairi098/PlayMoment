@@ -1,1128 +1,628 @@
 <template>
-  <div class="dashboard-layout" @click="closeDropdown">
-    <!-- ===== SIDEBAR (desktop only) ===== -->
-    <DashboardSidebar class="sidebar-slot" :user="user" />
+  <div class="pg">
+    <!-- ===== SAMBUTAN ===== -->
+    <section class="welcome">
+      <div class="welcome-text">
+        <p class="eyebrow">{{ greeting }}</p>
+        <h2 class="welcome-title">Halo, {{ firstName }} 👋</h2>
+        <p class="welcome-sub">{{ welcomeSub }}</p>
+      </div>
+      <button class="btn btn-primary welcome-cta" type="button" @click="goCreate()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" width="16" height="16"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
+        Buat Undangan
+      </button>
+    </section>
 
-    <!-- ===== MAIN AREA ===== -->
-    <div class="main-area">
-      <!-- ===== TOPBAR ===== -->
-      <header class="topbar">
-        <!-- Mobile: hamburger -->
-        <button
-          class="topbar-menu mobile-only"
-          aria-label="Menu"
-          @click.stop="drawerOpen = !drawerOpen"
-        >
-          <span></span><span></span><span></span>
-        </button>
-        <h1 class="topbar-title">Dashboard</h1>
-        <!-- Desktop: welcome text -->
-        <p class="topbar-welcome desktop-only">
-          Selamat datang, <strong>{{ user.name }}</strong> 👋
-        </p>
+    <!-- ===== PERINGATAN MASA AKTIF / PAKET ===== -->
+    <section v-if="notice" class="alert" :class="'alert-' + notice.tone" role="status">
+      <p class="alert-text">{{ notice.text }}</p>
+      <NuxtLink :to="notice.to" class="btn btn-soft alert-cta">{{ notice.cta }}</NuxtLink>
+    </section>
 
-        <CreditBadge />
+    <!-- ===== BANNER UPGRADE ===== -->
+    <section class="upg" aria-label="Promo paket">
+      <div class="upg-body">
+        <h3 class="upg-title">{{ promo.title }}</h3>
+        <p class="upg-sub">{{ promo.sub }}</p>
+      </div>
+      <button class="btn upg-cta" type="button" @click="promo.action()">{{ promo.cta }}</button>
+    </section>
 
-        <!-- Avatar + Dropdown -->
-        <div class="avatar-wrap" @click.stop="toggleDropdown">
-          <button class="topbar-avatar" aria-label="Profil">
-            <span class="topbar-avatar-initials">{{ getInitials(user?.name) }}</span>
+    <!-- ===== STATISTIK ===== -->
+    <section class="stats" aria-label="Ringkasan">
+      <div v-for="s in stats" :key="s.label" class="stat">
+        <span class="stat-ico" v-html="s.svg"></span>
+        <div class="stat-body">
+          <p class="stat-num">{{ s.value }}</p>
+          <p class="stat-label">{{ s.label }}</p>
+        </div>
+      </div>
+    </section>
+
+    <div class="cols">
+      <div class="col-main">
+        <!-- ===== COUNTDOWN MASA AKTIF ===== -->
+        <section v-if="hasPackage && expiry" class="card cd" :class="{ 'cd-warn': !isExpired && daysLeft <= 3, 'cd-danger': isExpired }">
+          <div class="cd-head">
+            <div>
+              <p class="eyebrow">Masa aktif paket {{ paketEntry.adminName }}</p>
+              <p class="cd-sub">{{ isExpired ? "Paketmu sudah berakhir" : "Berlaku sampai " + expiryText }}</p>
+            </div>
+            <span class="cd-live" v-if="!isExpired"><i></i>Live</span>
+          </div>
+          <div class="cd-grid" role="timer" aria-live="off">
+            <div v-for="u in countdown" :key="u.label" class="cd-box">
+              <strong>{{ u.value }}</strong>
+              <span>{{ u.label }}</span>
+            </div>
+          </div>
+          <div class="progress" :class="{ warn: !isExpired && daysLeft <= 3, danger: isExpired }">
+            <span :style="{ width: lifePct + '%' }"></span>
+          </div>
+          <button class="btn btn-primary btn-block cd-btn" type="button" @click="checkoutPaket(paketEntry.id)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><polyline points="23 4 23 10 17 10" /><path d="M20.5 15a9 9 0 1 1-2.1-9.4L23 10" /></svg>
+            {{ isExpired ? "Perpanjang paket sekarang" : "Perpanjang masa aktif" }}
           </button>
+        </section>
 
-          <!-- Dropdown Menu -->
-          <Transition name="dropdown">
-            <div v-if="dropdownOpen" class="profile-dropdown">
-              <div class="dropdown-header">
-                <div class="dropdown-avatar dropdown-avatar-initials">
-                  <span>{{ getInitials(user?.name) }}</span>
+        <!-- ===== LANGKAH MEMULAI ===== -->
+        <section v-if="!allDone" class="card">
+          <div class="card-head">
+            <h3 class="card-title">Langkah memulai</h3>
+            <span class="card-meta">{{ doneCount }}/{{ steps.length }} selesai</span>
+          </div>
+          <div class="progress" role="progressbar" :aria-valuenow="doneCount" aria-valuemin="0" :aria-valuemax="steps.length">
+            <span :style="{ width: (doneCount / steps.length) * 100 + '%' }"></span>
+          </div>
+          <ol class="steps">
+            <li v-for="(st, i) in steps" :key="st.label" class="step" :class="{ done: st.done }">
+              <span class="step-dot">
+                <svg v-if="st.done" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><polyline points="20 6 9 17 4 12" /></svg>
+                <template v-else>{{ i + 1 }}</template>
+              </span>
+              <div class="step-text">
+                <p class="step-label">{{ st.label }}</p>
+                <p class="step-hint">{{ st.hint }}</p>
+              </div>
+              <button v-if="!st.done && st.action" type="button" class="btn btn-ghost step-btn" @click="st.action()">
+                {{ st.cta }}
+              </button>
+            </li>
+          </ol>
+        </section>
+
+        <!-- ===== UNDANGAN TERBARU ===== -->
+        <section class="card">
+          <div class="card-head">
+            <h3 class="card-title">Undangan terbaru</h3>
+            <NuxtLink v-if="invitations.length" to="/undangan" class="link">Lihat semua</NuxtLink>
+          </div>
+
+          <div v-if="!invitations.length" class="empty">
+            <div class="empty-ico">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="26" height="26"><path d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" /><polyline points="22,6 12,13 2,6" /></svg>
+            </div>
+            <p class="empty-title">Belum ada undangan</p>
+            <p class="empty-sub">Pilih tema, isi data mempelai, lalu bagikan ke tamu. Mulai dari sini ya.</p>
+            <button class="btn btn-primary" type="button" @click="goCreate()">Buat undangan pertama</button>
+          </div>
+
+          <ul v-else class="inv-list">
+            <li v-for="inv in recent" :key="inv.id" class="inv">
+              <div class="inv-thumb">
+                <img v-if="inv.cover" :src="inv.cover" :alt="inv.title" loading="lazy" />
+                <div v-else class="inv-thumb-ph" :style="{ background: inv.thumbBg || inv.themeColor || 'var(--pm-teal)' }">
+                  {{ inv.initial }}
                 </div>
-                <div class="dropdown-userinfo">
-                  <p class="dropdown-paket">{{ hasPackage ? user.paket : "Belum ada paket" }}</p>
-                  <p class="dropdown-name">{{ user.name }}</p>
-                  <p class="dropdown-email">{{ user.email }}</p>
-                </div>
+                <span v-if="inv.countdownText" class="inv-chip" :class="{ 'inv-chip-done': inv.isPast }">{{ inv.countdownText }}</span>
               </div>
 
-              <div class="dropdown-divider"></div>
+              <div class="inv-main">
+                <div class="inv-top">
+                  <p class="inv-title">{{ inv.title }}</p>
+                  <span class="badge" :class="'badge-' + inv.status">{{ statusLabel(inv.status) }}</span>
+                </div>
+                <p class="inv-meta">
+                  <span v-if="inv.dateText" class="inv-meta-item">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="13" height="13"><rect x="3" y="4" width="18" height="18" rx="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></svg>
+                    {{ inv.dateText }}
+                  </span>
+                  <span v-if="inv.dibuatText" class="inv-meta-item" title="Tanggal dibuat">Dibuat {{ inv.dibuatText }}</span>
+                  <span v-if="inv.tema" class="inv-meta-item">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="13" height="13"><circle cx="13.5" cy="6.5" r="2.5" /><circle cx="19" cy="13" r="2.5" /><circle cx="6" cy="12" r="2.5" /><path d="M12 22a10 10 0 1 1 10-10c0 3-2 3-4 3h-2a2 2 0 0 0-1 3.7c.6.5.5 1.3-.2 2A9 9 0 0 1 12 22z" /></svg>
+                    {{ inv.tema }}
+                  </span>
+                </p>
 
-              <button class="dropdown-item" @click.stop="handleEditProfile">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  width="16"
-                  height="16"
-                >
-                  <path
-                    d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"
-                  />
-                  <path
-                    d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"
-                  />
-                </svg>
-                Edit Profile
-              </button>
+                <div class="inv-stats">
+                  <span title="Total tamu"><b>{{ inv.tamu }}</b> tamu</span>
+                  <span title="Konfirmasi hadir"><b>{{ inv.hadir }}</b> hadir</span>
+                  <span title="Ucapan & doa"><b>{{ inv.ucapan }}</b> ucapan</span>
+                  <span v-if="inv.views" title="Dilihat"><b>{{ inv.views }}</b> dilihat</span>
+                </div>
 
-              <button class="dropdown-item" @click.stop="handleTutorial">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  width="16"
-                  height="16"
-                >
-                  <circle cx="12" cy="12" r="10" />
-                  <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
-                  <line x1="12" y1="17" x2="12.01" y2="17" />
-                </svg>
-                Tutorial
-              </button>
+                <div v-if="inv.tamu" class="inv-rsvp" :title="inv.rsvpPct + '% tamu sudah konfirmasi hadir'">
+                  <div class="progress"><span :style="{ width: inv.rsvpPct + '%' }"></span></div>
+                  <small>{{ inv.rsvpPct }}% hadir</small>
+                </div>
+                <p v-else class="inv-hint">Belum ada tamu — tambahkan lalu kirim lewat WhatsApp.</p>
 
-              <div class="dropdown-divider"></div>
-
-              <button
-                class="dropdown-item dropdown-logout"
-                @click.stop="handleLogout"
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  width="16"
-                  height="16"
-                >
-                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-                  <polyline points="16 17 21 12 16 7" />
-                  <line x1="21" y1="12" x2="9" y2="12" />
-                </svg>
-                Logout
-              </button>
-            </div>
-          </Transition>
-        </div>
-      </header>
-
-      <!-- ===== SCROLL BODY ===== -->
-      <div class="scroll-body">
-        <div class="dashboard-grid">
-          <!-- ===== PROFILE CARD ===== -->
-          <section class="profile-card">
-            <div class="profile-avatar-wrap">
-              <div class="profile-avatar profile-avatar-initials">
-                {{ getInitials(user?.name) }}
-              </div>
-            </div>
-
-            <div class="profile-info-box">
-              <p class="profile-name">{{ user.name }}</p>
-              <p class="profile-email">{{ user.email }}</p>
-            </div>
-
-            <template v-if="hasPackage">
-              <p class="paket-label">Masa Aktif Paket</p>
-              <p class="paket-name">{{ user.paket }}</p>
-
-              <div class="countdown-row">
-                <div
-                  v-for="(item, i) in countdown"
-                  :key="i"
-                  class="countdown-box"
-                >
-                  <span class="countdown-num">{{ item.value }}</span>
-                  <span class="countdown-unit">{{ item.unit }}</span>
+                <div class="inv-actions">
+                  <button type="button" class="btn btn-primary" @click="goTo(`/edit-undangan/${inv.editorId || inv.slug}`)">Edit</button>
+                  <button type="button" class="btn btn-ghost" @click="goTo(`/edit-undangan/${inv.editorId || inv.slug}/kirim`)">Kirim</button>
+                  <button type="button" class="btn btn-ghost" @click="goTo(`/preview/${inv.slug}`)">Lihat</button>
                 </div>
               </div>
+            </li>
+          </ul>
+        </section>
+      </div>
 
-              <button class="btn-perpanjang" @click="checkoutPaket(paketEntry.id)">
-                {{ isExpired ? "Perpanjang Paket" : "Perpanjang Masa Aktif" }}
-              </button>
-            </template>
+      <!-- ===== SISI KANAN ===== -->
+      <aside class="col-side">
+        <section class="card paket">
+          <p class="eyebrow">Paket kamu</p>
+          <template v-if="hasPackage">
+            <div class="paket-row">
+              <p class="paket-name">{{ paketEntry.adminName }}</p>
+              <span class="badge" :class="isExpired ? 'badge-kadaluarsa' : 'badge-aktif'">
+                {{ isExpired ? "Berakhir" : "Aktif" }}
+              </span>
+            </div>
 
-            <template v-else>
-              <p class="paket-label">Paket Anda</p>
-              <p class="paket-name paket-empty">Belum ada paket aktif</p>
-              <p class="paket-hint">
-                Pilih paket untuk mulai membuat undangan digitalmu.
+            <template v-if="expiry">
+              <p class="paket-date">Berlaku sampai {{ expiryText }}</p>
+              <div class="progress" :class="{ warn: !isExpired && daysLeft <= 3, danger: isExpired }">
+                <span :style="{ width: lifePct + '%' }"></span>
+              </div>
+              <p class="paket-left">
+                {{ isExpired ? "Masa aktif sudah habis" : daysLeft + " hari tersisa" }}
               </p>
-              <button class="btn-perpanjang" @click="navigateTo('/paket')">
-                Pilih Paket
-              </button>
             </template>
-          </section>
+            <p v-else class="paket-date">Masa aktif belum diatur oleh admin.</p>
 
-          <!-- ===== UPGRADE BANNER ===== -->
-          <section v-if="banner" class="upgrade-banner">
-            <p class="upgrade-text">{{ banner.text }}</p>
-            <button class="btn-upgrade" @click="banner.action()">
-              {{ banner.cta }}
+            <div class="quota">
+              <span>Kuota undangan</span>
+              <strong>{{ quotaText }}</strong>
+            </div>
+
+            <button class="btn btn-primary btn-block" type="button" @click="checkoutPaket(paketEntry.id)">
+              {{ isExpired ? "Perpanjang paket" : "Perpanjang masa aktif" }}
             </button>
-          </section>
+          </template>
+          <template v-else>
+            <p class="paket-name paket-empty">Belum ada paket aktif</p>
+            <p class="paket-date">Pilih paket untuk mulai membuat undangan digitalmu.</p>
+            <NuxtLink to="/paket" class="btn btn-primary btn-block">Lihat paket</NuxtLink>
+          </template>
+        </section>
 
-          <!-- ===== INVITATION BY DATE ===== -->
-          <section class="stats-section">
-            <div class="stats-header">
-              <h2 class="stats-title">Invitation by Date</h2>
-              <div class="stats-filters">
-                <input
-                  type="text"
-                  class="filter-input"
-                  v-model="filterDate"
-                  placeholder="DD/MM/YYYY"
-                />
-                <select class="filter-select" v-model="filterPeriode">
-                  <option>7 Hari Terakhir</option>
-                  <option>30 Hari Terakhir</option>
-                  <option>3 Bulan Terakhir</option>
-                  <option>Semua</option>
-                </select>
-              </div>
-            </div>
-
-            <div class="stat-cards">
-              <div v-for="(s, i) in stats" :key="i" class="stat-card">
-                <div class="stat-icon-wrap">
-                  <span v-html="s.svg"></span>
-                </div>
-                <div class="stat-info">
-                  <p class="stat-num">{{ s.value }}</p>
-                  <p class="stat-label">{{ s.label }}</p>
-                </div>
-              </div>
-            </div>
-          </section>
-        </div>
-      </div>
-
-      <!-- ===== BOTTOM NAV (mobile only) ===== -->
-      <DashboardBottomNav class="mobile-only" />
+        <section class="card help">
+          <p class="help-title">Butuh bantuan?</p>
+          <p class="help-sub">Lihat panduan singkat atau hubungi admin kalau ada yang bingung.</p>
+          <div class="help-actions">
+            <NuxtLink to="/tutorial" class="btn btn-ghost">Tutorial</NuxtLink>
+            <NuxtLink to="/bantuan" class="btn btn-ghost">Hubungi admin</NuxtLink>
+          </div>
+        </section>
+      </aside>
     </div>
-
-    <!-- ===== MOBILE DRAWER ===== -->
-    <Transition name="drawer">
-      <div v-if="drawerOpen" class="drawer-overlay" @click="drawerOpen = false">
-        <div class="drawer" @click.stop>
-          <DashboardSidebar :user="user" />
-        </div>
-      </div>
-    </Transition>
   </div>
 </template>
 
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from "vue";
-import DashboardSidebar from "~/components/dashboard/DashboardSidebar.vue";
-import DashboardBottomNav from "~/components/dashboard/DashboardBottomNav.vue";
 import { useAccountStore } from "~/stores/useAccountStore";
+import { acaraInfo, tanggalAcaraDate, tglPendek } from "~/utils/waktu";
 import { useCustomerIdentity } from "~/composables/useCustomerIdentity";
-import { getPaketByAdminName, buildCheckoutQuery } from "~/config/paket";
+import { useCreateInvitation } from "~/composables/useCreateInvitation";
+import { PAKET_CATALOG, getPaketByAdminName, buildCheckoutQuery, formatRupiahLabel } from "~/config/paket";
+import { formatKuotaUndangan } from "~/utils/customer-quota";
 
-// ===== DRAWER =====
-const drawerOpen = ref(false);
-
-// ===== DROPDOWN =====
-const dropdownOpen = ref(false);
-const toggleDropdown = () => {
-  dropdownOpen.value = !dropdownOpen.value;
-};
-const closeDropdown = () => {
-  dropdownOpen.value = false;
-};
-
-const handleEditProfile = () => {
-  closeDropdown();
-  drawerOpen.value = false;
-  navigateTo("/pengaturan");
-};
-const handleTutorial = () => {
-  closeDropdown();
-  drawerOpen.value = false;
-  navigateTo("/tutorial");
-};
-const handleLogout = () => {
-  closeDropdown();
-  drawerOpen.value = false;
-  logoutAndRedirect("/login");
-};
+definePageMeta({
+  layout: "customer",
+  title: "Dashboard",
+  subtitle: "Ringkasan akun dan undanganmu",
+});
 
 const accountStore = useAccountStore();
-const { user, customerSource, logoutAndRedirect } = useCustomerIdentity();
+const { user } = useCustomerIdentity();
+const { goCreate, quota } = useCreateInvitation();
 
-function getInitials(name) {
-  if (!name) return "?";
-  return name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((w) => w[0].toUpperCase())
-    .join("");
-}
+const firstName = computed(() => String(user.value?.name || "").trim().split(/\s+/)[0] || "Sobat");
 
-const userExpiry = computed(() =>
-  user.value.expiryDate
-    ? new Date(user.value.expiryDate)
-    : new Date(Date.now() + 29 * 86400000),
-);
+// ===== SAPAAN BERDASARKAN JAM =====
+const now = ref(Date.now());
+const greeting = computed(() => {
+  const h = new Date(now.value).getHours();
+  if (h < 11) return "Selamat pagi";
+  if (h < 15) return "Selamat siang";
+  if (h < 18) return "Selamat sore";
+  return "Selamat malam";
+});
 
-// ===== STATUS PAKET =====
+// ===== PAKET & MASA AKTIF =====
 // Paket dianggap ada hanya kalau namanya dikenali di katalog (bukan "Belum ada paket")
 const paketEntry = computed(() => getPaketByAdminName(user.value.paket));
 const hasPackage = computed(() => !!paketEntry.value);
 
-const now = ref(Date.now());
-const msLeft = computed(() =>
-  user.value.expiryDate ? new Date(user.value.expiryDate) - now.value : null,
+// Tidak ada lagi tanggal palsu "sekarang + 29 hari": kalau admin belum mengisi, tampilkan apa adanya
+const expiry = computed(() => {
+  const raw = user.value.expiryDate;
+  if (!raw) return null;
+  const d = new Date(raw);
+  return Number.isNaN(d.getTime()) ? null : d;
+});
+const msLeft = computed(() => (expiry.value ? expiry.value.getTime() - now.value : null));
+const isExpired = computed(() => hasPackage.value && msLeft.value !== null && msLeft.value <= 0);
+const daysLeft = computed(() => (msLeft.value === null ? null : Math.max(0, Math.ceil(msLeft.value / 86400000))));
+const expiryText = computed(() =>
+  expiry.value
+    ? expiry.value.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" })
+    : "-",
 );
-const isExpired = computed(
-  () => hasPackage.value && msLeft.value !== null && msLeft.value <= 0,
-);
-const daysLeft = computed(() =>
-  msLeft.value === null ? null : Math.ceil(msLeft.value / 86400000),
-);
+const pad = (n) => String(Math.max(0, n)).padStart(2, "0");
+// Hitung mundur live (tick tiap detik)
+const countdown = computed(() => {
+  const ms = Math.max(0, msLeft.value ?? 0);
+  const total = Math.floor(ms / 1000);
+  return [
+    { label: "Hari", value: pad(Math.floor(total / 86400)) },
+    { label: "Jam", value: pad(Math.floor((total % 86400) / 3600)) },
+    { label: "Menit", value: pad(Math.floor((total % 3600) / 60)) },
+    { label: "Detik", value: pad(total % 60) },
+  ];
+});
+const lifePct = computed(() => {
+  if (!expiry.value || !paketEntry.value?.durationDays) return 0;
+  const total = paketEntry.value.durationDays * 86400000;
+  return Math.min(100, Math.max(0, Math.round(((msLeft.value ?? 0) / total) * 100)));
+});
 
-const checkoutPaket = (id) =>
-  navigateTo({ path: "/checkout", query: buildCheckoutQuery(id) });
+const quotaText = computed(() => formatKuotaUndangan(quota.value.used, quota.value.max));
+const checkoutPaket = (id) => navigateTo({ path: "/checkout", query: buildCheckoutQuery(id) });
 
-// Banner ajakan — isinya menyesuaikan kondisi paket customer
-const banner = computed(() => {
+// ===== BANNER UPGRADE: tawarkan paket tepat di atas paket sekarang =====
+const upgrade = computed(() => {
+  const cur = paketEntry.value;
+  if (!cur) return null;
+  const idx = PAKET_CATALOG.findIndex((p) => p.id === cur.id);
+  const next = PAKET_CATALOG[idx + 1];
+  if (!next) return null;
+  const perks = [];
+  if (next.durationDays > cur.durationDays) perks.push(`Masa aktif ${next.durationDays} hari`);
+  if (next.maxUndangan > cur.maxUndangan) perks.push(`Kuota ${next.maxUndangan} undangan`);
+  next.features.forEach((f) => {
+    if (!/^semua fitur/i.test(f) && !/^masa aktif/i.test(f) && !cur.features.includes(f)) perks.push(f);
+  });
+  return { paket: next, perks: perks.slice(0, 4), price: formatRupiahLabel(next.priceIdr) };
+});
+
+// Banner selalu tampil, teks singkat tanpa detail paket
+const promo = computed(() => {
+  if (upgrade.value) {
+    return {
+      title: "Butuh fitur yang lebih lengkap?",
+      sub: "Upgrade paket agar undanganmu lebih leluasa.",
+      cta: "Upgrade paket",
+      action: () => checkoutPaket(upgrade.value.paket.id),
+    };
+  }
   if (!hasPackage.value) {
     return {
-      text: "Belum punya paket? Pilih paket dan mulai buat undangan digitalmu.",
-      cta: "Lihat Paket",
+      title: "Mulai buat undangan digitalmu",
+      sub: "Pilih paket yang sesuai kebutuhanmu.",
+      cta: "Pilih paket",
       action: () => navigateTo("/paket"),
     };
   }
-  const id = paketEntry.value.id;
-  if (isExpired.value) {
-    return {
-      text: "Masa aktif paketmu sudah berakhir. Perpanjang agar undanganmu tetap bisa diakses.",
-      cta: "Perpanjang Paket",
-      action: () => navigateTo("/paket"),
-    };
-  }
-  if (daysLeft.value !== null && daysLeft.value <= 3) {
-    return {
-      text: `Masa aktif paketmu tinggal ${daysLeft.value} hari. Perpanjang sekarang agar undangan tidak terputus.`,
-      cta: "Perpanjang Sekarang",
-      action: () => navigateTo("/paket"),
-    };
-  }
-  if (id === "basic") {
-    return {
-      text: "Mau undangan dibuatkan admin dengan masa aktif 30 hari? Upgrade ke Premium.",
-      cta: "Upgrade ke Premium",
-      action: () => navigateTo("/paket"),
-    };
-  }
-  if (id === "premium") {
-    return {
-      text: "Butuh masa aktif 90 hari, revisi tanpa batas, dan respon prioritas? Upgrade ke Prioritas.",
-      cta: "Upgrade ke Prioritas",
-      action: () => navigateTo("/paket"),
-    };
-  }
-  // Paket tertinggi (Prioritas): tetap ajak perpanjang, karena masa aktif undangan tidak selamanya
-  const until = userExpiry.value.toLocaleDateString("id-ID", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
   return {
-    text: `Undanganmu aktif sampai ${until}. Perpanjang masa aktif supaya tetap bisa dibuka tamu.`,
-    cta: "Perpanjang Masa Aktif",
-    action: () => navigateTo("/paket"),
+    title: "Perpanjang masa aktif paketmu",
+    sub: "Agar semua undanganmu tetap bisa dibuka tamu.",
+    cta: "Perpanjang",
+    action: () => checkoutPaket(paketEntry.value.id),
   };
 });
 
-// ===== COUNTDOWN =====
-const countdown = ref([
-  { value: "29", unit: "Hari" },
-  { value: "11", unit: "Jam" },
-  { value: "58", unit: "Menit" },
-  { value: "12", unit: "Detik" },
+// Peringatan hanya muncul kalau memang perlu tindakan (tidak lagi iklan upgrade permanen)
+const notice = computed(() => {
+  if (!hasPackage.value) {
+    return { tone: "info", text: "Kamu belum punya paket. Pilih paket untuk mulai membuat undangan.", cta: "Lihat paket", to: "/paket" };
+  }
+  if (isExpired.value) {
+    return { tone: "danger", text: "Masa aktif paketmu sudah berakhir. Perpanjang agar undanganmu tetap bisa dibuka tamu.", cta: "Perpanjang", to: "/paket" };
+  }
+  if (daysLeft.value !== null && daysLeft.value <= 3) {
+    return { tone: "warn", text: `Masa aktif paketmu tinggal ${daysLeft.value} hari. Perpanjang supaya undangan tidak terputus.`, cta: "Perpanjang", to: "/paket" };
+  }
+  return null;
+});
+
+// ===== DATA UNDANGAN & TAMU =====
+const invitations = computed(() => accountStore.customerInvitations);
+const dayMs = 86400000;
+const recent = computed(() =>
+  invitations.value.slice(0, 3).map((inv) => {
+    const g = guestsOf(inv);
+    const tamu = g ? g.length : Number(inv.tamu) || 0;
+    const hadir = g ? g.filter((t) => t.hadir === true).length : 0;
+    const ucapan = g ? g.filter((t) => t.ucapan && String(t.ucapan).trim()).length : Number(inv.ucapan) || 0;
+    const title = inv.editorData?.undangan?.judulPengaturan || inv.judul || "Tanpa judul";
+    const cover = inv.editorData?.undangan?.thumbnailWa || inv.editorData?.undangan?.fotoCouple || inv.foto || "";
+
+    let countdownText = "", isPast = false;
+    // Tgl Acara Utama dari editor (paling baru); kolom database sebagai cadangan
+    const tglRaw = inv.editorData?.undangan?.tglAcaraUtama || inv.tanggalAcara;
+    const d = tanggalAcaraDate(tglRaw);
+    if (d && !Number.isNaN(d.getTime())) {
+      const startOf = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+      const diff = Math.round((startOf(d) - startOf(new Date(now.value))) / dayMs);
+      if (diff > 0) countdownText = `H-${diff}`;
+      else if (diff === 0) countdownText = "Hari ini 🎉";
+      else { countdownText = "Selesai"; isPast = true; }
+    }
+    return {
+      ...inv,
+      title,
+      cover,
+      initial: (String(inv.monogram || title).trim()[0] || "U").toUpperCase(),
+      tamu, hadir, ucapan,
+      tema: inv.tema || "",
+      dateText: tglRaw ? acaraInfo(tglRaw).text : formatDate(inv.tanggalAcara),
+      dibuatText: inv.createdAt ? tglPendek(inv.createdAt) : "",
+      countdownText, isPast,
+      rsvpPct: tamu ? Math.round((hadir / tamu) * 100) : 0,
+    };
+  }),
+);
+
+const guestsOf = (inv) => (Array.isArray(inv.editorData?.daftarTamu) ? inv.editorData.daftarTamu : null);
+
+const totals = computed(() => {
+  let tamu = 0, hadir = 0, ucapan = 0, terkirim = 0;
+  for (const inv of invitations.value) {
+    const g = guestsOf(inv);
+    if (g) {
+      tamu += g.length;
+      hadir += g.filter((t) => t.hadir === true).length;
+      ucapan += g.filter((t) => t.ucapan && String(t.ucapan).trim()).length;
+      terkirim += g.filter((t) => t.terkirim).length;
+    } else {
+      // editor_data belum termuat → pakai angka ringkas dari database
+      tamu += Number(inv.tamu) || 0;
+      ucapan += Number(inv.ucapan) || 0;
+    }
+  }
+  return { tamu, hadir, ucapan, terkirim };
+});
+
+const ico = (inner) =>
+  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" width="22" height="22">${inner}</svg>`;
+const stats = computed(() => [
+  { label: "Undangan dibuat", value: invitations.value.length, svg: ico('<rect x="3" y="5" width="18" height="14" rx="2"/><polyline points="3,5 12,13 21,5"/>') },
+  { label: "Total tamu", value: totals.value.tamu, svg: ico('<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>') },
+  { label: "Konfirmasi hadir", value: totals.value.hadir, svg: ico('<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>') },
+  { label: "Ucapan & doa", value: totals.value.ucapan, svg: ico('<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>') },
 ]);
 
-let timer = null;
-const updateCountdown = () => {
-  now.value = Date.now();
-  const diff = userExpiry.value - Date.now();
-  if (diff <= 0) {
-    countdown.value = [
-      { value: "00", unit: "Hari" },
-      { value: "00", unit: "Jam" },
-      { value: "00", unit: "Menit" },
-      { value: "00", unit: "Detik" },
-    ];
-    return;
-  }
-  const d = Math.floor(diff / 86400000);
-  const h = Math.floor((diff % 86400000) / 3600000);
-  const m = Math.floor((diff % 3600000) / 60000);
-  const s = Math.floor((diff % 60000) / 1000);
-  countdown.value = [
-    { value: String(d).padStart(2, "0"), unit: "Hari" },
-    { value: String(h).padStart(2, "0"), unit: "Jam" },
-    { value: String(m).padStart(2, "0"), unit: "Menit" },
-    { value: String(s).padStart(2, "0"), unit: "Detik" },
-  ];
+// ===== LANGKAH MEMULAI (otomatis tercentang dari data asli) =====
+const firstInv = computed(() => invitations.value[0]);
+const goTo = (path) => navigateTo(path);
+const steps = computed(() => [
+  { label: "Pilih paket", hint: "Tentukan paket sesuai kebutuhanmu.", done: hasPackage.value, cta: "Pilih paket", action: () => navigateTo("/paket") },
+  { label: "Buat undangan pertama", hint: "Pilih tema lalu isi data mempelai.", done: invitations.value.length > 0, cta: "Buat sekarang", action: () => goCreate() },
+  { label: "Tambah daftar tamu", hint: "Masukkan nama & nomor WhatsApp tamu.", done: totals.value.tamu > 0, cta: "Tambah tamu", action: firstInv.value ? () => goTo(`/edit-undangan/${firstInv.value.editorId || firstInv.value.slug}/kirim`) : null },
+  { label: "Kirim ke tamu", hint: "Bagikan link undangan lewat WhatsApp.", done: totals.value.terkirim > 0, cta: "Kirim", action: firstInv.value ? () => goTo(`/edit-undangan/${firstInv.value.editorId || firstInv.value.slug}/kirim`) : null },
+]);
+const doneCount = computed(() => steps.value.filter((s) => s.done).length);
+const allDone = computed(() => doneCount.value === steps.value.length);
+
+const welcomeSub = computed(() => {
+  if (!hasPackage.value) return "Pilih paket dulu, lalu kamu bisa langsung membuat undangan.";
+  if (!invitations.value.length) return "Yuk buat undangan digital pertamamu — cuma beberapa menit.";
+  return `Kamu punya ${invitations.value.length} undangan. Kelola tamu dan pantau konfirmasi di sini.`;
+});
+
+// ===== FORMAT =====
+const statusLabel = (s) => ({ aktif: "Aktif", draft: "Draft", nonaktif: "Nonaktif", kadaluarsa: "Kadaluarsa" }[s] || s || "Draft");
+const formatDate = (v) => {
+  if (!v) return "";
+  const d = new Date(v);
+  if (Number.isNaN(d.getTime())) return String(v);
+  return d.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
 };
 
+// ===== LIFECYCLE =====
+let timer = null;
 onMounted(() => {
-  updateCountdown();
-  timer = setInterval(updateCountdown, 1000);
-
-  // Load editor_data agar stats tamu & ucapan akurat
-  const invs = accountStore.customerInvitations;
-  invs.filter(inv => !inv.editorData && inv.editorId)
-      .forEach(inv => accountStore.loadInvitationEditorData(inv.editorId));
+  // Countdown berjalan tiap detik
+  timer = setInterval(() => (now.value = Date.now()), 1000);
+  // Muat editor_data agar jumlah tamu, hadir & ucapan akurat
+  accountStore.customerInvitations
+    .filter((inv) => !inv.editorData && inv.editorId)
+    .forEach((inv) => accountStore.loadInvitationEditorData(inv.editorId));
 });
 onUnmounted(() => clearInterval(timer));
-
-// ===== FILTERS =====
-const filterDate = ref("29/03/2026");
-const filterPeriode = ref("7 Hari Terakhir");
-
-// ===== STATS =====
-// ===== STATS =====
-const stats = computed(() => {
-  const invs = accountStore.customerInvitations;
-  const totalUndangan = invs.length;
-
-  // Hitung total tamu dan ucapan dari semua daftarTamu
-  let totalTamu = 0;
-  let totalUcapan = 0;
-  invs.forEach(inv => {
-    const daftarTamu = inv.editorData?.daftarTamu;
-    if (Array.isArray(daftarTamu)) {
-      // Hitung total semua tamu (termasuk yang belum konfirmasi)
-      totalTamu += daftarTamu.length;
-      totalUcapan += daftarTamu.filter(t => t.ucapan && String(t.ucapan).trim()).length;
-    }
-  });
-
-  return [
-    {
-      label: "Undangan Dibuat",
-      value: totalUndangan,
-      svg: `<svg viewBox="0 0 24 24" fill="none" stroke="#7ecec4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="24" height="24"><rect x="3" y="5" width="18" height="14" rx="2"/><polyline points="3,5 12,13 21,5"/></svg>`,
-    },
-    {
-      label: "Tamu Undangan",
-      value: totalTamu,
-      svg: `<svg viewBox="0 0 24 24" fill="none" stroke="#7ecec4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="24" height="24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>`,
-    },
-    {
-      label: "Ucapan & Do'a",
-      value: totalUcapan,
-      svg: `<svg viewBox="0 0 24 24" fill="none" stroke="#7ecec4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="24" height="24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>`,
-    },
-  ];
-});
 </script>
 
 <style scoped>
-/* ===========================
-   LAYOUT
-=========================== */
-.dashboard-layout {
-  display: flex;
-  min-height: 100dvh;
-  background: #f0f7f6;
-  font-family: "Nunito", "Segoe UI", sans-serif;
-}
+.pg { display: flex; flex-direction: column; gap: 16px; }
 
-.sidebar-slot {
-  display: none;
+/* ---------- Tombol ---------- */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 10px 16px; border-radius: 10px; font-family: inherit;
+  font-size: 13.5px; font-weight: 700; text-decoration: none; cursor: pointer;
+  border: 1px solid transparent; transition: background 0.15s, border-color 0.15s;
 }
+.btn-primary { background: var(--pm-primary); color: #fff; }
+.btn-primary:hover { background: var(--pm-primary-dark); }
+.btn-ghost { background: #fff; color: var(--pm-ink-soft); border-color: var(--pm-line); }
+.btn-ghost:hover { background: var(--pm-bg); color: var(--pm-ink); }
+.btn-soft { background: #fff; color: var(--pm-ink); border-color: var(--pm-line); }
+.btn-block { width: 100%; }
 
-.main-area {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
+/* ---------- Kartu ---------- */
+.card {
+  background: var(--pm-surface); border: 1px solid var(--pm-line);
+  border-radius: var(--pm-radius); box-shadow: var(--pm-shadow); padding: 18px;
 }
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.card-title { margin: 0; font-size: 16px; font-weight: 800; color: var(--pm-ink); }
+.card-meta { font-size: 12.5px; font-weight: 700; color: var(--pm-muted); }
+.link { font-size: 13px; font-weight: 700; color: var(--pm-primary-dark); text-decoration: none; }
+.link:hover { text-decoration: underline; }
+.eyebrow { margin: 0 0 4px; font-size: 12px; font-weight: 800; letter-spacing: 0.4px; text-transform: uppercase; color: var(--pm-primary-dark); }
 
-/* ===========================
-   TOPBAR
-=========================== */
-.topbar {
-  display: flex;
-  align-items: center;
-  padding: 14px 20px;
-  background: #fff;
-  border-bottom: 1px solid #edf2f7;
-  position: sticky;
-  top: 0;
-  z-index: 100;
-  gap: 12px;
+/* ---------- Sambutan ---------- */
+.welcome {
+  display: flex; flex-direction: column; gap: 14px;
+  background: linear-gradient(135deg, var(--pm-primary-soft), #fff);
+  border: 1px solid var(--pm-line); border-radius: 18px; padding: 20px;
 }
+.welcome-title { margin: 0; font-size: 22px; font-weight: 900; color: var(--pm-ink); }
+.welcome-sub { margin: 6px 0 0; font-size: 14px; color: var(--pm-muted); line-height: 1.5; }
+.welcome-cta { align-self: stretch; padding: 12px 18px; font-size: 14.5px; }
 
-.topbar-menu {
-  background: none;
-  border: none;
-  cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  padding: 4px;
-  flex-shrink: 0;
+/* ---------- Peringatan ---------- */
+.alert {
+  display: flex; flex-direction: column; gap: 10px; align-items: stretch;
+  padding: 14px 16px; border-radius: 12px; border: 1px solid var(--pm-line); background: #fff;
 }
-.topbar-menu span {
-  display: block;
-  width: 22px;
-  height: 2.5px;
-  background: #1a2e45;
-  border-radius: 2px;
-}
+.alert-text { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--pm-ink-soft); }
+.alert-info { background: var(--pm-primary-soft); border-color: #ccfbf1; }
+.alert-warn { background: #fffbeb; border-color: #fde68a; }
+.alert-danger { background: #fef2f2; border-color: #fecaca; }
 
-.topbar-title {
-  flex: 1;
-  font-size: 20px;
-  font-weight: 800;
-  color: #1a2e45;
+/* ---------- Statistik ---------- */
+.stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+.stat {
+  display: flex; align-items: center; gap: 12px; padding: 14px;
+  background: var(--pm-surface); border: 1px solid var(--pm-line); border-radius: var(--pm-radius); box-shadow: var(--pm-shadow);
 }
+.stat-ico { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; background: var(--pm-primary-soft); color: var(--pm-primary); flex-shrink: 0; }
+.stat-body { min-width: 0; }
+.stat-num { margin: 0; font-size: 22px; font-weight: 900; line-height: 1.1; color: var(--pm-ink); }
+.stat-label { margin: 3px 0 0; font-size: 12px; font-weight: 600; color: var(--pm-muted); }
 
-.topbar-welcome {
-  flex: 1;
-  font-size: 15px;
-  color: #6b7280;
-}
+/* ---------- Kolom ---------- */
+.cols { display: flex; flex-direction: column; gap: 16px; }
+.col-main, .col-side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 
-.avatar-wrap {
-  position: relative;
-  flex-shrink: 0;
-}
+/* ---------- Progress ---------- */
+.progress { height: 8px; border-radius: 999px; background: var(--pm-line-soft); overflow: hidden; }
+.progress span { display: block; height: 100%; border-radius: inherit; background: var(--pm-primary); transition: width 0.4s; }
+.progress.warn span { background: var(--pm-warn); }
+.progress.danger span { background: var(--pm-danger); }
 
-.topbar-avatar {
-  width: 42px;
-  height: 42px;
-  border-radius: 50%;
-  background: #7ecec4;
-  color: #1a2e45;
-  border: none;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: background 0.2s;
+/* ---------- Langkah ---------- */
+.steps { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-direction: column; }
+.step { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--pm-line-soft); }
+.step:first-child { border-top: none; }
+.step-dot {
+  width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0;
+  font-size: 12px; font-weight: 800; color: var(--pm-muted); background: #fff; border: 1.5px solid var(--pm-line);
 }
-.topbar-avatar:hover {
-  background: #7ecec4; filter: brightness(0.94); }
-.topbar-avatar-initials {
-  font-size: 15px;
-  font-weight: 800;
-  letter-spacing: 0.5px;
-  user-select: none;
-  line-height: 1;
-}
+.step.done .step-dot { background: var(--pm-primary); border-color: var(--pm-primary); color: #fff; }
+.step-text { flex: 1; min-width: 0; }
+.step-label { margin: 0; font-size: 14px; font-weight: 700; color: var(--pm-ink); }
+.step.done .step-label { color: var(--pm-muted); text-decoration: line-through; }
+.step-hint { margin: 2px 0 0; font-size: 12.5px; color: var(--pm-muted); }
+.step-btn { flex-shrink: 0; padding: 8px 12px; font-size: 12.5px; }
 
-/* ===========================
-   PROFILE DROPDOWN
-=========================== */
-.profile-dropdown {
-  position: absolute;
-  top: calc(100% + 10px);
-  right: 0;
-  width: 230px;
-  background: #fff;
-  border-radius: 16px;
-  box-shadow: 0 8px 32px rgba(26, 46, 69, 0.15);
-  overflow: hidden;
-  z-index: 200;
-}
+/* ---------- Daftar undangan ---------- */
+.inv-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.inv { display: flex; flex-direction: column; border: 1px solid var(--pm-line); border-radius: 14px; overflow: hidden; background: #fff; transition: box-shadow 0.2s, border-color 0.2s; }
+.inv:hover { border-color: #99f6e4; box-shadow: 0 6px 20px rgba(13, 148, 136, 0.1); }
+.inv-thumb { position: relative; height: 140px; background: var(--pm-primary-soft); flex-shrink: 0; }
+.inv-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.inv-thumb-ph { width: 100%; height: 100%; display: grid; place-items: center; font-size: 44px; font-weight: 900; color: rgba(255, 255, 255, 0.9); }
+.inv-chip { position: absolute; left: 10px; bottom: 10px; padding: 4px 11px; border-radius: 999px; font-size: 12px; font-weight: 800; color: #fff; background: rgba(15, 23, 42, 0.72); backdrop-filter: blur(4px); }
+.inv-chip-done { background: rgba(100, 116, 139, 0.85); }
+.inv-main { display: flex; flex-direction: column; gap: 10px; padding: 14px; min-width: 0; flex: 1; }
+.inv-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.inv-title { margin: 0; font-size: 15px; font-weight: 800; color: var(--pm-ink); overflow-wrap: anywhere; }
+.inv-meta { margin: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12.5px; color: var(--pm-muted); }
+.inv-meta-item { display: inline-flex; align-items: center; gap: 5px; }
+.inv-stats { display: flex; flex-wrap: wrap; gap: 6px; }
+.inv-stats span { padding: 4px 10px; border-radius: 8px; background: var(--pm-bg); font-size: 12px; color: var(--pm-muted); }
+.inv-stats b { color: var(--pm-ink); font-weight: 800; }
+.inv-rsvp { display: flex; align-items: center; gap: 10px; }
+.inv-rsvp .progress { flex: 1; }
+.inv-rsvp small { font-size: 11.5px; font-weight: 700; color: var(--pm-muted); white-space: nowrap; }
+.inv-hint { margin: 0; font-size: 12.5px; color: var(--pm-muted); }
+.inv-actions { display: flex; gap: 8px; margin-top: 2px; }
+.inv-actions .btn { flex: 1; padding: 9px 10px; font-size: 12.5px; }
 
-.dropdown-header {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 14px 16px 12px;
-}
+.badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; background: var(--pm-line-soft); color: var(--pm-ink-soft); }
+.badge-aktif { background: #dcfce7; color: #166534; }
+.badge-draft { background: #f1f5f9; color: #475569; }
+.badge-nonaktif, .badge-kadaluarsa { background: #fee2e2; color: #991b1b; }
 
-.dropdown-avatar {
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  background: #7ecec4;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
+/* ---------- Banner upgrade ---------- */
+.upg {
+  display: flex; flex-direction: column; gap: 14px; padding: 18px 20px;
+  background: var(--pm-primary-dark); color: #fff; border-radius: 16px;
 }
-.dropdown-avatar-initials span {
-  font-size: 13px;
-  font-weight: 800;
-  color: #fff;
-  user-select: none;
-  line-height: 1;
-  letter-spacing: 0.5px;
-}
+.upg-body { flex: 1; min-width: 0; }
+.upg-title { margin: 0; font-size: 17px; font-weight: 800; line-height: 1.4; }
+.upg-sub { margin: 4px 0 0; font-size: 13.5px; color: rgba(255, 255, 255, 0.85); }
+.upg-cta { background: #fff; color: var(--pm-primary-dark); flex-shrink: 0; }
+.upg-cta:hover { background: var(--pm-primary-soft); }
 
-.dropdown-paket {
-  font-size: 10px;
-  font-weight: 700;
-  color: #7ecec4;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  margin: 0 0 2px;
-}
-.dropdown-name {
-  font-size: 13px;
-  font-weight: 800;
-  color: #1a2e45;
-  margin: 0 0 1px;
-}
-.dropdown-email {
-  font-size: 11px;
-  color: #9ca3af;
-  margin: 0;
-  word-break: break-all;
-}
+/* ---------- Countdown masa aktif ---------- */
+.cd { display: flex; flex-direction: column; gap: 14px; }
+.cd-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.cd-sub { margin: 0; font-size: 13px; color: var(--pm-muted); }
+.cd-live { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 800; color: #166534; background: #dcfce7; padding: 3px 10px; border-radius: 999px; }
+.cd-live i { width: 6px; height: 6px; border-radius: 50%; background: #16a34a; animation: cd-pulse 1.4s infinite; }
+@keyframes cd-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+.cd-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.cd-box { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 4px; border-radius: 12px; background: var(--pm-primary-soft); border: 1px solid #ccfbf1; }
+.cd-box strong { font-size: 28px; font-weight: 900; line-height: 1; color: var(--pm-primary-dark); font-variant-numeric: tabular-nums; }
+.cd-box span { font-size: 11px; font-weight: 700; color: var(--pm-muted); text-transform: uppercase; letter-spacing: 0.4px; }
+.cd-btn { margin-top: 2px; }
+.cd-warn .cd-box { background: #fffbeb; border-color: #fde68a; }
+.cd-warn .cd-box strong { color: var(--pm-warn); }
+.cd-danger .cd-box { background: #fef2f2; border-color: #fecaca; }
+.cd-danger .cd-box strong { color: var(--pm-danger); }
 
-.dropdown-divider {
-  height: 1px;
-  background: #f0f4f8;
-}
+/* ---------- Kosong ---------- */
+.empty { text-align: center; padding: 18px 8px 6px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.empty-ico { width: 56px; height: 56px; border-radius: 16px; display: grid; place-items: center; background: var(--pm-primary-soft); color: var(--pm-primary); margin-bottom: 4px; }
+.empty-title { margin: 0; font-size: 15px; font-weight: 800; color: var(--pm-ink); }
+.empty-sub { margin: 0 0 10px; max-width: 340px; font-size: 13px; line-height: 1.55; color: var(--pm-muted); }
 
-.dropdown-item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 12px 16px;
-  background: none;
-  border: none;
-  cursor: pointer;
-  font-size: 13px;
-  font-weight: 600;
-  color: #1a2e45;
-  font-family: inherit;
-  transition: background 0.15s;
-  text-align: left;
-}
-.dropdown-item:hover {
-  background: #f7fafa;
-}
-.dropdown-logout {
-  color: #e53e3e;
-}
-.dropdown-logout:hover {
-  background: #fff5f5;
-}
+/* ---------- Paket ---------- */
+.paket-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.paket-name { margin: 0; font-size: 20px; font-weight: 900; color: var(--pm-ink); }
+.paket-empty { font-size: 17px; margin-bottom: 4px; }
+.paket-date { margin: 6px 0 12px; font-size: 13px; color: var(--pm-muted); line-height: 1.5; }
+.paket-left { margin: 8px 0 14px; font-size: 13px; font-weight: 700; color: var(--pm-ink-soft); }
+.quota { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; margin-bottom: 14px; border-radius: 10px; background: var(--pm-bg); font-size: 13px; color: var(--pm-muted); }
+.quota strong { color: var(--pm-ink); font-weight: 800; }
 
-.dropdown-enter-active,
-.dropdown-leave-active {
-  transition:
-    opacity 0.15s,
-    transform 0.15s;
-}
-.dropdown-enter-from,
-.dropdown-leave-to {
-  opacity: 0;
-  transform: translateY(-6px) scale(0.97);
-}
+.help-title { margin: 0; font-size: 15px; font-weight: 800; color: var(--pm-ink); }
+.help-sub { margin: 4px 0 12px; font-size: 13px; line-height: 1.5; color: var(--pm-muted); }
+.help-actions { display: flex; gap: 8px; }
+.help-actions .btn { flex: 1; }
 
-/* ===========================
-   SCROLL BODY
-=========================== */
-.scroll-body {
-  flex: 1;
-  overflow-y: auto;
-  padding: 16px 16px 96px;
-}
-
-.dashboard-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-/* ===========================
-   PROFILE CARD
-=========================== */
-.profile-card {
-  background: #1a2e45;
-  border-radius: 24px;
-  padding: 0 20px 24px;
-  text-align: center;
-  overflow: visible;
-}
-
-.profile-avatar-wrap {
-  display: flex;
-  justify-content: center;
-  margin-bottom: 16px;
-  padding-top: 20px;
-}
-
-.profile-avatar {
-  width: 88px;
-  height: 88px;
-  border-radius: 50%;
-  background: #7ecec4;
-  border: 4px solid #7ecec4;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
-}
-.profile-avatar-initials {
-  font-size: 30px;
-  font-weight: 800;
-  color: #fff;
-  user-select: none;
-  letter-spacing: 1px;
-  line-height: 1;
-}
-
-.profile-info-box {
-  background: #7ecec4;
-  border-radius: 12px;
-  padding: 10px 20px;
-  margin-bottom: 16px;
-  border: 2px dashed rgba(255, 255, 255, 0.4);
-}
-.profile-name {
-  font-size: 16px;
-  font-weight: 800;
-  color: #1a2e45;
-  margin: 0 0 2px;
-}
-.profile-email {
-  font-size: 13px;
-  color: #1a2e45;
-  opacity: 0.8;
-  margin: 0;
-}
-
-.paket-label {
-  font-size: 12px;
-  color: rgba(255, 255, 255, 0.6);
-  margin: 0 0 4px;
-}
-.paket-name {
-  font-size: 17px;
-  font-weight: 800;
-  color: #fff;
-  margin: 0 0 16px;
-}
-
-.paket-empty {
-  margin-bottom: 8px;
-}
-.paket-hint {
-  font-size: 13px;
-  line-height: 1.5;
-  color: rgba(255, 255, 255, 0.75);
-  margin: 0 0 20px;
-}
-
-.countdown-row {
-  display: flex;
-  justify-content: center;
-  gap: 6px;
-  margin-bottom: 20px;
-  flex-wrap: nowrap;
-}
-.countdown-box {
-  background: #7ecec4;
-  border-radius: 10px;
-  padding: 8px 4px;
-  flex: 1;
-  min-width: 0;
-  text-align: center;
-}
-.countdown-num {
-  display: block;
-  font-size: 20px;
-  font-weight: 900;
-  color: #1a2e45;
-  line-height: 1;
-}
-.countdown-unit {
-  display: block;
-  font-size: 11px;
-  font-weight: 600;
-  color: #1a2e45;
-  margin-top: 4px;
-}
-
-.btn-perpanjang {
-  width: 100%;
-  background: #7ecec4;
-  color: #1a2e45;
-  border: none;
-  border-radius: 50px;
-  padding: 14px;
-  font-size: 15px;
-  font-weight: 800;
-  cursor: pointer;
-  font-family: inherit;
-  transition:
-    background 0.2s,
-    transform 0.2s;
-}
-.btn-perpanjang:hover {
-  background: #7ecec4;
-  transform: translateY(-2px); filter: brightness(0.94); }
-
-/* ===========================
-   UPGRADE BANNER
-=========================== */
-.upgrade-banner {
-  background: #b2e4de;
-  border-radius: 20px;
-  padding: 24px 20px;
-  text-align: center;
-}
-.upgrade-text {
-  font-size: 14px;
-  color: #1a2e45;
-  line-height: 1.6;
-  margin: 0 0 14px;
-}
-.btn-upgrade {
-  background: #1a2e45;
-  color: #fff;
-  border: none;
-  border-radius: 50px;
-  padding: 13px 32px;
-  font-size: 15px;
-  font-weight: 800;
-  cursor: pointer;
-  font-family: inherit;
-  width: 100%;
-  transition:
-    background 0.2s,
-    transform 0.2s;
-}
-.btn-upgrade:hover {
-  background: #243d5c;
-  transform: translateY(-2px);
-}
-
-/* ===========================
-   STATS SECTION
-=========================== */
-.stats-section {
-  background: #fff;
-  border-radius: 20px;
-  padding: 20px;
-}
-
-.stats-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 16px;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-.stats-title {
-  font-size: 16px;
-  font-weight: 800;
-  color: #1a2e45;
-  margin: 0;
-}
-
-.stats-filters {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  flex-wrap: wrap;
-}
-
-.filter-input {
-  background: #f0f7f6;
-  border: 1.5px solid #d1d5db;
-  border-radius: 10px;
-  padding: 7px 12px;
-  font-size: 12px;
-  color: #1a2e45;
-  font-weight: 600;
-  outline: none;
-  font-family: inherit;
-  transition: border-color 0.2s;
-  width: 110px;
-}
-.filter-input:focus {
-  border-color: #7ecec4;
-}
-
-.filter-select {
-  background: #f0f7f6;
-  border: 1.5px solid #d1d5db;
-  border-radius: 10px;
-  padding: 7px 12px;
-  font-size: 12px;
-  color: #1a2e45;
-  font-weight: 600;
-  outline: none;
-  font-family: inherit;
-  transition: border-color 0.2s;
-  cursor: pointer;
-}
-.filter-select:focus {
-  border-color: #7ecec4;
-}
-
-.stat-cards {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.stat-card {
-  background: #f8fffe;
-  border-radius: 14px;
-  padding: 16px 18px;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  border: 1.5px solid #e2f4f2;
-  border-left: 4px solid #7ecec4;
-  transition:
-    box-shadow 0.2s,
-    transform 0.2s;
-}
-.stat-card:hover {
-  box-shadow: 0 4px 16px rgba(126, 206, 196, 0.15);
-  transform: translateY(-1px);
-}
-.stat-icon-wrap {
-  width: 46px;
-  height: 46px;
-  background: #e8f7f5;
-  border-radius: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-.stat-num {
-  font-size: 24px;
-  font-weight: 900;
-  color: #1a2e45;
-  margin: 0 0 2px;
-}
-.stat-label {
-  font-size: 12px;
-  color: #6b7280;
-  font-weight: 600;
-  margin: 0;
-}
-
-/* ===========================
-   MOBILE DRAWER
-=========================== */
-.drawer-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.5);
-  z-index: 300;
-}
-.drawer {
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: min(240px, 80vw);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  background: #1a2e45;
-  box-shadow: 4px 0 24px rgba(0, 0, 0, 0.25);
-}
-.drawer > :first-child {
-  flex: 1;
-  overflow-y: auto;
-  overflow-x: hidden;
-  min-height: 0;
-  width: 100% !important;
-  min-width: 0 !important;
-}
-
-.drawer-user-info {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 12px 16px;
-}
-.drawer-user-avatar {
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.1);
-  border: 1.5px solid #7ecec4;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-.drawer-user-name {
-  font-size: 13px;
-  font-weight: 700;
-  color: #fff;
-  margin: 0 0 2px;
-}
-.drawer-user-email {
-  font-size: 11px;
-  color: rgba(255, 255, 255, 0.5);
-  margin: 0;
-  word-break: break-all;
-}
-.drawer-footer {
-  flex-shrink: 0;
-  padding: 0 0 16px;
-  background: inherit;
-}
-.drawer-divider {
-  height: 1px;
-  background: rgba(255, 255, 255, 0.12);
-  margin: 8px 16px 8px;
-}
-.drawer-action {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  padding: 13px 20px;
-  background: none;
-  border: none;
-  cursor: pointer;
-  font-size: 14px;
-  font-weight: 700;
-  color: rgba(255, 255, 255, 0.85);
-  font-family: inherit;
-  transition: background 0.15s;
-  text-align: left;
-}
-.drawer-action:hover {
-  background: rgba(255, 255, 255, 0.08);
-}
-.drawer-logout {
-  color: #f87171;
-}
-
-.drawer-enter-active,
-.drawer-leave-active {
-  transition: opacity 0.25s;
-}
-.drawer-enter-active .drawer,
-.drawer-leave-active .drawer {
-  transition: transform 0.25s ease;
-}
-.drawer-enter-from,
-.drawer-leave-to {
-  opacity: 0;
-}
-.drawer-enter-from .drawer,
-.drawer-leave-to .drawer {
-  transform: translateX(-100%);
-}
-
-/* Override sidebar di dalam drawer agar responsif */
-.drawer :deep(.sidebar) {
-  width: 100% !important;
-  min-width: 0 !important;
-  height: 100% !important;
-  min-height: 100% !important;
-  position: relative !important;
-  top: auto !important;
-  box-sizing: border-box;
-}
-
-/* ===========================
-   HELPERS
-=========================== */
-.mobile-only {
-  display: flex;
-}
-.desktop-only {
-  display: none;
-}
-
-/* ===========================
-   RESPONSIVE — TABLET 640px+
-=========================== */
+/* ---------- Responsif ---------- */
 @media (min-width: 640px) {
-  .scroll-body {
-    padding: 24px 24px 100px;
-  }
-
-  .stat-cards {
-    flex-direction: row;
-    flex-wrap: wrap;
-  }
-  .stat-card {
-    flex: 1;
-    min-width: calc(50% - 6px);
-  }
+  .stats { grid-template-columns: repeat(4, 1fr); }
+  .welcome { flex-direction: row; align-items: center; justify-content: space-between; padding: 24px; }
+  .welcome-cta { align-self: auto; }
+  .alert { flex-direction: row; align-items: center; justify-content: space-between; }
+  .inv { flex-direction: row; }
+  .inv-thumb { width: 168px; height: auto; min-height: 168px; }
+  .inv-actions .btn { flex: none; min-width: 72px; }
+  .upg { flex-direction: row; align-items: center; justify-content: space-between; gap: 20px; padding: 20px 24px; }
+  .cd-box strong { font-size: 34px; }
 }
-
-/* ===========================
-   RESPONSIVE — DESKTOP 1024px+
-=========================== */
 @media (min-width: 1024px) {
-  .mobile-only {
-    display: none !important;
-  }
-  .desktop-only {
-    display: block;
-  }
-
-  .sidebar-slot {
-    display: flex;
-  }
-
-  .scroll-body {
-    padding: 32px 32px 40px;
-  }
-
-  .dashboard-grid {
-    display: grid;
-    grid-template-columns: 320px 1fr;
-    grid-template-rows: auto auto;
-    gap: 24px;
-    align-items: start;
-  }
-
-  .profile-card {
-    grid-column: 1;
-    grid-row: 1 / 3;
-  }
-  .upgrade-banner {
-    grid-column: 2;
-    grid-row: 1;
-  }
-  .stats-section {
-    grid-column: 2;
-    grid-row: 2;
-  }
-
-  .stat-cards {
-    flex-direction: row;
-    flex-wrap: nowrap;
-  }
-  .stat-card {
-    flex: 1;
-    min-width: 0;
-  }
-}
-
-/* ===========================
-   RESPONSIVE — WIDE 1280px+
-=========================== */
-@media (min-width: 1280px) {
-  .dashboard-grid {
-    grid-template-columns: 360px 1fr;
-    gap: 28px;
-  }
+  .pg { gap: 20px; }
+  .cols { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; }
+  .col-main, .col-side { gap: 20px; }
+  .welcome-title { font-size: 26px; }
 }
 </style>

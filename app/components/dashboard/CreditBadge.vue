@@ -34,7 +34,7 @@ const credits = computed(() => {
   border: 1px solid #e5e7eb;
   border-radius: 999px;
   background: #fff;
-  color: #1a2e45;
+  color: var(--pm-ink);
   text-decoration: none;
   flex-shrink: 0;
   transition: border-color 0.2s;

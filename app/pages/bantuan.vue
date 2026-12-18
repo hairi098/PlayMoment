@@ -1,110 +1,7 @@
 <template>
-  <div class="dashboard-layout" @click="closeDropdown">
-    <!-- ===== SIDEBAR (desktop only) ===== -->
-    <DashboardSidebar class="sidebar-slot" :user="user" />
-
-    <!-- ===== MAIN AREA ===== -->
-    <div class="main-area">
-      <!-- ===== TOPBAR ===== -->
-      <header class="topbar">
-        <button
-          class="topbar-menu mobile-only"
-          aria-label="Menu"
-          @click.stop="drawerOpen = !drawerOpen"
-        >
-          <span></span><span></span><span></span>
-        </button>
-        <h1 class="topbar-title">Bantuan</h1>
-        <p class="topbar-welcome desktop-only">
-          Hubungi admin jika Anda butuh bantuan
-        </p>
-
-        <CreditBadge />
-
-        <!-- Avatar + Dropdown -->
-        <div class="avatar-wrap" @click.stop="toggleDropdown">
-          <button class="topbar-avatar" aria-label="Profil">
-            <span class="topbar-avatar-initials">{{ getInitials(user?.name) }}</span>
-          </button>
-
-          <Transition name="dropdown">
-            <div v-if="dropdownOpen" class="profile-dropdown">
-              <div class="dropdown-header">
-                <div class="dropdown-avatar">
-                  <span style="font-size:13px;font-weight:800;color:#fff;user-select:none;">{{ getInitials(user?.name) }}</span>
-                </div>
-                <div class="dropdown-userinfo">
-                  <p class="dropdown-paket">{{ user.paket }}</p>
-                  <p class="dropdown-name">{{ user.name }}</p>
-                  <p class="dropdown-email">{{ user.email }}</p>
-                </div>
-              </div>
-              <div class="dropdown-divider"></div>
-              <button class="dropdown-item" @click.stop="handleEditProfile">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  width="16"
-                  height="16"
-                >
-                  <path
-                    d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"
-                  />
-                  <path
-                    d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"
-                  />
-                </svg>
-                Edit Profile
-              </button>
-              <button class="dropdown-item" @click.stop="handleTutorial">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  width="16"
-                  height="16"
-                >
-                  <circle cx="12" cy="12" r="10" />
-                  <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
-                  <line x1="12" y1="17" x2="12.01" y2="17" />
-                </svg>
-                Tutorial
-              </button>
-              <div class="dropdown-divider"></div>
-              <button
-                class="dropdown-item dropdown-logout"
-                @click.stop="handleLogout"
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  width="16"
-                  height="16"
-                >
-                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-                  <polyline points="16 17 21 12 16 7" />
-                  <line x1="21" y1="12" x2="9" y2="12" />
-                </svg>
-                Logout
-              </button>
-            </div>
-          </Transition>
-        </div>
-      </header>
-
-      <!-- ===== SCROLL BODY ===== -->
-      <div class="scroll-body">
+  <div class="pg">
+<!-- ===== SIDEBAR (desktop only) ===== -->
+    <div class="pg-body">
         <!-- ===== HERO CARD ===== -->
         <div class="hero-card">
           <div class="hero-icon-wrap">
@@ -207,27 +104,14 @@
             </p>
           </div>
         </div>
-      </div>
-
-      <!-- ===== BOTTOM NAV (mobile only) ===== -->
-      <DashboardBottomNav class="mobile-only" />
+      
     </div>
-
-    <!-- ===== MOBILE DRAWER ===== -->
-    <Transition name="drawer">
-      <div v-if="drawerOpen" class="drawer-overlay" @click="drawerOpen = false">
-        <div class="drawer" @click.stop>
-          <DashboardSidebar :user="user" />
-        </div>
-      </div>
-    </Transition>
   </div>
 </template>
 
 <script setup>
+definePageMeta({ layout: "customer", title: "Bantuan", subtitle: "Hubungi admin jika Anda butuh bantuan" });
 import { ref } from "vue";
-import DashboardSidebar from "~/components/dashboard/DashboardSidebar.vue";
-import DashboardBottomNav from "~/components/dashboard/DashboardBottomNav.vue";
 import { useCustomerIdentity } from "~/composables/useCustomerIdentity";
 
 // ===== GANTI DENGAN NOMOR WA ADMIN =====
@@ -313,203 +197,12 @@ const topics = [
 
 <style scoped>
 /* ===== BASE / MOBILE FIRST ===== */
-.dashboard-layout {
-  display: flex;
-  min-height: 100dvh;
-  background: #f0f7f6;
-  font-family: "Nunito", "Segoe UI", sans-serif;
-}
-.sidebar-slot {
-  display: none;
-}
-.main-area {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
 
 /* ===== TOPBAR ===== */
-.topbar {
-  display: flex;
-  align-items: center;
-  padding: 12px 14px;
-  background: #fff;
-  border-bottom: 1px solid #edf2f7;
-  position: sticky;
-  top: 0;
-  z-index: 100;
-  gap: 10px;
-  min-height: 56px;
-  box-sizing: border-box;
-}
-.topbar-menu {
-  background: none;
-  border: none;
-  cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  padding: 6px;
-  flex-shrink: 0;
-  /* larger tap target on mobile */
-  min-width: 40px;
-  min-height: 40px;
-  align-items: center;
-  justify-content: center;
-}
-.topbar-menu span {
-  display: block;
-  width: 22px;
-  height: 2.5px;
-  background: #1a2e45;
-  border-radius: 2px;
-}
-.topbar-title {
-  flex: 1;
-  font-size: 18px;
-  font-weight: 800;
-  color: #1a2e45;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.topbar-welcome {
-  flex: 1;
-  font-size: 14px;
-  color: #6b7280;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.avatar-wrap {
-  position: relative;
-  flex-shrink: 0;
-}
-.topbar-avatar {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: #7ecec4;
-  color: #1a2e45;
-  border: none;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: background 0.2s;
-}
-.topbar-avatar:hover {
-  background: #7ecec4; filter: brightness(0.94); }
-.topbar-avatar-initials {
-  font-size: 14px;
-  font-weight: 800;
-  letter-spacing: 0.5px;
-  user-select: none;
-  line-height: 1;
-}
 
 /* ===== DROPDOWN ===== */
-.profile-dropdown {
-  position: absolute;
-  top: calc(100% + 10px);
-  right: 0;
-  /* Clamp: never wider than 90vw, never narrower than 200px */
-  width: clamp(200px, 80vw, 240px);
-  background: #fff;
-  border-radius: 16px;
-  box-shadow: 0 8px 32px rgba(26, 46, 69, 0.15);
-  overflow: hidden;
-  z-index: 200;
-}
-.dropdown-header {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 14px 16px 12px;
-}
-.dropdown-avatar {
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  background: #7ecec4;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-.dropdown-paket {
-  font-size: 10px;
-  font-weight: 700;
-  color: #7ecec4;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  margin: 0 0 2px;
-}
-.dropdown-name {
-  font-size: 13px;
-  font-weight: 800;
-  color: #1a2e45;
-  margin: 0 0 1px;
-}
-.dropdown-email {
-  font-size: 11px;
-  color: #9ca3af;
-  margin: 0;
-  word-break: break-all;
-}
-.dropdown-divider {
-  height: 1px;
-  background: #f0f4f8;
-}
-.dropdown-item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 12px 16px;
-  background: none;
-  border: none;
-  cursor: pointer;
-  font-size: 13px;
-  font-weight: 600;
-  color: #1a2e45;
-  font-family: inherit;
-  transition: background 0.15s;
-  text-align: left;
-  /* comfortable tap target */
-  min-height: 44px;
-  box-sizing: border-box;
-}
-.dropdown-item:hover {
-  background: #f7fafa;
-}
-.dropdown-logout {
-  color: #e53e3e;
-}
-.dropdown-logout:hover {
-  background: #fff5f5;
-}
-.dropdown-enter-active,
-.dropdown-leave-active {
-  transition: opacity 0.15s, transform 0.15s;
-}
-.dropdown-enter-from,
-.dropdown-leave-to {
-  opacity: 0;
-  transform: translateY(-8px);
-}
 
 /* ===== SCROLL BODY ===== */
-.scroll-body {
-  flex: 1;
-  /* bottom padding = bottom-nav height + breathing room */
-  padding: 16px 12px 90px;
-  overflow-y: auto;
-  box-sizing: border-box;
-  width: 100%;
-  margin: 0 auto;
-}
 
 /* ===== HERO CARD ===== */
 .hero-card {
@@ -541,7 +234,7 @@ const topics = [
 .hero-title {
   font-size: 16px;
   font-weight: 800;
-  color: #1a2e45;
+  color: var(--pm-ink);
   margin: 0 0 4px;
 }
 .hero-sub {
@@ -558,7 +251,7 @@ const topics = [
 .topic-label {
   font-size: 11px;
   font-weight: 800;
-  color: #1a2e45;
+  color: var(--pm-ink);
   text-transform: uppercase;
   letter-spacing: 0.8px;
   margin: 0 0 10px;
@@ -607,7 +300,7 @@ const topics = [
   flex: 1;
   font-size: 13px;
   font-weight: 700;
-  color: #1a2e45;
+  color: var(--pm-ink);
   min-width: 0;
 }
 .topic-arrow {
@@ -672,78 +365,15 @@ const topics = [
   line-height: 1.6;
 }
 .info-text strong {
-  color: #1a2e45;
+  color: var(--pm-ink);
 }
 
 /* ===== DRAWER ===== */
-.drawer-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.5);
-  z-index: 300;
-}
-.drawer {
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: min(260px, 80vw);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  background: #1a2e45;
-  box-shadow: 4px 0 24px rgba(0, 0, 0, 0.25);
-}
-.drawer > :first-child {
-  flex: 1;
-  overflow-y: auto;
-  overflow-x: hidden;
-  min-height: 0;
-  width: 100% !important;
-  min-width: 0 !important;
-}
-.drawer-enter-active,
-.drawer-leave-active {
-  transition: opacity 0.25s;
-}
-.drawer-enter-active .drawer,
-.drawer-leave-active .drawer {
-  transition: transform 0.25s ease;
-}
-.drawer-enter-from,
-.drawer-leave-to {
-  opacity: 0;
-}
-.drawer-enter-from .drawer,
-.drawer-leave-to .drawer {
-  transform: translateX(-100%);
-}
-.drawer :deep(.sidebar) {
-  width: 100% !important;
-  min-width: 0 !important;
-  height: 100% !important;
-  min-height: 100% !important;
-  position: relative !important;
-  top: auto !important;
-  box-sizing: border-box;
-}
 
 /* ===== VISIBILITY HELPERS ===== */
-.mobile-only {
-  display: flex;
-}
-.desktop-only {
-  display: none;
-}
 
 /* ===== BREAKPOINT: small phone (360–479px) ===== */
 @media (min-width: 360px) {
-  .topbar {
-    padding: 12px 16px;
-  }
-  .scroll-body {
-    padding: 16px 14px 90px;
-  }
   .hero-card {
     padding: 18px;
   }
@@ -751,12 +381,6 @@ const topics = [
 
 /* ===== BREAKPOINT: large phone / small tablet (480–639px) ===== */
 @media (min-width: 480px) {
-  .topbar-title {
-    font-size: 19px;
-  }
-  .scroll-body {
-    padding: 18px 18px 90px;
-  }
   .topic-grid {
     grid-template-columns: 1fr 1fr;
   }
@@ -777,17 +401,6 @@ const topics = [
 
 /* ===== BREAKPOINT: tablet (640–1023px) ===== */
 @media (min-width: 640px) {
-  .topbar {
-    padding: 14px 24px;
-    min-height: 62px;
-  }
-  .topbar-title {
-    font-size: 20px;
-  }
-  .scroll-body {
-    padding: 24px 24px 90px;
-    max-width: 720px;
-  }
   .hero-card {
     padding: 22px 24px;
     border-radius: 18px;
@@ -815,22 +428,6 @@ const topics = [
 
 /* ===== BREAKPOINT: desktop (1024px+) ===== */
 @media (min-width: 1024px) {
-  .mobile-only {
-    display: none !important;
-  }
-  .desktop-only {
-    display: block;
-  }
-  .sidebar-slot {
-    display: flex;
-  }
-  .topbar {
-    padding: 16px 32px;
-  }
-  .scroll-body {
-    padding: 32px 40px 48px;
-    max-width: 800px;
-  }
   .hero-card {
     padding: 24px 28px;
   }
@@ -863,12 +460,14 @@ const topics = [
 
 /* ===== BREAKPOINT: wide desktop (1280px+) ===== */
 @media (min-width: 1280px) {
-  .scroll-body {
-    padding: 36px 48px 56px;
-    max-width: 900px;
-  }
   .hero-title {
     font-size: 20px;
   }
 }
+
+/* Jarak antar blok konten (dulu di .scroll-body) */
+.pg-body { box-sizing: border-box; width: 100%; margin: 0 auto; }
+@media (min-width: 640px) { .pg-body { max-width: 720px; } }
+@media (min-width: 1024px) { .pg-body { max-width: 800px; } }
+@media (min-width: 1280px) { .pg-body { max-width: 900px; } }
 </style>
