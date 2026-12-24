@@ -4,7 +4,7 @@ export const DEFAULT_CUSTOMER_PASSWORD = "12345678";
 /** Akun admin tetap (demo). Customer pakai password di account-store. */
 export const ADMIN_USERS = [
   {
-    email: "admin@playmoment.com",
+    email: "admin@Playmoment.com",
     password: "admin123",
     role: "admin",
     name: "Admin Utama",

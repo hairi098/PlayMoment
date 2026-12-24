@@ -102,8 +102,9 @@ export const useAccountStore = defineStore("account", {
         .trim()
         .toUpperCase();
       return (
-        state.promos.find((p) => p.code === key && p.active && !isPromoExpired(p)) ??
-        null
+        state.promos.find(
+          (p) => p.code === key && p.active && !isPromoExpired(p),
+        ) ?? null
       );
     },
     customerOrders: (state) => (customerRef) => {
@@ -622,7 +623,13 @@ export const useAccountStore = defineStore("account", {
       const target = this.customers.find((c) => c.id === id);
       if (!target) return { ok: false, message: "Customer tidak ditemukan." };
       try {
-        await adminQuery({ table: "customers", operation: "update", data: row, match: { id }, notify });
+        await adminQuery({
+          table: "customers",
+          operation: "update",
+          data: row,
+          match: { id },
+          notify,
+        });
         Object.assign(target, patch);
         return { ok: true };
       } catch (err) {
@@ -633,18 +640,29 @@ export const useAccountStore = defineStore("account", {
     async toggleCustomerStatus(id) {
       const c = this.customers.find((x) => x.id === id);
       const status = c?.status === "aktif" ? "nonaktif" : "aktif";
-      return this.patchCustomer(id, { status }, { status }, "Status customer diperbarui");
+      return this.patchCustomer(
+        id,
+        { status },
+        { status },
+        "Status customer diperbarui",
+      );
     },
 
     async extendCustomerExpiry(id, days) {
       const n = Number(days);
-      if (!(n > 0)) return { ok: false, message: "Jumlah hari harus lebih dari 0." };
+      if (!(n > 0))
+        return { ok: false, message: "Jumlah hari harus lebih dari 0." };
       const c = this.customers.find((x) => x.id === id);
       const old = c?.expiryDate ? new Date(c.expiryDate) : null;
       const date = old && old > new Date() ? old : new Date();
       date.setDate(date.getDate() + n);
       const iso = date.toISOString();
-      return this.patchCustomer(id, { expiry_date: iso }, { expiryDate: iso }, "Masa aktif diperpanjang");
+      return this.patchCustomer(
+        id,
+        { expiry_date: iso },
+        { expiryDate: iso },
+        "Masa aktif diperpanjang",
+      );
     },
 
     async deleteOrder(id) {
@@ -1008,15 +1026,13 @@ export const useAccountStore = defineStore("account", {
         status: payload.status || "aktif",
         tamu: 0,
         ucapan: 0,
-        link: payload.link || `playmoment.id/${editorId}`,
+        link: payload.link || `Playmoment.id/${editorId}`,
         views: 0,
         foto: payload.foto || null,
         undangan_aktif: payload.undanganAktif ?? true,
         musik_aktif: payload.musikAktif ?? true,
         rsvp_aktif: payload.rsvpAktif ?? true,
-        theme_color:
-          payload.themeColor ??
-          "#7ecec4",
+        theme_color: payload.themeColor ?? "#7ecec4",
         thumb_bg: payload.thumbBg ?? "#7ecec4",
         thumb_color: payload.thumbColor ?? "#fff",
         monogram:
@@ -1129,9 +1145,12 @@ export const useAccountStore = defineStore("account", {
         this._syncCredits(customerId, res.credits);
         if (opts.notify) {
           if (res.refundFailed) {
-            useNotify().error("Undangan terhapus, tapi credit gagal dikembalikan", {
-              description: "Hubungi admin untuk pengembalian credit.",
-            });
+            useNotify().error(
+              "Undangan terhapus, tapi credit gagal dikembalikan",
+              {
+                description: "Hubungi admin untuk pengembalian credit.",
+              },
+            );
           } else {
             useNotify().success("Undangan berhasil dihapus", {
               description: `${res.refunded ?? 0} credit dikembalikan · saldo ${res.credits} credit`,
@@ -1172,7 +1191,10 @@ export const useAccountStore = defineStore("account", {
       saveStatus.value = ok ? "saved" : "error";
       if (!ok && import.meta.client) {
         const wait = [3000, 6000, 12000][attempt] || 30000;
-        retryTimer = setTimeout(() => this.saveEditorSnapshot(editorId, snapshot, attempt + 1), wait);
+        retryTimer = setTimeout(
+          () => this.saveEditorSnapshot(editorId, snapshot, attempt + 1),
+          wait,
+        );
       }
     },
 
@@ -1264,7 +1286,7 @@ export const useAccountStore = defineStore("account", {
       if (snapshot?.undangan?.domain) {
         patch.link = snapshot.undangan.domain.includes("/")
           ? snapshot.undangan.domain.replace(/^https?:\/\//, "")
-          : `playmoment.id/${snapshot.undangan.domain}`;
+          : `Playmoment.id/${snapshot.undangan.domain}`;
       }
 
       // editor_data ikut memakai nilai watermark final (sama dengan kolom)

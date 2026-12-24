@@ -41,7 +41,7 @@
         <div class="card-header">
           <div class="card-brand">
             <span class="brand-lockup">
-              <img src="/playmoment/logo-teal.png" alt="" class="brand-logo" />
+              <img src="/Playmoment/logo-teal.png" alt="" class="brand-logo" />
               <span class="brand-name">Play<span>Moment</span></span>
             </span>
           </div>

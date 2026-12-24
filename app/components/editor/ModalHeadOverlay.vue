@@ -1,4 +1,5 @@
 <script setup>
+import HistoryBar from "~/components/editor/HistoryBar.vue";
 // components/editor/ModalHeadOverlay.vue
 // Layar edit HEADER modal Tema 1 — gayanya sama dengan edit teks biasa (InlineTextOverlay): halaman di atas, bar alat di bawah.
 //  • Tab "Judul"  : ketuk judul → langsung ketik; alat Edit · Font · Ukuran · Warna · Gaya · Efek · Animasi (sama dengan teks lain).
@@ -206,7 +207,8 @@ watch(htool, (v) => {
   <Teleport to="body">
     <div class="mh-ov" :style="ovStyle">
       <div class="mh-top" @mousedown.prevent>
-        <span class="mh-name">{{ tab === "judul" ? "Judul Modal" : "Header Modal" }}</span>
+        <HistoryBar back @back="done" />
+        <span class="mh-sp" style="flex:1 1 auto" aria-hidden="true" />
         <button type="button" class="mh-done" aria-label="Selesai" @click="done"><UIcon name="i-lucide-check" /><span>Selesai</span></button>
       </div>
 
@@ -252,14 +254,15 @@ watch(htool, (v) => {
 <style scoped>
 .mh-ov { position: fixed; left: 0; right: 0; z-index: 100030; display: flex; flex-direction: column; background: #eef0f4; overscroll-behavior: contain; }
 .mh-top { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; min-height: 48px; padding: 6px 14px; background: #fff; border-bottom: 1px solid #e2e8f0; }
-.mh-name { font-size: 15px; font-weight: 700; color: #1a2e45; letter-spacing: .01em; }
-.mh-done { flex: 0 0 auto; height: 38px; padding: 0 16px 0 12px; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; background: #0f766e; border: 0; color: #fff; font-size: 14px; font-weight: 700; -webkit-tap-highlight-color: transparent; }
-.mh-done:active { background: #115e59; }
+.mh-top { gap: 8px; }
+.mh-name { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 700; color: #004835; letter-spacing: .01em; }
+.mh-done { flex: 0 0 auto; height: 38px; padding: 0 16px 0 12px; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; background: #00664b; border: 0; color: #fff; font-size: 14px; font-weight: 700; -webkit-tap-highlight-color: transparent; }
+.mh-done:active { background: #004835; }
 .mh-done :deep(svg) { width: 18px; height: 18px; }
 .mh-canvas { flex: 1 1 auto; min-height: 0; display: flex; overflow: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .mh-col { flex-shrink: 0; margin: auto; border-radius: 16px; box-shadow: 0 6px 24px rgba(15, 23, 42, .18); }
 .mh-head { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 14px; border-radius: 16px 16px 0 0; cursor: pointer; }
-.mh-title { flex: 1 1 auto; min-width: 0; min-height: 1.4em; outline: 2px solid #7ecec4; outline-offset: 3px; border-radius: 4px; white-space: pre-wrap; word-break: break-word; caret-color: #7ecec4; cursor: text; -webkit-user-select: text; user-select: text; }
+.mh-title { flex: 1 1 auto; min-width: 0; min-height: 1.4em; outline: 2px solid #a8dccb; outline-offset: 3px; border-radius: 4px; white-space: pre-wrap; word-break: break-word; caret-color: #a8dccb; cursor: text; -webkit-user-select: text; user-select: text; }
 .mh-title.idle { caret-color: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .mh-x { flex: 0 0 auto; width: 22px; height: 22px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 900; color: #fff; background: rgba(0, 0, 0, .22); border: 1.5px solid rgba(255, 255, 255, .45); }
 .mh-stage { position: relative; border-radius: 0 0 16px 16px; }
@@ -267,11 +270,11 @@ watch(htool, (v) => {
 .mh-sheet { flex: 0 1 auto; background: #fff; border-radius: 24px; box-shadow: 0 4px 22px rgba(15, 23, 42, .14); margin: 0 8px calc(8px + env(safe-area-inset-bottom, 0px)); padding: 10px 12px; max-height: 46dvh; overflow-x: hidden; overflow-y: auto; }
 .mh-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 3px; margin-bottom: 8px; border-radius: 999px; background: #eef2f6; }
 .mh-tabs button { height: 34px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; font-weight: 700; color: #64748b; -webkit-tap-highlight-color: transparent; }
-.mh-tabs button.on { background: #fff; color: #0f766e; box-shadow: 0 1px 4px rgba(15, 23, 42, .15); }
+.mh-tabs button.on { background: #fff; color: #00664b; box-shadow: 0 1px 4px rgba(15, 23, 42, .15); }
 .mh-hd { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .mh-pn { display: flex; flex-direction: column; gap: 12px; min-height: 84px; max-height: 26dvh; overflow-y: auto; padding: 2px; }
 .mh-hint { margin: 0; font-size: 12px; line-height: 1.45; color: #64748b; }
 .mh-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.mh-seg button { min-height: 44px; border-radius: 12px; border: 1px solid #cbd5e1; background: #fff; font-size: 14px; font-weight: 700; color: #1a2e45; }
-.mh-seg button.on { background: #ccfbf1; border-color: #0f766e; color: #0f766e; }
+.mh-seg button { min-height: 44px; border-radius: 12px; border: 1px solid #cbd5e1; background: #fff; font-size: 14px; font-weight: 700; color: #004835; }
+.mh-seg button.on { background: #ccfbf1; border-color: #00664b; color: #00664b; }
 </style>

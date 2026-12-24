@@ -277,7 +277,9 @@ const goBack = () => {
   color: #1a2e45;
 }
 .btn-secondary:hover {
-  background: #7ecec4; filter: brightness(0.94); }
+  background: #7ecec4;
+  filter: brightness(0.94);
+}
 
 .btn-ghost {
   background: transparent;

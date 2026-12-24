@@ -98,8 +98,9 @@ const template = ref({
 // ── GALERI: dari store.undangan.galeri (foto upload user)
 const galleries = computed(() => {
   const galeri = store.undangan.galeri || [];
-  return galeri
-    .map((url: string | null, i: number) => ({ image_url: url || `https://picsum.photos/seed/galeri${i}/400/300` }));
+  return galeri.map((url: string | null, i: number) => ({
+    image_url: url || `https://picsum.photos/seed/galeri${i}/400/300`,
+  }));
 });
 
 // ── GIFT / REKENING: dari store
@@ -126,7 +127,8 @@ const LoveStorys = computed(() => {
     {
       image_url: "https://picsum.photos/seed/picsum/300/200",
       title: "Kencan Pertama",
-      description: "Kencan pertama kami di taman bunga yang indah, penuh warna dan tawa.",
+      description:
+        "Kencan pertama kami di taman bunga yang indah, penuh warna dan tawa.",
       date: "2020-02-20",
     },
     {
@@ -147,7 +149,8 @@ const LoveStorys = computed(() => {
 // ── PROFIL MEMPELAI: dari store
 const profiles = computed(() => [
   {
-    image_url: store.undangan.fotoBride || "https://picsum.photos/seed/bride/300/400",
+    image_url:
+      store.undangan.fotoBride || "https://picsum.photos/seed/bride/300/400",
     name: store.undangan.nama1 || "Nama Mempelai Wanita",
     namaLengkap: (store.sectionContents as any).bride?.namaLengkap || "",
     bio: (store.sectionContents as any).bride?.orangTua || "",
@@ -156,7 +159,8 @@ const profiles = computed(() => [
     label: (store.sectionContents as any).bride?.labelSub || "Mempelai Wanita",
   },
   {
-    image_url: store.undangan.fotoGroom || "https://picsum.photos/seed/groom/300/400",
+    image_url:
+      store.undangan.fotoGroom || "https://picsum.photos/seed/groom/300/400",
     name: store.undangan.nama2 || "Nama Mempelai Pria",
     namaLengkap: (store.sectionContents as any).groom?.namaLengkap || "",
     bio: (store.sectionContents as any).groom?.orangTua || "",
@@ -175,7 +179,8 @@ const events = computed(() => [
     location: store.undangan.lokasiAkad || "-",
     address: store.undangan.alamatAkad || "-",
     mapsLink: store.undangan.linkMapsAkad || "",
-    mapsText: (store.sectionContents as any).acara?.mapsAkad || "Lihat di Google Maps",
+    mapsText:
+      (store.sectionContents as any).acara?.mapsAkad || "Lihat di Google Maps",
   },
   {
     name: "Resepsi",
@@ -184,23 +189,36 @@ const events = computed(() => [
     location: store.undangan.lokasiResepsi || "-",
     address: store.undangan.alamatResepsi || "-",
     mapsLink: store.undangan.linkMapsResepsi || "",
-    mapsText: (store.sectionContents as any).acara?.mapsResepsi || "Lihat di Google Maps",
+    mapsText:
+      (store.sectionContents as any).acara?.mapsResepsi ||
+      "Lihat di Google Maps",
   },
 ]);
 
 // ── DRESSCODE: dari store.sectionContents.dresscode
 const dresscode = computed(() => ({
   theme: (store.sectionContents as any).dresscode?.theme || "Elegant Garden",
-  colors: (store.sectionContents as any).dresscode?.colors || ["Sage Green", "Dusty Rose", "Cream"],
-  description: (store.sectionContents as any).dresscode?.description || "Kami mengundang Anda untuk mengenakan pakaian dengan nuansa taman yang elegan.",
-  image_url: store.undangan.dresscodeImage || "https://picsum.photos/seed/dresscode/400/300",
+  colors: (store.sectionContents as any).dresscode?.colors || [
+    "Sage Green",
+    "Dusty Rose",
+    "Cream",
+  ],
+  description:
+    (store.sectionContents as any).dresscode?.description ||
+    "Kami mengundang Anda untuk mengenakan pakaian dengan nuansa taman yang elegan.",
+  image_url:
+    store.undangan.dresscodeImage ||
+    "https://picsum.photos/seed/dresscode/400/300",
 }));
 
 // ── MAPS: dari store
 const mapLocation = computed(() => {
-  const link = store.undangan.linkMapsResepsi || "https://maps.google.com/?q=-6.200000,106.816666";
+  const link =
+    store.undangan.linkMapsResepsi ||
+    "https://maps.google.com/?q=-6.200000,106.816666";
   // Coba ekstrak embed dari link Google Maps biasa
-  let embedUrl = "https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3966.666!2d106.816666!3d-6.200000!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x0%3A0x0!2zNsKwMTInMDAuMCJTIDEwNsKwNDknMDAuMCJF!5e0!3m2!1sen!2sid!4v1234567890";
+  let embedUrl =
+    "https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3966.666!2d106.816666!3d-6.200000!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x0%3A0x0!2zNsKwMTInMDAuMCJTIDEwNsKwNDknMDAuMCJF!5e0!3m2!1sen!2sid!4v1234567890";
   return {
     judul: (store.sectionContents as any).maps?.judul || "Lokasi Acara",
     desc: (store.sectionContents as any).maps?.desc || "",
@@ -208,43 +226,52 @@ const mapLocation = computed(() => {
     address: store.undangan.alamatResepsi || "-",
     google_maps_url: link,
     embed_url: embedUrl,
-    btnText: (store.sectionContents as any).maps?.btnText || "Buka di Google Maps",
+    btnText:
+      (store.sectionContents as any).maps?.btnText || "Buka di Google Maps",
   };
 });
 
 // ── SALAM / PENUTUP: dari store
 const salamMessage = computed(() => ({
-  judul: (store.sectionContents as any).salam?.judul || "Assalamualaikum Warahmatullahi Wabarakatuh",
-  message: (store.sectionContents as any).salam?.message ||
+  judul:
+    (store.sectionContents as any).salam?.judul ||
+    "Assalamualaikum Warahmatullahi Wabarakatuh",
+  message:
+    (store.sectionContents as any).salam?.message ||
     "Dengan memohon rahmat dan ridho Allah SWT, kami bermaksud mengundang Bapak/Ibu/Saudara/i untuk hadir di acara pernikahan kami.",
   penutup: (store.sectionContents as any).penutup?.desc || "",
-  hormat: (store.sectionContents as any).penutup?.hormat || "Kami yang berbahagia,",
+  hormat:
+    (store.sectionContents as any).penutup?.hormat || "Kami yang berbahagia,",
   signature: `${store.undangan.nama1 || "Nama Wanita"} ${(store.sectionContents as any).penutup?.ampersand || "&"} ${store.undangan.nama2 || "Nama Pria"}`,
-  image_url: store.undangan.fotoCouple || "https://picsum.photos/seed/salam/400/300",
+  image_url:
+    store.undangan.fotoCouple || "https://picsum.photos/seed/salam/400/300",
 }));
 
 // ── OPENING / COVER: dari store
 const openingData = computed(() => ({
   kepadaYth: (store.sectionContents as any).opening?.kepadaYth || "Kepada Yth.",
   namaTamu: (store.undangan as any).namaTamu || "Nama Tamu Undangan",
-  btnText: (store.sectionContents as any).opening?.btnText || "▶ Play Invitation",
+  btnText:
+    (store.sectionContents as any).opening?.btnText || "▶ Play Invitation",
   judul: store.undangan.judul || "The Wedding Of ...",
 }));
 
 // ── RSVP: konfigurasi dari store.rsvpFields
 const rsvpConfig = computed(() => {
-  const fields = store.rsvpFields || []
+  const fields = store.rsvpFields || [];
   return {
-    showNama:      fields.find((f: any) => f.key === 'nama')?.active ?? true,
-    showJumlah:    fields.find((f: any) => f.key === 'jumlah')?.active ?? true,
-    showPesan:     fields.find((f: any) => f.key === 'pesan')?.active ?? true,
-    showKonfirmasi:fields.find((f: any) => f.key === 'konfirmasi')?.active ?? true,
-    judul:         (store.sectionContents as any).rsvp?.judul || "Konfirmasi Kehadiran",
-    desc:          (store.sectionContents as any).rsvp?.desc || "",
-    batas:         (store.sectionContents as any).rsvp?.batasKonfirmasi || "",
-    btnText:       (store.sectionContents as any).rsvp?.btnText || "Kirim RSVP",
-    btnTextAfter:  (store.sectionContents as any).rsvp?.btnTextAfter || "Terima Kasih! 🎉",
-  }
+    showNama: fields.find((f: any) => f.key === "nama")?.active ?? true,
+    showJumlah: fields.find((f: any) => f.key === "jumlah")?.active ?? true,
+    showPesan: fields.find((f: any) => f.key === "pesan")?.active ?? true,
+    showKonfirmasi:
+      fields.find((f: any) => f.key === "konfirmasi")?.active ?? true,
+    judul: (store.sectionContents as any).rsvp?.judul || "Konfirmasi Kehadiran",
+    desc: (store.sectionContents as any).rsvp?.desc || "",
+    batas: (store.sectionContents as any).rsvp?.batasKonfirmasi || "",
+    btnText: (store.sectionContents as any).rsvp?.btnText || "Kirim RSVP",
+    btnTextAfter:
+      (store.sectionContents as any).rsvp?.btnTextAfter || "Terima Kasih! 🎉",
+  };
 });
 
 // ── RUNDOWN: dari store
@@ -313,7 +340,9 @@ onMounted(() => {
 
 const handleRsvp = async () => {
   try {
-    const isHadir = newGuest.value.attendance === 1 || String(newGuest.value.attendance) === "Hadir";
+    const isHadir =
+      newGuest.value.attendance === 1 ||
+      String(newGuest.value.attendance) === "Hadir";
     const res = await accountStore.submitPublicRsvp(store.editorId, {
       name: newGuest.value.name,
       phone: newGuest.value.phone,
@@ -459,11 +488,24 @@ const clickAsset = (key: string) => {
               />
               <p class="text-xs text-gray-400 mb-1">{{ profile.label }}</p>
               <div class="font-bold text-lg">{{ profile.name }}</div>
-              <div v-if="profile.namaLengkap" class="text-sm text-gray-700 mt-1">{{ profile.namaLengkap }}</div>
-              <div v-if="profile.bio" class="text-sm text-gray-500 mt-2 italic leading-relaxed">{{ profile.bio }}</div>
+              <div
+                v-if="profile.namaLengkap"
+                class="text-sm text-gray-700 mt-1"
+              >
+                {{ profile.namaLengkap }}
+              </div>
+              <div
+                v-if="profile.bio"
+                class="text-sm text-gray-500 mt-2 italic leading-relaxed"
+              >
+                {{ profile.bio }}
+              </div>
               <div class="mt-4">
                 <a
-                  :href="profile.igLink || `https://instagram.com/${profile.instagram.replace('@','')}`"
+                  :href="
+                    profile.igLink ||
+                    `https://instagram.com/${profile.instagram.replace('@', '')}`
+                  "
                   target="_blank"
                   rel="noopener noreferrer"
                   class="inline-block bg-gradient-to-r from-pink-500 to-purple-600 px-4 py-1.5 rounded-full text-white text-sm font-medium"
@@ -532,7 +574,10 @@ const clickAsset = (key: string) => {
         :ui="{ overlay: 'bg-gray-900/70' }"
       >
         <template #body>
-          <p v-if="(store.sectionContents as any).lovestory?.desc" class="text-sm text-gray-500 mb-4">
+          <p
+            v-if="(store.sectionContents as any).lovestory?.desc"
+            class="text-sm text-gray-500 mb-4"
+          >
             {{ (store.sectionContents as any).lovestory?.desc }}
           </p>
           <div class="space-y-3">
@@ -548,7 +593,9 @@ const clickAsset = (key: string) => {
               />
               <div class="flex-1">
                 <div class="font-semibold">{{ story.title }}</div>
-                <div class="italic text-sm text-gray-600">{{ story.description }}</div>
+                <div class="italic text-sm text-gray-600">
+                  {{ story.description }}
+                </div>
                 <div class="text-xs text-gray-400 mt-1">{{ story.date }}</div>
               </div>
             </div>
@@ -569,24 +616,50 @@ const clickAsset = (key: string) => {
       >
         <template #body>
           <!-- Deskripsi & batas konfirmasi -->
-          <div v-if="rsvpConfig.desc || rsvpConfig.batas" class="mb-4 text-sm text-gray-500">
+          <div
+            v-if="rsvpConfig.desc || rsvpConfig.batas"
+            class="mb-4 text-sm text-gray-500"
+          >
             <p v-if="rsvpConfig.desc">{{ rsvpConfig.desc }}</p>
-            <p v-if="rsvpConfig.batas" class="mt-1">Batas konfirmasi: <strong>{{ rsvpConfig.batas }}</strong></p>
+            <p v-if="rsvpConfig.batas" class="mt-1">
+              Batas konfirmasi: <strong>{{ rsvpConfig.batas }}</strong>
+            </p>
           </div>
 
           <!-- Notifikasi sukses -->
-          <div v-if="rsvpSubmitted" class="mb-4 bg-green-50 border border-green-200 rounded-lg p-3 text-center text-green-700 text-sm font-medium">
+          <div
+            v-if="rsvpSubmitted"
+            class="mb-4 bg-green-50 border border-green-200 rounded-lg p-3 text-center text-green-700 text-sm font-medium"
+          >
             {{ rsvpConfig.btnTextAfter }}
           </div>
 
           <form @submit.prevent="handleRsvp" class="space-y-4">
             <UFormField v-if="rsvpConfig.showNama" label="Nama" class="w-full">
-              <UInput v-model="newGuest.name" required class="w-full" placeholder="Nama lengkap Anda" />
+              <UInput
+                v-model="newGuest.name"
+                required
+                class="w-full"
+                placeholder="Nama lengkap Anda"
+              />
             </UFormField>
-            <UFormField v-if="rsvpConfig.showJumlah" label="Jumlah Kehadiran" class="w-full">
-              <UInput v-model="newGuest.phone" required class="w-full" placeholder="Jumlah orang yang hadir" />
+            <UFormField
+              v-if="rsvpConfig.showJumlah"
+              label="Jumlah Kehadiran"
+              class="w-full"
+            >
+              <UInput
+                v-model="newGuest.phone"
+                required
+                class="w-full"
+                placeholder="Jumlah orang yang hadir"
+              />
             </UFormField>
-            <UFormField v-if="rsvpConfig.showKonfirmasi" label="Kehadiran" class="w-full">
+            <UFormField
+              v-if="rsvpConfig.showKonfirmasi"
+              label="Kehadiran"
+              class="w-full"
+            >
               <USelect
                 v-model="newGuest.attendance"
                 required
@@ -594,7 +667,11 @@ const clickAsset = (key: string) => {
                 :items="attendanceStatus"
               />
             </UFormField>
-            <UFormField v-if="rsvpConfig.showPesan" label="Pesan / Ucapan" class="w-full">
+            <UFormField
+              v-if="rsvpConfig.showPesan"
+              label="Pesan / Ucapan"
+              class="w-full"
+            >
               <UTextarea
                 v-model="newGuest.comment"
                 class="w-full mb-4"
@@ -609,7 +686,9 @@ const clickAsset = (key: string) => {
           <!-- Daftar ucapan tamu -->
           <div class="space-y-4 mb-4">
             <div v-for="(guest, index) in guests" :key="index">
-              <div class="bg-white text-sm border border-gray-100 text-black rounded-lg p-4 shadow-sm">
+              <div
+                class="bg-white text-sm border border-gray-100 text-black rounded-lg p-4 shadow-sm"
+              >
                 <div>
                   {{ guest.name }}
                   <span
@@ -619,7 +698,8 @@ const clickAsset = (key: string) => {
                       'bg-yellow-200 text-yellow-800': guest.attendance === 2,
                       'bg-red-200 text-red-800': guest.attendance === 0,
                     }"
-                  >{{ attendancestatus[guest.attendance] }}</span>
+                    >{{ attendancestatus[guest.attendance] }}</span
+                  >
                 </div>
                 <div class="text-gray-500 mt-1">{{ guest.comment }}</div>
               </div>
@@ -636,7 +716,10 @@ const clickAsset = (key: string) => {
         :ui="{ overlay: 'bg-gray-900/70' }"
       >
         <template #body>
-          <p v-if="(store.sectionContents as any).gift?.desc" class="text-sm text-gray-500 mb-4 leading-relaxed">
+          <p
+            v-if="(store.sectionContents as any).gift?.desc"
+            class="text-sm text-gray-500 mb-4 leading-relaxed"
+          >
             {{ (store.sectionContents as any).gift?.desc }}
           </p>
           <div class="space-y-3">
@@ -653,10 +736,15 @@ const clickAsset = (key: string) => {
               <div class="space-y-2">
                 <div class="font-semibold text-lg">{{ gift.bank }}</div>
                 <div class="text-sm text-gray-600">
-                  <span class="font-medium">Atas Nama:</span> {{ gift.account_name }}
+                  <span class="font-medium">Atas Nama:</span>
+                  {{ gift.account_name }}
                 </div>
-                <div class="flex items-center justify-between bg-gray-100 p-2 rounded">
-                  <span class="font-mono text-sm">{{ gift.account_number }}</span>
+                <div
+                  class="flex items-center justify-between bg-gray-100 p-2 rounded"
+                >
+                  <span class="font-mono text-sm">{{
+                    gift.account_number
+                  }}</span>
                   <UButton
                     size="xs"
                     @click="copyToClipboard(gift.account_number)"
@@ -714,12 +802,18 @@ const clickAsset = (key: string) => {
       >
         <template #body>
           <div class="bg-white text-black rounded-lg p-4">
-            <p v-if="mapLocation.desc" class="text-sm text-gray-500 mb-3">{{ mapLocation.desc }}</p>
+            <p v-if="mapLocation.desc" class="text-sm text-gray-500 mb-3">
+              {{ mapLocation.desc }}
+            </p>
             <div class="mb-4">
-              <h3 class="font-semibold text-lg mb-1">{{ mapLocation.venue }}</h3>
+              <h3 class="font-semibold text-lg mb-1">
+                {{ mapLocation.venue }}
+              </h3>
               <p class="text-sm text-gray-600">{{ mapLocation.address }}</p>
             </div>
-            <div class="mb-4 aspect-video rounded-lg overflow-hidden bg-gray-100">
+            <div
+              class="mb-4 aspect-video rounded-lg overflow-hidden bg-gray-100"
+            >
               <ClientOnly>
                 <iframe
                   :src="mapLocation.embed_url"
@@ -760,7 +854,10 @@ const clickAsset = (key: string) => {
             <p class="text-sm text-gray-700 leading-relaxed mb-4 text-justify">
               {{ salamMessage.message }}
             </p>
-            <p v-if="salamMessage.penutup" class="text-sm text-gray-600 leading-relaxed mb-4 text-justify italic">
+            <p
+              v-if="salamMessage.penutup"
+              class="text-sm text-gray-600 leading-relaxed mb-4 text-justify italic"
+            >
               {{ salamMessage.penutup }}
             </p>
             <div class="text-center text-sm text-gray-500 italic">
@@ -772,7 +869,6 @@ const clickAsset = (key: string) => {
           </div>
         </template>
       </UModal>
-
     </div>
 
     <!-- ══ OPENING SCREEN ══ -->
@@ -782,7 +878,9 @@ const clickAsset = (key: string) => {
     >
       <div class="board-cream">
         <div class="text-center mb-4">
-          <div style="color: #5a3b2e !important">{{ openingData.kepadaYth }}</div>
+          <div style="color: #5a3b2e !important">
+            {{ openingData.kepadaYth }}
+          </div>
           <div style="color: #3d2418 !important; font-weight: 700">
             {{ openingData.namaTamu }}
           </div>
@@ -817,9 +915,15 @@ const clickAsset = (key: string) => {
 }
 
 @keyframes zoomPulse {
-  0% { transform: scale(1); }
-  50% { transform: scale(1.05); }
-  100% { transform: scale(1); }
+  0% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.05);
+  }
+  100% {
+    transform: scale(1);
+  }
 }
 
 .light-on .glow {
@@ -828,7 +932,8 @@ const clickAsset = (key: string) => {
 
 .glow:hover {
   cursor: pointer;
-  filter: drop-shadow(0 0 5px rgb(0, 238, 255)) drop-shadow(0 0 5px rgb(0, 238, 255));
+  filter: drop-shadow(0 0 5px rgb(0, 238, 255))
+    drop-shadow(0 0 5px rgb(0, 238, 255));
 }
 
 .zoom-in-out {

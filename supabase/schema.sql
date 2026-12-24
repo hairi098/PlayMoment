@@ -19,7 +19,7 @@ create table if not exists admins (
 );
 
 insert into admins (email, password, name, paket) values
-  ('admin@playmoment.com', 'admin123', 'Admin Utama', 'Super Admin')
+  ('admin@Playmoment.com', 'admin123', 'Admin Utama', 'Super Admin')
 on conflict (email) do nothing;
 
 

@@ -1,9 +1,14 @@
 <template>
   <aside class="sidebar">
     <div class="sidebar-brand">
-      <img src="/playmoment/logo-white.png" alt="PlayMoment Logo" class="logo-img" />
+      <img
+        src="/Playmoment/logo-white.png"
+        alt="PlayMoment Logo"
+        class="logo-img"
+      />
       <span class="logo-text">
-        <span class="logo-dark">Play</span><span class="logo-accent">Moment</span>
+        <span class="logo-dark">Play</span
+        ><span class="logo-accent">Moment</span>
       </span>
     </div>
 

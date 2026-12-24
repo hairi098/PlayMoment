@@ -1,5 +1,5 @@
 -- ============================================================
---  MIGRASI: SISTEM CREDIT PLAYMOMENT
+--  MIGRASI: SISTEM CREDIT PlayMOMENT
 --  Jalankan SEKALI di Supabase SQL Editor (aman diulang, pakai IF NOT EXISTS).
 --  Biaya per undangan: Basic 20 · Premium 15 · Prioritas 10
 --  (angka biaya diatur di app/config/paket.js → creditPerUndangan)

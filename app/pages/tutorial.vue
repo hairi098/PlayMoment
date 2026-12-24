@@ -1,203 +1,209 @@
 <template>
   <div class="pg">
     <div class="pg-body">
-        <!-- HERO -->
-        <div class="hero-banner">
-          <div class="hero-left">
-            <div class="hero-icon">
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="#7ecec4"
-                stroke-width="1.8"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                width="28"
-                height="28"
-              >
-                <circle cx="12" cy="12" r="10" />
-                <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
-                <line x1="12" y1="17" x2="12.01" y2="17" />
-              </svg>
-            </div>
-            <div>
-              <h2 class="hero-title">Pusat Tutorial</h2>
-              <p class="hero-desc">
-                Pilih topik yang ingin kamu pelajari. Setiap topik berisi
-                panduan lengkap step-by-step.
-              </p>
-            </div>
-          </div>
-          <div class="hero-stats">
-            <div class="hero-stat">
-              <span class="hero-stat-num">{{ topics.length }}</span>
-              <span class="hero-stat-label">Topik</span>
-            </div>
-            <div class="hero-stat-divider"></div>
-            <div class="hero-stat">
-              <span class="hero-stat-num">{{ totalTutorials }}</span>
-              <span class="hero-stat-label">Tutorial</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- SEARCH -->
-        <div class="search-wrap">
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="#9ca3af"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            width="16"
-            height="16"
-          >
-            <circle cx="11" cy="11" r="8" />
-            <line x1="21" y1="21" x2="16.65" y2="16.65" />
-          </svg>
-          <input
-            type="text"
-            class="search-input"
-            v-model="searchQuery"
-            placeholder="Cari topik tutorial..."
-          />
-          <button
-            v-if="searchQuery"
-            class="search-clear"
-            @click="searchQuery = ''"
-          >
-            ✕
-          </button>
-        </div>
-
-        <!-- TOPIC GRID -->
-        <div class="topics-grid">
-          <div
-            v-for="topic in filteredTopics"
-            :key="topic.id"
-            class="topic-card"
-            @click="navigateTo({ path: '/tutorial-detail', query: { topik: topic.slug } })"
-          >
-            <div class="topic-icon-wrap" :style="{ background: topic.bgColor }">
-              <span v-html="topic.svg"></span>
-            </div>
-            <div class="topic-body">
-              <div class="topic-top">
-                <h3 class="topic-title">{{ topic.title }}</h3>
-                <span v-if="topic.isNew" class="badge-new">Baru</span>
-              </div>
-              <p class="topic-desc">{{ topic.desc }}</p>
-              <div class="topic-footer">
-                <span class="topic-count">
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    width="12"
-                    height="12"
-                  >
-                    <path
-                      d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"
-                    />
-                    <polyline points="14 2 14 8 20 8" />
-                  </svg>
-                  {{ topic.count }} tutorial
-                </span>
-                <span class="topic-duration">
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    width="12"
-                    height="12"
-                  >
-                    <circle cx="12" cy="12" r="10" />
-                    <polyline points="12 6 12 12 16 14" />
-                  </svg>
-                  {{ topic.duration }}
-                </span>
-              </div>
-            </div>
-            <div class="topic-arrow">
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2.5"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                width="16"
-                height="16"
-              >
-                <polyline points="9 18 15 12 9 6" />
-              </svg>
-            </div>
-          </div>
-        </div>
-
-        <!-- EMPTY STATE -->
-        <div v-if="filteredTopics.length === 0" class="empty-state">
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="#d1d5db"
-            stroke-width="1.5"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            width="48"
-            height="48"
-          >
-            <circle cx="11" cy="11" r="8" />
-            <line x1="21" y1="21" x2="16.65" y2="16.65" />
-          </svg>
-          <p>
-            Topik "<strong>{{ searchQuery }}</strong
-            >" tidak ditemukan.
-          </p>
-        </div>
-
-        <!-- BANTUAN BANNER -->
-        <div class="help-banner">
-          <div class="help-icon">
+      <!-- HERO -->
+      <div class="hero-banner">
+        <div class="hero-left">
+          <div class="hero-icon">
             <svg
               viewBox="0 0 24 24"
               fill="none"
               stroke="#7ecec4"
-              stroke-width="2"
+              stroke-width="1.8"
               stroke-linecap="round"
               stroke-linejoin="round"
-              width="22"
-              height="22"
+              width="28"
+              height="28"
             >
-              <path
-                d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"
-              />
+              <circle cx="12" cy="12" r="10" />
+              <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+              <line x1="12" y1="17" x2="12.01" y2="17" />
             </svg>
           </div>
-          <div class="help-text">
-            <p class="help-title">Masih bingung?</p>
-            <p class="help-sub">
-              Hubungi tim support kami, siap membantu 24/7.
+          <div>
+            <h2 class="hero-title">Pusat Tutorial</h2>
+            <p class="hero-desc">
+              Pilih topik yang ingin kamu pelajari. Setiap topik berisi panduan
+              lengkap step-by-step.
             </p>
           </div>
-          <button class="btn-bantuan" @click="navigateTo('/bantuan')">
-            Hubungi Kami
-          </button>
         </div>
-      
+        <div class="hero-stats">
+          <div class="hero-stat">
+            <span class="hero-stat-num">{{ topics.length }}</span>
+            <span class="hero-stat-label">Topik</span>
+          </div>
+          <div class="hero-stat-divider"></div>
+          <div class="hero-stat">
+            <span class="hero-stat-num">{{ totalTutorials }}</span>
+            <span class="hero-stat-label">Tutorial</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- SEARCH -->
+      <div class="search-wrap">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="#9ca3af"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          width="16"
+          height="16"
+        >
+          <circle cx="11" cy="11" r="8" />
+          <line x1="21" y1="21" x2="16.65" y2="16.65" />
+        </svg>
+        <input
+          type="text"
+          class="search-input"
+          v-model="searchQuery"
+          placeholder="Cari topik tutorial..."
+        />
+        <button
+          v-if="searchQuery"
+          class="search-clear"
+          @click="searchQuery = ''"
+        >
+          ✕
+        </button>
+      </div>
+
+      <!-- TOPIC GRID -->
+      <div class="topics-grid">
+        <div
+          v-for="topic in filteredTopics"
+          :key="topic.id"
+          class="topic-card"
+          @click="
+            navigateTo({
+              path: '/tutorial-detail',
+              query: { topik: topic.slug },
+            })
+          "
+        >
+          <div class="topic-icon-wrap" :style="{ background: topic.bgColor }">
+            <span v-html="topic.svg"></span>
+          </div>
+          <div class="topic-body">
+            <div class="topic-top">
+              <h3 class="topic-title">{{ topic.title }}</h3>
+              <span v-if="topic.isNew" class="badge-new">Baru</span>
+            </div>
+            <p class="topic-desc">{{ topic.desc }}</p>
+            <div class="topic-footer">
+              <span class="topic-count">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  width="12"
+                  height="12"
+                >
+                  <path
+                    d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"
+                  />
+                  <polyline points="14 2 14 8 20 8" />
+                </svg>
+                {{ topic.count }} tutorial
+              </span>
+              <span class="topic-duration">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  width="12"
+                  height="12"
+                >
+                  <circle cx="12" cy="12" r="10" />
+                  <polyline points="12 6 12 12 16 14" />
+                </svg>
+                {{ topic.duration }}
+              </span>
+            </div>
+          </div>
+          <div class="topic-arrow">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              width="16"
+              height="16"
+            >
+              <polyline points="9 18 15 12 9 6" />
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- EMPTY STATE -->
+      <div v-if="filteredTopics.length === 0" class="empty-state">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="#d1d5db"
+          stroke-width="1.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          width="48"
+          height="48"
+        >
+          <circle cx="11" cy="11" r="8" />
+          <line x1="21" y1="21" x2="16.65" y2="16.65" />
+        </svg>
+        <p>
+          Topik "<strong>{{ searchQuery }}</strong
+          >" tidak ditemukan.
+        </p>
+      </div>
+
+      <!-- BANTUAN BANNER -->
+      <div class="help-banner">
+        <div class="help-icon">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="#7ecec4"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            width="22"
+            height="22"
+          >
+            <path
+              d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"
+            />
+          </svg>
+        </div>
+        <div class="help-text">
+          <p class="help-title">Masih bingung?</p>
+          <p class="help-sub">Hubungi tim support kami, siap membantu 24/7.</p>
+        </div>
+        <button class="btn-bantuan" @click="navigateTo('/bantuan')">
+          Hubungi Kami
+        </button>
+      </div>
     </div>
   </div>
 </template>
 
 <script setup>
-definePageMeta({ layout: "customer", title: "Tutorial", subtitle: "Panduan lengkap penggunaan aplikasi" });
+definePageMeta({
+  layout: "customer",
+  title: "Tutorial",
+  subtitle: "Panduan lengkap penggunaan aplikasi",
+});
 import { ref, computed } from "vue";
 import { useCustomerIdentity } from "~/composables/useCustomerIdentity";
 
@@ -215,7 +221,12 @@ const { user, logoutAndRedirect } = useCustomerIdentity();
 
 function getInitials(name) {
   if (!name) return "?";
-  return String(name).trim().split(/\s+/).slice(0, 2).map(w => w[0].toUpperCase()).join("");
+  return String(name)
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((w) => w[0].toUpperCase())
+    .join("");
 }
 
 const topics = ref([
@@ -625,5 +636,9 @@ const filteredTopics = computed(() => {
 }
 
 /* Jarak antar blok konten (dulu di .scroll-body) */
-.pg-body { display: flex; flex-direction: column; gap: 16px; }
+.pg-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
 </style>

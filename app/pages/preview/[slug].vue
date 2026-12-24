@@ -5,11 +5,26 @@
       <div class="plc">
         <div class="plc-logo-wrap">
           <svg class="plc-spin-ring" viewBox="0 0 100 100">
-            <circle cx="50" cy="50" r="44" fill="none" stroke="rgba(255,255,255,0.25)" stroke-width="5"/>
-            <circle cx="50" cy="50" r="44" fill="none" stroke="#fff" stroke-width="5"
-              stroke-linecap="round" stroke-dasharray="80 196"/>
+            <circle
+              cx="50"
+              cy="50"
+              r="44"
+              fill="none"
+              stroke="rgba(255,255,255,0.25)"
+              stroke-width="5"
+            />
+            <circle
+              cx="50"
+              cy="50"
+              r="44"
+              fill="none"
+              stroke="#fff"
+              stroke-width="5"
+              stroke-linecap="round"
+              stroke-dasharray="80 196"
+            />
           </svg>
-          <img src="/playmoment/logo-white.png" alt="PlayMoment" />
+          <img src="/Playmoment/logo-white.png" alt="PlayMoment" />
         </div>
       </div>
     </div>
@@ -22,14 +37,7 @@
 </template>
 
 <script setup>
-import {
-  computed,
-  onMounted,
-  onUnmounted,
-  ref,
-  watch,
-  nextTick,
-} from "vue";
+import { computed, onMounted, onUnmounted, ref, watch, nextTick } from "vue";
 import { useRoute } from "vue-router";
 import { useUndanganStore } from "@/stores/useUndanganStore";
 import { useAccountStore } from "@/stores/useAccountStore";
@@ -44,8 +52,9 @@ definePageMeta({ ssr: false });
 
 // Inline loading style — tampil segera saat HTML diterima browser, sebelum JS load
 useHead({
-  style: [{
-    innerHTML: `
+  style: [
+    {
+      innerHTML: `
       html, body { margin:0; padding:0; background:#7ecec4; }
       #preview-init-loading {
         position: fixed; inset: 0; z-index: 9999;
@@ -68,21 +77,26 @@ useHead({
         width: 58px; height: 58px; object-fit: contain; position: relative; z-index: 1;
       }
       @keyframes plc-spin { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }
-    `
-  }]
+    `,
+    },
+  ],
 });
 
 // ── OG / SEO Meta — reaktif dari store setelah hydration
 // judulPengaturan = metadata title (tidak terhubung ke cover tema)
 // thumbnailWa     = foto khusus WA preview (tidak terhubung ke fotoCouple)
-const siteUrl = useRuntimeConfig().public.siteUrl || "https://playmoment.id";
+const siteUrl = useRuntimeConfig().public.siteUrl || "https://Playmoment.id";
 const pageSlug = computed(() => route.params.slug || "");
-const ogTitle = computed(() =>
-  store.undangan.judulPengaturan || store.undangan.judul || "Undangan Digital - PlayMoment"
+const ogTitle = computed(
+  () =>
+    store.undangan.judulPengaturan ||
+    store.undangan.judul ||
+    "Undangan Digital - PlayMoment",
 );
-const ogDesc = computed(() =>
-  store.undangan.deskripsi ||
-  "Tanpa Mengurangi Rasa Hormat. Kami Bermaksud Mengundang Bapak/Ibu/Saudara/i Pada Acara Pernikahan Kami."
+const ogDesc = computed(
+  () =>
+    store.undangan.deskripsi ||
+    "Tanpa Mengurangi Rasa Hormat. Kami Bermaksud Mengundang Bapak/Ibu/Saudara/i Pada Acara Pernikahan Kami.",
 );
 const ogImage = computed(() => {
   if (store.undangan.thumbnailWa) return store.undangan.thumbnailWa;
@@ -191,7 +205,9 @@ function trackOpen(slug) {
   try {
     if (typeof window === "undefined" || window.self !== window.top) return;
     if (accountStore.currentUser) return;
-    const kode = String(route.query.k || "").trim().toLowerCase();
+    const kode = String(route.query.k || "")
+      .trim()
+      .toLowerCase();
     const key = `pm-open:${slug}:${kode}`;
     if (sessionStorage.getItem(key)) return;
     sessionStorage.setItem(key, "1");
@@ -219,7 +235,9 @@ onMounted(async () => {
   // Load undangan via server API (pakai service role, bypass RLS)
   let invitation = null;
   try {
-    invitation = await accountStore.loadPublicInvitationBySlug(String(publicSlug));
+    invitation = await accountStore.loadPublicInvitationBySlug(
+      String(publicSlug),
+    );
   } catch (e) {
     console.error("[preview] loadPublicInvitationBySlug error:", e);
   }
@@ -264,11 +282,11 @@ onMounted(async () => {
   }
 
   // ✅ Update warna loading background agar serasi dengan tema
-  const tombol = store.customColors?.tombol || '#7ecec4';
-  const el = document.getElementById('preview-init-loading');
+  const tombol = store.customColors?.tombol || "#7ecec4";
+  const el = document.getElementById("preview-init-loading");
   if (el) {
     el.style.background = tombol;
-    el.style.transition = 'background 0.3s ease';
+    el.style.transition = "background 0.3s ease";
   }
   document.documentElement.style.background = tombol;
   document.body.style.background = tombol;
@@ -289,6 +307,8 @@ watch(
 
 onUnmounted(() => {
   window.removeEventListener("storage", onStorageChange);
-  try { _bc?.close(); } catch (e) {}
+  try {
+    _bc?.close();
+  } catch (e) {}
 });
 </script>

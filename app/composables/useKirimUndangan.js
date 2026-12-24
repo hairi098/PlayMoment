@@ -37,7 +37,9 @@ export function useKirimUndangan() {
     list.forEach((t, i) => {
       if (!t || t.kode) return;
       let k;
-      do { k = randomKode(); } while (used.has(k));
+      do {
+        k = randomKode();
+      } while (used.has(k));
       used.add(k);
       list[i] = { ...t, kode: k };
     });
@@ -75,9 +77,7 @@ export function useKirimUndangan() {
 
   const templatePesan = computed({
     get() {
-      return (
-        store.undangan.templatePesanKirim?.trim() || DEFAULT_TEMPLATE
-      );
+      return store.undangan.templatePesanKirim?.trim() || DEFAULT_TEMPLATE;
     },
     set(val) {
       store.undangan.templatePesanKirim = val;
@@ -87,9 +87,9 @@ export function useKirimUndangan() {
   function linkForGuest(nama, kode) {
     const slug = publicSlug.value || "undangan";
     const label = String(nama || "").trim();
-    if (!label) return `https://playmoment.id/${slug}`;
+    if (!label) return `https://Playmoment.id/${slug}`;
     const k = kode ? `&k=${encodeURIComponent(kode)}` : "";
-    return `https://playmoment.id/${slug}?to=${encodeURIComponent(label)}${k}`;
+    return `https://Playmoment.id/${slug}?to=${encodeURIComponent(label)}${k}`;
   }
 
   const undanganLink = computed(() => linkForGuest(namaTamu.value));
@@ -116,8 +116,9 @@ export function useKirimUndangan() {
 
   const tamuBelum = computed(
     () =>
-      (store.daftarTamu || []).filter((t) => t.hadir === null || t.hadir === undefined)
-        .length,
+      (store.daftarTamu || []).filter(
+        (t) => t.hadir === null || t.hadir === undefined,
+      ).length,
   );
 
   const filteredTamu = computed(() => {
@@ -126,8 +127,7 @@ export function useKirimUndangan() {
       const q = searchTamu.value.toLowerCase();
       list = list.filter(
         (t) =>
-          t.nama.toLowerCase().includes(q) ||
-          (t.whatsapp || "").includes(q),
+          t.nama.toLowerCase().includes(q) || (t.whatsapp || "").includes(q),
       );
     }
     if (filterStatus.value === "belum_kirim") {
@@ -228,11 +228,14 @@ export function useKirimUndangan() {
   function salinLinkTamu(tamu) {
     // Copy pesan lengkap dengan nama tamu spesifik
     const pesan = buildMessageForGuest(tamu);
-    navigator.clipboard.writeText(pesan).then(() => {
-      showToast(`Pesan untuk "${tamu.nama}" disalin`);
-    }).catch(() => {
-      showToast("Gagal menyalin pesan");
-    });
+    navigator.clipboard
+      .writeText(pesan)
+      .then(() => {
+        showToast(`Pesan untuk "${tamu.nama}" disalin`);
+      })
+      .catch(() => {
+        showToast("Gagal menyalin pesan");
+      });
   }
 
   function closeTamuModal() {
@@ -288,7 +291,9 @@ export function useKirimUndangan() {
     ensureTamuList();
     if (editingTamuId.value) {
       // Mode edit — update record yang ada
-      const idx = store.daftarTamu.findIndex((t) => t.id === editingTamuId.value);
+      const idx = store.daftarTamu.findIndex(
+        (t) => t.id === editingTamuId.value,
+      );
       if (idx !== -1) {
         const updated = { ...store.daftarTamu[idx] };
         tamuFormFields.value.forEach((field) => {
@@ -440,7 +445,10 @@ export function useKirimUndangan() {
           wa = m[1].replace(/\D/g, "");
           line = line.replace(m[1], " ");
         }
-        const nama = line.replace(/[,;|\t:–-]+/g, " ").replace(/\s+/g, " ").trim();
+        const nama = line
+          .replace(/[,;|\t:–-]+/g, " ")
+          .replace(/\s+/g, " ")
+          .trim();
         if (nama) out.push({ nama, whatsapp: wa });
       });
     return out;
@@ -454,7 +462,9 @@ export function useKirimUndangan() {
     }
     ensureTamuList();
     const key = (n, w) => `${String(n).toLowerCase()}|${w}`;
-    const seen = new Set(store.daftarTamu.map((t) => key(t.nama, t.whatsapp || "")));
+    const seen = new Set(
+      store.daftarTamu.map((t) => key(t.nama, t.whatsapp || "")),
+    );
     let added = 0;
     let skipped = 0;
     items.forEach((it, idx) => {
@@ -464,10 +474,20 @@ export function useKirimUndangan() {
         return;
       }
       seen.add(k);
-      store.daftarTamu.push({ id: Date.now() + idx, nama: it.nama, whatsapp: it.whatsapp, hadir: null, jumlah: null });
+      store.daftarTamu.push({
+        id: Date.now() + idx,
+        nama: it.nama,
+        whatsapp: it.whatsapp,
+        hadir: null,
+        jumlah: null,
+      });
       added++;
     });
-    showToast(skipped ? `${added} tamu ditambahkan, ${skipped} duplikat dilewati` : `${added} tamu ditambahkan`);
+    showToast(
+      skipped
+        ? `${added} tamu ditambahkan, ${skipped} duplikat dilewati`
+        : `${added} tamu ditambahkan`,
+    );
     return { added, skipped };
   }
 
@@ -479,12 +499,32 @@ export function useKirimUndangan() {
       return;
     }
     const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-    const rows = [["Nama", "WhatsApp", "Status RSVP", "Jumlah Hadir", "Pesan Terkirim", "Kode", "Link Personal"]];
+    const rows = [
+      [
+        "Nama",
+        "WhatsApp",
+        "Status RSVP",
+        "Jumlah Hadir",
+        "Pesan Terkirim",
+        "Kode",
+        "Link Personal",
+      ],
+    ];
     list.forEach((t) =>
-      rows.push([t.nama, t.whatsapp || "", statusLabel(t), t.jumlah || "", t.terkirim ? "Ya" : "Belum", t.kode || "", linkForGuest(t.nama, t.kode)]),
+      rows.push([
+        t.nama,
+        t.whatsapp || "",
+        statusLabel(t),
+        t.jumlah || "",
+        t.terkirim ? "Ya" : "Belum",
+        t.kode || "",
+        linkForGuest(t.nama, t.kode),
+      ]),
     );
     const csv = "\uFEFF" + rows.map((r) => r.map(esc).join(",")).join("\r\n");
-    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    const url = URL.createObjectURL(
+      new Blob([csv], { type: "text/csv;charset=utf-8" }),
+    );
     const a = document.createElement("a");
     a.href = url;
     a.download = `daftar-tamu-${publicSlug.value || "undangan"}.csv`;
@@ -528,46 +568,64 @@ export function useKirimUndangan() {
 
     if (isXlsx) {
       // Baca file Excel dengan SheetJS
-      import("xlsx").then(({ read, utils }) => {
-        const reader = new FileReader();
-        reader.onload = (ev) => {
-          try {
-            const data = new Uint8Array(ev.target.result);
-            const workbook = read(data, { type: "array" });
-            const sheet = workbook.Sheets[workbook.SheetNames[0]];
-            // Konversi ke array of objects
-            const rows = utils.sheet_to_json(sheet, { defval: "" });
-            if (!rows.length) { showToast("File kosong"); return; }
-            ensureTamuList();
-            let added = 0;
-            rows.forEach((row, idx) => {
-              // Coba berbagai nama kolom: nama/Nama/NAME, whatsapp/no/No/phone
-              const nama = String(
-                row.nama || row.Nama || row.NAMA || row.name || row.Name || ""
-              ).trim();
-              // Skip kalau nama adalah header itu sendiri
-              if (!nama || /^(nama|name)$/i.test(nama)) return;
-              const wa = String(
-                row.whatsapp || row.Whatsapp || row.WhatsApp || row.no || row.No ||
-                row.phone || row.Phone || row.nomor || row.Nomor || ""
-              ).replace(/\D/g, "");
-              store.daftarTamu.push({
-                id: Date.now() + idx,
-                nama,
-                whatsapp: wa,
-                hadir: null,
-                jumlah: null,
+      import("xlsx")
+        .then(({ read, utils }) => {
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            try {
+              const data = new Uint8Array(ev.target.result);
+              const workbook = read(data, { type: "array" });
+              const sheet = workbook.Sheets[workbook.SheetNames[0]];
+              // Konversi ke array of objects
+              const rows = utils.sheet_to_json(sheet, { defval: "" });
+              if (!rows.length) {
+                showToast("File kosong");
+                return;
+              }
+              ensureTamuList();
+              let added = 0;
+              rows.forEach((row, idx) => {
+                // Coba berbagai nama kolom: nama/Nama/NAME, whatsapp/no/No/phone
+                const nama = String(
+                  row.nama ||
+                    row.Nama ||
+                    row.NAMA ||
+                    row.name ||
+                    row.Name ||
+                    "",
+                ).trim();
+                // Skip kalau nama adalah header itu sendiri
+                if (!nama || /^(nama|name)$/i.test(nama)) return;
+                const wa = String(
+                  row.whatsapp ||
+                    row.Whatsapp ||
+                    row.WhatsApp ||
+                    row.no ||
+                    row.No ||
+                    row.phone ||
+                    row.Phone ||
+                    row.nomor ||
+                    row.Nomor ||
+                    "",
+                ).replace(/\D/g, "");
+                store.daftarTamu.push({
+                  id: Date.now() + idx,
+                  nama,
+                  whatsapp: wa,
+                  hadir: null,
+                  jumlah: null,
+                });
+                added++;
               });
-              added++;
-            });
-            showToast(`${added} tamu diimpor dari Excel`);
-          } catch (err) {
-            showToast("Gagal membaca file Excel");
-            console.error(err);
-          }
-        };
-        reader.readAsArrayBuffer(file);
-      }).catch(() => showToast("Gagal memuat library Excel"));
+              showToast(`${added} tamu diimpor dari Excel`);
+            } catch (err) {
+              showToast("Gagal membaca file Excel");
+              console.error(err);
+            }
+          };
+          reader.readAsArrayBuffer(file);
+        })
+        .catch(() => showToast("Gagal memuat library Excel"));
       return;
     }
 
@@ -575,14 +633,26 @@ export function useKirimUndangan() {
     const reader = new FileReader();
     reader.onload = (ev) => {
       const text = String(ev.target?.result || "");
-      const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-      if (!lines.length) { showToast("File kosong"); return; }
+      const lines = text
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter(Boolean);
+      if (!lines.length) {
+        showToast("File kosong");
+        return;
+      }
 
       ensureTamuList();
       let added = 0;
       // Skip header row — deteksi kalau baris pertama adalah header (tidak ada angka di kolom kedua)
-      const firstParts = lines[0].split(/[,;\t]/).map((p) => p.trim().toLowerCase());
-      const isHeader = firstParts[0] === "nama" || firstParts[0] === "name" || firstParts[0] === "no" || firstParts[0] === "no.";
+      const firstParts = lines[0]
+        .split(/[,;\t]/)
+        .map((p) => p.trim().toLowerCase());
+      const isHeader =
+        firstParts[0] === "nama" ||
+        firstParts[0] === "name" ||
+        firstParts[0] === "no" ||
+        firstParts[0] === "no.";
       const startIdx = isHeader ? 1 : 0;
       lines.slice(startIdx).forEach((line, idx) => {
         const parts = line.split(/[,;\t]/).map((p) => p.trim());

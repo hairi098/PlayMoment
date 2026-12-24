@@ -169,7 +169,6 @@ const handleDaftar = () => {
   alert("Selamat datang! Segera daftar gratis.");
 };
 
-
 const mainFeatures = [
   {
     title: "Pilih Tema Cantik",
@@ -427,7 +426,9 @@ const bonusFeatures = [
 }
 .btn-primary-hero:hover {
   background: #7ecec4;
-  transform: translateY(-2px); filter: brightness(0.94); }
+  transform: translateY(-2px);
+  filter: brightness(0.94);
+}
 
 .btn-outline-hero {
   display: inline-flex;
@@ -805,7 +806,9 @@ const bonusFeatures = [
 }
 .btn-cta-white:hover {
   background: #7ecec4;
-  transform: translateY(-2px); filter: brightness(0.94); }
+  transform: translateY(-2px);
+  filter: brightness(0.94);
+}
 
 .btn-cta-outline {
   display: inline-flex;

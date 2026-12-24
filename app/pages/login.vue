@@ -4,12 +4,12 @@
     <div class="auth-header">
       <span class="header-logo">
         <img
-          src="/playmoment/logo-teal.png"
+          src="/Playmoment/logo-teal.png"
           alt="PlayMoment Logo"
           class="logo-img"
         />
         <span class="logo-text">
-          <span class="logo-play">Play</span
+          <span class="logo-Play">Play</span
           ><span class="logo-moment">Moment</span>
         </span>
       </span>
@@ -307,7 +307,7 @@ const handleLogin = async () => {
   height: 24px;
   width: auto;
 }
-.logo-play {
+.logo-Play {
   color: #1a2e45;
 }
 .logo-moment {

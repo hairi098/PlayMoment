@@ -14,7 +14,19 @@
           :aria-expanded="drawerOpen"
           @click.stop="drawerOpen = true"
         >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" width="22" height="22"><line x1="4" y1="7" x2="20" y2="7" /><line x1="4" y1="12" x2="20" y2="12" /><line x1="4" y1="17" x2="14" y2="17" /></svg>
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.2"
+            stroke-linecap="round"
+            width="22"
+            height="22"
+          >
+            <line x1="4" y1="7" x2="20" y2="7" />
+            <line x1="4" y1="12" x2="20" y2="12" />
+            <line x1="4" y1="17" x2="14" y2="17" />
+          </svg>
         </button>
 
         <div class="pm-heading">
@@ -42,10 +54,21 @@
                 <p class="pm-dd-name">{{ user.name }}</p>
                 <p class="pm-dd-email">{{ user.email }}</p>
               </div>
-              <NuxtLink to="/pengaturan" class="pm-dd-item" role="menuitem">Pengaturan akun</NuxtLink>
-              <NuxtLink to="/tutorial" class="pm-dd-item" role="menuitem">Tutorial</NuxtLink>
-              <NuxtLink to="/bantuan" class="pm-dd-item" role="menuitem">Bantuan</NuxtLink>
-              <button type="button" class="pm-dd-item pm-dd-logout" role="menuitem" @click="logoutAndRedirect('/login')">
+              <NuxtLink to="/pengaturan" class="pm-dd-item" role="menuitem"
+                >Pengaturan akun</NuxtLink
+              >
+              <NuxtLink to="/tutorial" class="pm-dd-item" role="menuitem"
+                >Tutorial</NuxtLink
+              >
+              <NuxtLink to="/bantuan" class="pm-dd-item" role="menuitem"
+                >Bantuan</NuxtLink
+              >
+              <button
+                type="button"
+                class="pm-dd-item pm-dd-logout"
+                role="menuitem"
+                @click="logoutAndRedirect('/login')"
+              >
                 Keluar
               </button>
             </div>
@@ -63,7 +86,13 @@
     <!-- Drawer mobile -->
     <Transition name="pm-drawer">
       <div v-if="drawerOpen" class="pm-overlay" @click="drawerOpen = false">
-        <div class="pm-drawer" role="dialog" aria-modal="true" aria-label="Menu" @click.stop>
+        <div
+          class="pm-drawer"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Menu"
+          @click.stop
+        >
           <DashboardSidebar :user="user" @navigate="drawerOpen = false" />
         </div>
       </div>
@@ -89,7 +118,12 @@ const subtitle = computed(() => route.meta.subtitle || "");
 const initials = computed(() => {
   const n = user.value?.name;
   if (!n) return "?";
-  return String(n).trim().split(/\s+/).slice(0, 2).map((w) => w[0].toUpperCase()).join("");
+  return String(n)
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((w) => w[0].toUpperCase())
+    .join("");
 });
 const paketLabel = computed(() => {
   const p = getPaketByAdminName(user.value?.paket);
@@ -101,10 +135,13 @@ const dropdownOpen = ref(false);
 const avatarWrap = ref(null);
 
 // Tutup drawer/dropdown saat pindah halaman
-watch(() => route.fullPath, () => {
-  drawerOpen.value = false;
-  dropdownOpen.value = false;
-});
+watch(
+  () => route.fullPath,
+  () => {
+    drawerOpen.value = false;
+    dropdownOpen.value = false;
+  },
+);
 
 // Kunci scroll body saat drawer terbuka
 watch(drawerOpen, (open) => {
@@ -112,7 +149,11 @@ watch(drawerOpen, (open) => {
 });
 
 const onDocClick = (e) => {
-  if (dropdownOpen.value && avatarWrap.value && !avatarWrap.value.contains(e.target)) {
+  if (
+    dropdownOpen.value &&
+    avatarWrap.value &&
+    !avatarWrap.value.contains(e.target)
+  ) {
     dropdownOpen.value = false;
   }
 };
@@ -283,7 +324,9 @@ onUnmounted(() => {
 }
 .pm-pop-enter-active,
 .pm-pop-leave-active {
-  transition: opacity 0.14s, transform 0.14s;
+  transition:
+    opacity 0.14s,
+    transform 0.14s;
 }
 .pm-pop-enter-from,
 .pm-pop-leave-to {
@@ -333,14 +376,28 @@ onUnmounted(() => {
 
 /* ---------- Responsif ---------- */
 @media (min-width: 640px) {
-  .pm-content { padding: 24px 24px calc(100px + env(safe-area-inset-bottom, 0px)); }
-  .pm-title { font-size: 20px; }
+  .pm-content {
+    padding: 24px 24px calc(100px + env(safe-area-inset-bottom, 0px));
+  }
+  .pm-title {
+    font-size: 20px;
+  }
 }
 @media (min-width: 1024px) {
-  .pm-sidebar-slot { display: block; }
-  .pm-menu-btn { display: none; }
-  .pm-bottom-nav { display: none !important; }
-  .pm-subtitle { display: block; }
-  .pm-content { padding: 32px 32px 48px; }
+  .pm-sidebar-slot {
+    display: block;
+  }
+  .pm-menu-btn {
+    display: none;
+  }
+  .pm-bottom-nav {
+    display: none !important;
+  }
+  .pm-subtitle {
+    display: block;
+  }
+  .pm-content {
+    padding: 32px 32px 48px;
+  }
 }
 </style>

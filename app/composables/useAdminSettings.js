@@ -9,7 +9,14 @@ const KEY = "admin-settings";
 const LOG_KEY = "admin-activity-log";
 const MAX_LOG = 40;
 
-export const AVATAR_COLORS = ["#7ecec4", "#f6ad55", "#b794f4", "#68d391", "#fc8181", "#4299e1"];
+export const AVATAR_COLORS = [
+  "#7ecec4",
+  "#f6ad55",
+  "#b794f4",
+  "#68d391",
+  "#fc8181",
+  "#4299e1",
+];
 export const POLL_OPTIONS = [
   { v: 30, l: "30 detik" },
   { v: 60, l: "1 menit" },
@@ -92,7 +99,8 @@ function ensureLoaded() {
     listening = true;
     // Sinkron antar tab: ubah di satu tab, tab admin lain ikut berubah
     window.addEventListener("storage", (e) => {
-      if (e.key === KEY) settings.value = mergeKnown(defaultSettings(), readJson(KEY));
+      if (e.key === KEY)
+        settings.value = mergeKnown(defaultSettings(), readJson(KEY));
       else if (e.key === LOG_KEY) log.value = readLog();
     });
   }
@@ -121,7 +129,16 @@ function resetAll() {
 }
 
 function exportJson() {
-  return JSON.stringify({ app: "playmoment-admin", v: 2, exportedAt: new Date().toISOString(), settings: settings.value }, null, 2);
+  return JSON.stringify(
+    {
+      app: "Playmoment-admin",
+      v: 2,
+      exportedAt: new Date().toISOString(),
+      settings: settings.value,
+    },
+    null,
+    2,
+  );
 }
 
 function importJson(text) {
@@ -131,23 +148,44 @@ function importJson(text) {
   } catch {
     return { ok: false, message: "File bukan JSON yang valid." };
   }
-  const src = data?.app === "playmoment-admin" ? data.settings : null;
-  if (!isObj(src)) return { ok: false, message: "File ini bukan cadangan pengaturan admin." };
+  const src = data?.app === "Playmoment-admin" ? data.settings : null;
+  if (!isObj(src))
+    return { ok: false, message: "File ini bukan cadangan pengaturan admin." };
   settings.value = mergeKnown(defaultSettings(), src);
-  return persist() ? { ok: true } : { ok: false, message: "Browser menolak menyimpan data." };
+  return persist()
+    ? { ok: true }
+    : { ok: false, message: "Browser menolak menyimpan data." };
 }
 
 function addLog(area, msg) {
-  log.value = [{ t: new Date().toISOString(), a: area, m: msg }, ...log.value].slice(0, MAX_LOG);
-  try { localStorage.setItem(LOG_KEY, JSON.stringify(log.value)); } catch { /* abaikan */ }
+  log.value = [
+    { t: new Date().toISOString(), a: area, m: msg },
+    ...log.value,
+  ].slice(0, MAX_LOG);
+  try {
+    localStorage.setItem(LOG_KEY, JSON.stringify(log.value));
+  } catch {
+    /* abaikan */
+  }
 }
 function clearLog() {
   log.value = [];
-  try { localStorage.removeItem(LOG_KEY); } catch { /* abaikan */ }
+  try {
+    localStorage.removeItem(LOG_KEY);
+  } catch {
+    /* abaikan */
+  }
 }
 
 function storageBytes() {
-  try { return (localStorage.getItem(KEY) || "").length + (localStorage.getItem(LOG_KEY) || "").length; } catch { return 0; }
+  try {
+    return (
+      (localStorage.getItem(KEY) || "").length +
+      (localStorage.getItem(LOG_KEY) || "").length
+    );
+  } catch {
+    return 0;
+  }
 }
 
 // ── Notifikasi admin ──
@@ -158,14 +196,19 @@ export function adminBeep() {
     const ctx = new C();
     const o = ctx.createOscillator();
     const g = ctx.createGain();
-    o.type = "sine"; o.frequency.value = 880;
+    o.type = "sine";
+    o.frequency.value = 880;
     g.gain.setValueAtTime(0.0001, ctx.currentTime);
     g.gain.exponentialRampToValueAtTime(0.2, ctx.currentTime + 0.02);
     g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.35);
-    o.connect(g); g.connect(ctx.destination);
-    o.start(); o.stop(ctx.currentTime + 0.36);
+    o.connect(g);
+    g.connect(ctx.destination);
+    o.start();
+    o.stop(ctx.currentTime + 0.36);
     o.onended = () => ctx.close();
-  } catch { /* abaikan */ }
+  } catch {
+    /* abaikan */
+  }
 }
 
 const desktopSupported = () => import.meta.client && "Notification" in window;
@@ -174,7 +217,11 @@ async function requestDesktop() {
   if (!desktopSupported()) return false;
   if (Notification.permission === "granted") return true;
   if (Notification.permission === "denied") return false;
-  try { return (await Notification.requestPermission()) === "granted"; } catch { return false; }
+  try {
+    return (await Notification.requestPermission()) === "granted";
+  } catch {
+    return false;
+  }
 }
 
 /** Toast di dalam aplikasi + suara + notifikasi browser — sesuai pilihan di Pengaturan → Notifikasi. */
@@ -182,16 +229,41 @@ function adminNotify(title, desc) {
   useNotify().info(title, { description: desc });
   const n = settings.value.notif;
   if (n.suara) adminBeep();
-  if (n.desktop && desktopSupported() && Notification.permission === "granted" && document.hidden) {
-    try { new Notification(title, { body: desc || "PlayMoment Admin", icon: "/playmoment/logo-white.png" }); } catch { /* abaikan */ }
+  if (
+    n.desktop &&
+    desktopSupported() &&
+    Notification.permission === "granted" &&
+    document.hidden
+  ) {
+    try {
+      new Notification(title, {
+        body: desc || "PlayMoment Admin",
+        icon: "/Playmoment/logo-white.png",
+      });
+    } catch {
+      /* abaikan */
+    }
   }
 }
 
 export function useAdminSettings() {
   return {
-    settings, log, ensureLoaded, update, resetAll, exportJson, importJson,
-    addLog, clearLog, storageBytes, requestDesktop, desktopSupported, adminNotify,
-    AVATAR_COLORS, POLL_OPTIONS, IDLE_OPTIONS,
+    settings,
+    log,
+    ensureLoaded,
+    update,
+    resetAll,
+    exportJson,
+    importJson,
+    addLog,
+    clearLog,
+    storageBytes,
+    requestDesktop,
+    desktopSupported,
+    adminNotify,
+    AVATAR_COLORS,
+    POLL_OPTIONS,
+    IDLE_OPTIONS,
   };
 }
 
@@ -200,8 +272,17 @@ export function useAdminIdle(onTimeout) {
   let last = Date.now();
   let warned = false;
   let timer = null;
-  const events = ["pointerdown", "pointermove", "keydown", "scroll", "touchstart"];
-  const bump = () => { last = Date.now(); warned = false; };
+  const events = [
+    "pointerdown",
+    "pointermove",
+    "keydown",
+    "scroll",
+    "touchstart",
+  ];
+  const bump = () => {
+    last = Date.now();
+    warned = false;
+  };
   const tick = () => {
     const m = settings.value.sistem.idleMenit;
     if (!m) return;
@@ -213,7 +294,9 @@ export function useAdminIdle(onTimeout) {
       onTimeout();
     } else if (!warned && limit - idle <= 60000) {
       warned = true;
-      useNotify().warning("Logout otomatis dalam 1 menit", { description: "Gerakkan mouse atau ketuk layar untuk tetap masuk." });
+      useNotify().warning("Logout otomatis dalam 1 menit", {
+        description: "Gerakkan mouse atau ketuk layar untuk tetap masuk.",
+      });
     }
   };
   onMounted(() => {

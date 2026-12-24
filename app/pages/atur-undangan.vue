@@ -4,12 +4,12 @@
     <div class="auth-header">
       <span class="header-logo">
         <img
-          src="/playmoment/logo-teal.png"
+          src="/Playmoment/logo-teal.png"
           alt="PlayMoment Logo"
           class="logo-img"
         />
         <span class="logo-text">
-          <span class="logo-play">Play</span
+          <span class="logo-Play">Play</span
           ><span class="logo-moment">Moment</span>
         </span>
       </span>
@@ -18,7 +18,17 @@
     <!-- Credit tidak cukup -->
     <div v-if="noCredit" class="auth-body no-credit">
       <div class="nc-icon">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <svg
+          width="22"
+          height="22"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
           <circle cx="12" cy="12" r="10" />
           <line x1="12" y1="8" x2="12" y2="12" />
           <line x1="12" y1="16" x2="12.01" y2="16" />
@@ -30,8 +40,14 @@
       </p>
 
       <dl class="nc-detail">
-        <div><dt>Dibutuhkan</dt><dd>{{ quota.cost }} credit</dd></div>
-        <div><dt>Saldo kamu</dt><dd>{{ quota.credits }} credit</dd></div>
+        <div>
+          <dt>Dibutuhkan</dt>
+          <dd>{{ quota.cost }} credit</dd>
+        </div>
+        <div>
+          <dt>Saldo kamu</dt>
+          <dd>{{ quota.credits }} credit</dd>
+        </div>
       </dl>
 
       <a
@@ -101,7 +117,7 @@
           class="link-input-wrap"
           :class="{ error: linkError, success: linkSuccess }"
         >
-          <span class="link-prefix">playmoment.id/</span>
+          <span class="link-prefix">Playmoment.id/</span>
           <input
             id="link"
             v-model="form.link"
@@ -186,7 +202,11 @@
 
 <script setup>
 import { ref, computed } from "vue";
-import { getThemeSlugByName, getThemeLabel, themeConfig } from "~/config/themes";
+import {
+  getThemeSlugByName,
+  getThemeLabel,
+  themeConfig,
+} from "~/config/themes";
 import { PAKET_CATALOG, resolvePaketEntry } from "~/config/paket";
 import { createEditorId } from "~/utils/invitation-id";
 import { useAccountStore } from "~/stores/useAccountStore";
@@ -289,7 +309,7 @@ const handleNext = async () => {
     const created = await accountStore.addInvitation({
       editorId,
       slug: publicSlug,
-      link: `playmoment.id/${publicSlug}`,
+      link: `Playmoment.id/${publicSlug}`,
       tema: temaSlug || selectedTema.value, // simpan kunci tema ("tema-2"), bukan slug URL
       status: "draft",
       customerId: currentCustomer.value?.id,
@@ -316,7 +336,9 @@ const handleNext = async () => {
     // Navigasi setelah data tersimpan — loading tetap di halaman editor
     router.push({
       path: `/edit-undangan/${editorId}`,
-      query: temaSlug ? { tema: themeConfig[temaSlug]?.urlSlug ?? temaSlug } : {},
+      query: temaSlug
+        ? { tema: themeConfig[temaSlug]?.urlSlug ?? temaSlug }
+        : {},
     });
   } catch (err) {
     console.error("Gagal simpan undangan:", err);
@@ -365,7 +387,7 @@ const handleNext = async () => {
   height: 24px;
   width: auto;
 }
-.logo-play {
+.logo-Play {
   color: #1a2e45;
 }
 .logo-moment {
@@ -400,8 +422,18 @@ const handleNext = async () => {
   background: #f1f5f9;
   color: #475569;
 }
-.nc-title { font-size: 20px; font-weight: 700; color: #1a2e45; margin: 0 0 6px; }
-.nc-text { font-size: 14px; line-height: 1.6; color: #64748b; margin: 0 0 24px; }
+.nc-title {
+  font-size: 20px;
+  font-weight: 700;
+  color: #1a2e45;
+  margin: 0 0 6px;
+}
+.nc-text {
+  font-size: 14px;
+  line-height: 1.6;
+  color: #64748b;
+  margin: 0 0 24px;
+}
 .nc-detail {
   margin: 0 0 24px;
   border: 1px solid #e2e8f0;
@@ -414,9 +446,17 @@ const handleNext = async () => {
   padding: 12px 16px;
   font-size: 14px;
 }
-.nc-detail > div + div { border-top: 1px solid #e2e8f0; }
-.nc-detail dt { color: #64748b; }
-.nc-detail dd { margin: 0; font-weight: 600; color: #1a2e45; }
+.nc-detail > div + div {
+  border-top: 1px solid #e2e8f0;
+}
+.nc-detail dt {
+  color: #64748b;
+}
+.nc-detail dd {
+  margin: 0;
+  font-weight: 600;
+  color: #1a2e45;
+}
 .nc-btn {
   display: block;
   padding: 12px;
@@ -427,12 +467,31 @@ const handleNext = async () => {
   text-decoration: none;
   cursor: pointer;
 }
-.nc-btn.primary { background: #7ecec4; color: #1a2e45; }
-.nc-btn.primary:hover { background: #7ecec4; filter: brightness(0.94); }
-.nc-btn.outline { border: 1px solid #cbd5e1; color: #1a2e45; background: #fff; }
-.nc-btn.outline:hover { background: #f8fafc; }
-.nc-back { font-size: 13px; color: #64748b; text-decoration: none; margin-top: 6px; }
-.nc-back:hover { color: #1a2e45; }
+.nc-btn.primary {
+  background: #7ecec4;
+  color: #1a2e45;
+}
+.nc-btn.primary:hover {
+  background: #7ecec4;
+  filter: brightness(0.94);
+}
+.nc-btn.outline {
+  border: 1px solid #cbd5e1;
+  color: #1a2e45;
+  background: #fff;
+}
+.nc-btn.outline:hover {
+  background: #f8fafc;
+}
+.nc-back {
+  font-size: 13px;
+  color: #64748b;
+  text-decoration: none;
+  margin-top: 6px;
+}
+.nc-back:hover {
+  color: #1a2e45;
+}
 
 .auth-title {
   font-size: 24px;

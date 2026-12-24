@@ -1,4 +1,5 @@
 <script setup>
+import CanvasMenu from "~/components/editor/CanvasMenu.vue";
 // components/editor/PageEditor.vue
 // Editor "tipe halaman" (Tema 2): daftar halaman (drag, toggle, Edit) → toolbar + kanvas.
 // Klik elemen di kanvas → modal edit. Semua foto WAJIB dipilih dari Media (MediaPicker).
@@ -7,7 +8,9 @@ import FontField from "~/components/editor/FontField.vue";
 import TextEffectField from "~/components/editor/TextEffectField.vue";
 import TextToolSheet from "~/components/editor/TextToolSheet.vue";
 import AnimPicker from "~/components/editor/AnimPicker.vue";
+import { usePageHistory } from "~/composables/usePageHistory";
 import EditToolBar from "~/components/editor/EditToolBar.vue";
+import ElementFloatBar from "~/components/editor/ElementFloatBar.vue";
 import ColorSwatches from "~/components/editor/ColorSwatches.vue";
 // warna tombol yang umum dipakai di undangan
 const BTN_SWATCHES = ["#96483e", "#b76b78", "#c9a24d", "#d4a373", "#2f6f5e", "#1e3a5f", "#3d2b1f", "#000000", "#ffffff", "#f5e6d3"];
@@ -21,7 +24,7 @@ import ButtonTargetField from "~/components/editor/ButtonTargetField.vue";
 import ElementHandles from "~/components/editor/ElementHandles.vue";
 import { useSheetTop } from "~/composables/useSheetTop";
 import { ref, reactive, computed, watch, onMounted, onBeforeUnmount, nextTick } from "vue";
-import { useElementSize } from "@vueuse/core";
+import { useElementSize, useWindowSize } from "@vueuse/core";
 import { usePageEditor } from "~/composables/usePageEditor";
 import { useUndanganStore } from "~/stores/useUndanganStore";
 import PageStage from "~/components/themes/PageStage.vue";
@@ -47,7 +50,7 @@ useHead({ link: [{ rel: "stylesheet", href: PAGE_FONT_URL }, ...(ANIMATE_CSS_URL
 // Mode user (default): tema bawaan, user hanya mengganti DATA (teks yang terikat data, foto, link tombol).
 // Mode desainer (designer=true): kontrol lengkap untuk membuat/mengubah tema (tambah elemen, dekorasi, panel, animasi).
 const props = defineProps({ designer: { type: Boolean, default: false } });
-const emit = defineEmits(["musik", "persist"]); // minta induk (halaman editor) membuka pilihan Music
+const emit = defineEmits(["musik", "persist", "tutorial"]); // minta induk (halaman editor) membuka pilihan Music
 const store = useUndanganStore();
 
 // Fitur admin: edit halaman lewat kode HTML. Tombol & modal hanya muncul untuk role admin.
@@ -74,8 +77,11 @@ const {
   addElement, addImage, addButton, addInstagram, addRsvp, addCountdown, addGiftCard, addBox, addGallery, addMap, addLayer, updateElement, removeElement, moveElement
 } = usePageEditor();
 
+const listOpen = ref(false); // daftar halaman di HP/tablet
+
 // Tutorial interaktif meminta panel halaman pertama dibuka supaya objek yang dijelaskan terlihat
 function onTourEvent(e) {
+  listOpen.value = true;
   if (e.detail === "open-first-page" && pages.value[0] && !openId.value) openId.value = pages.value[0].id;
 }
 onMounted(() => {
@@ -89,21 +95,66 @@ onBeforeUnmount(() => window.removeEventListener("pm-tour", onTourEvent));
 const openId = ref(null);
 const current = computed(() => pages.value.findIndex((p) => p.id === openId.value));
 const page = computed(() => pages.value[current.value]);
+// Galeri yang punya `bind` (asalnya foto opening / mempelai): foto pertama & data undangan saling mengikuti.
+const synced = new Map();
+watch(
+  () => pages.value.flatMap((p) => p.elements || []).filter((e) => e.type === "gallery" && e.bind)
+    .map((e) => [e, String(e.photos?.[0] ?? ""), String(store.undangan[e.bind] ?? "")]),
+  (rows) => {
+    for (const [el, photo, data] of rows) {
+      const last = synced.get(el.id);
+      let next = data || photo;
+      if (last !== undefined) next = photo !== last ? photo : data;
+      synced.set(el.id, next);
+      if (photo !== next) el.photos = [next, ...(el.photos || []).slice(1)];
+      if (data !== next) store.undangan[el.bind] = next;
+    }
+  },
+  { immediate: true },
+);
 watch(() => pages.value.length, () => {
   if (openId.value && current.value < 0) openId.value = pages.value[0]?.id ?? null;
 });
 // Buka halaman lain → panel halaman sebelumnya menutup (layout bergeser), jadi layar langsung digulir ke halaman yang baru dibuka
+const sheetOf = (id) => rootRef.value?.querySelector(`.pe-sheet[data-page="${id}"]`);
 function scrollToPage(id) {
-  nextTick(() => requestAnimationFrame(() => {
-    const i = pages.value.findIndex((p) => p.id === id);
-    rootRef.value?.querySelectorAll(".pe-item")[i]?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }));
+  nextTick(() => requestAnimationFrame(() => sheetOf(id)?.scrollIntoView({ behavior: "smooth", block: "start" })));
 }
-const toggleOpen = (id) => {
-  const opening = openId.value !== id;
-  openId.value = opening ? id : null;
-  if (opening) scrollToPage(id);
-};
+// Pindah halaman aktif. Panel edit ditutup dulu supaya perubahannya tidak masuk ke halaman lain.
+async function activate(id) {
+  if (openId.value === id) return true;
+  if (arrange.value) {
+    if (compactMq.value) return false; // HP/tablet: sedang mengatur galeri, tetap di halaman ini
+    arrange.value = null; selectedId.value = ""; emit("persist"); // desktop: klik elemen lain = selesai dengan galeri
+  }
+  if (deskInline.value) endDeskInline();
+  if (modalOpen.value) { modalOpen.value = false; await nextTick(); }
+  openId.value = id;
+  return true;
+}
+const toggleOpen = async (id) => { if (await activate(id)) { listOpen.value = false; scrollToPage(id); } };
+function onSheetClick(id, e) { if (id === openId.value) onAreaClick(e); else activate(id); }
+// ketuk foto galeri di halaman yang belum aktif → aktifkan dulu (sama seperti elemen lain), jangan diabaikan
+async function slotOn(pageId, ev) {
+  if (!(await activate(pageId))) return;
+  await nextTick();
+  onSlot(ev);
+}
+async function pickOn(pageId, id, part) {
+  if (!(await activate(pageId))) return;
+  await nextTick();
+  onPick(id, part);
+}
+const idxOf = (id) => pages.value.findIndex((p) => p.id === id);
+async function sideDo(id, fn) { if (await activate(id)) { await nextTick(); fn(); } }
+function sideMove(id, dir) {
+  const from = idxOf(id), to = from + dir;
+  if (to < 0 || to >= pages.value.length) return;
+  reorderPage(from, to);
+  scrollToPage(id);
+}
+// Kejadian lain dari panggung hanya berlaku untuk halaman aktif
+const onSheet = (pageId, fn, ev) => { if (pageId === openId.value) fn(ev); };
 
 // ── kanvas: sejajar baris halaman, tinggi mengikuti isi (minimal ukuran mobile default) ──
 const rootRef = ref(null);
@@ -111,7 +162,43 @@ const { width: rootW } = useElementSize(rootRef);
 const SIDE = 12;
 const MAX_STAGE_W = 480; // sama dengan tampilan tamu: di layar lebar kanvas tidak melebar tanpa batas
 // responsif: lebar kanvas mengikuti lebar layar (dikurangi sisi), maks 480px, selalu di tengah
-const baseStageW = computed(() => Math.min(MAX_STAGE_W, Math.max(0, rootW.value - SIDE * 2)));
+// Desktop lebar (≥1024px): editor = master–detail (daftar halaman kiri 260px + celah 24px, kanvas halaman terpilih di kanan) → lebar kanvas dihitung dari kolom kanan
+const wideMq = ref(false);
+let _wq = null;
+const _syncWq = () => { wideMq.value = !!_wq?.matches; };
+const WIDE_LIST = 0, WIDE_GAP = 0; // daftar section pindah ke panel kanan → kanvas satu kolom (samakan dengan CSS .pe-root di slug.vue)
+onMounted(() => { _wq = window.matchMedia("(min-width: 1024px)"); _syncWq(); _wq.addEventListener("change", _syncWq); });
+onBeforeUnmount(() => _wq?.removeEventListener("change", _syncWq));
+const { undo, redo } = usePageHistory();
+// ── bar bawah kanvas (desktop): zoom, daftar halaman, grid, layar penuh, bantuan ──
+const stripOpen = ref(false); // daftar halaman (chip) di atas bar
+const gridOpen = ref(false); // ringkasan semua halaman (thumbnail)
+const helpOpen = ref(false);
+const isFs = ref(false);
+const _syncFs = () => { isFs.value = !!document.fullscreenElement; };
+onMounted(() => document.addEventListener("fullscreenchange", _syncFs));
+onBeforeUnmount(() => document.removeEventListener("fullscreenchange", _syncFs));
+function toggleFs() {
+  if (document.fullscreenElement) document.exitFullscreen?.();
+  else document.documentElement.requestFullscreen?.().catch(() => {});
+}
+const pageLabel = (p, i) => (p?.name || "").trim() || `Halaman ${i + 1}`;
+async function goPage(id) { gridOpen.value = false; await toggleOpen(id); }
+function startTutorial() { helpOpen.value = false; emit("tutorial"); }
+const SHORTCUTS = [
+  ["Ctrl + Z", "Urungkan"], ["Ctrl + Shift + Z", "Ulangi"], ["Ctrl + D", "Duplikat objek"], ["Delete", "Hapus objek"],
+  ["Ctrl + C / X / V", "Salin / potong / tempel"], ["Ctrl + + / − / 0", "Perbesar / perkecil / ukuran 100%"], ["Panah", "Geser objek (Shift = 10px)"],
+];
+const zoom = ref(100); // desktop: 100 = default, ukuran asli kanvas; 30–200%
+const ZOOM_MIN = 30, ZOOM_MAX = 200, ZOOM_STEP = 10;
+const setCanvasZoom = (v) => { zoom.value = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round(v))); };
+const baseStageW = computed(() => {
+  const colMax = Math.max(0, (wideMq.value ? rootW.value - WIDE_LIST - WIDE_GAP : rootW.value) - SIDE * 2);
+  const w = Math.min(MAX_STAGE_W, colMax);
+  if (!wideMq.value) return w;
+  // desktop: 100% = ukuran asli kanvas (sama dengan lebar logis halaman), tidak dikecilkan mengikuti tinggi layar
+  return Math.round(PAGE_STAGE.width * (zoom.value / 100));
+});
 // Saat panel edit elemen (HP) terbuka, halaman MENGECIL UTUH sampai pas di atas panel — tidak terpotong, tampilan halaman tetap asli.
 const FIT_TOP = 50; // ruang di atas halaman (header editor yang sudah mengecil saat mode edit)
 const stageW = computed(() => {
@@ -125,9 +212,11 @@ const stageW = computed(() => {
 const scale = computed(() => (stageW.value ? stageW.value / PAGE_STAGE.width : 1));
 // tinggi minimal logis sama persis dengan tampilan tamu (PAGE_STAGE.height) → posisi dekorasi konsisten
 const stageH = computed(() => PAGE_STAGE.height);
-const measuredH = ref(0);
-const stageHpx = computed(() => Math.max(stageH.value, measuredH.value) * scale.value);
-watch(openId, () => { measuredH.value = 0; });
+const measured = reactive({}); // tinggi isi tiap halaman
+const measuredH = computed(() => measured[openId.value] || 0);
+const sheetH = (id) => Math.max(stageH.value, measured[id] || 0) * scale.value;
+// Editor selalu menampilkan semua halaman (Scroll maupun Swipe); yang disembunyikan tampil pudar.
+const canvasPages = computed(() => pages.value);
 
 // ── drag & drop urutan halaman (pointer events → jalan di mobile/touch & desktop, tanpa tahan lama) ──
 // Cukup sentuh & geser ikon panah (handle) — tidak perlu long-press. Urutan berubah saat dilepas.
@@ -214,10 +303,12 @@ const pickerTarget = ref(""); // bg | src | frame
 // buka picker, lalu modal edit dibuka lagi otomatis (draft tetap terjaga).
 const returnToModal = ref(false);
 const returnToBg = ref(false); // picker dibuka dari modal Background → modal itu dibuka lagi setelah picker tertutup
+// Desktop (panel menempel, non-modal): picker/crop dibuka DI ATAS panel edit tanpa menutupnya → tidak ada tutup-buka (kedip)
+const stackPanels = () => deskMq.value && !sheetMode.value;
 function pickMedia(target) {
   pickerTarget.value = target;
-  returnToModal.value = modalOpen.value;
-  if (modalOpen.value) {
+  returnToModal.value = modalOpen.value && !stackPanels();
+  if (modalOpen.value && !stackPanels()) {
     modalOpen.value = false;
     nextTick(() => setTimeout(() => { pickerOpen.value = true; }, 220));
   } else {
@@ -249,8 +340,8 @@ function cropPhoto(target) {
   if (target === "gslotone") cropInitRatio.value = cropRatio.value;
   else if (editingType.value === "image") cropInitRatio.value = draft.shape === "circle" ? 1 : Math.min(5, Math.max(0.2, (Number(draft.w) || 190) / (Number(draft.h) || 250)));
   else cropInitRatio.value = 0;
-  returnFromCrop.value = modalOpen.value;
-  if (modalOpen.value) {
+  returnFromCrop.value = modalOpen.value && !stackPanels();
+  if (modalOpen.value && !stackPanels()) {
     modalOpen.value = false;
     nextTick(() => setTimeout(() => { cropOpen.value = true; }, 220));
   } else {
@@ -340,7 +431,7 @@ const editBindUrl = ref("");
 const editIg = ref(false); // tombol Instagram: kolom link diganti jadi username
 const editingId = ref(null);
 const editingType = ref("text"); // text | image | button | layer | rsvp | countdown | giftcard | gallery | gallery-slot | map
-const replay = ref(0); // naik → panggung dipasang ulang → animasi diputar lagi
+const replay = reactive({}); // naik → panggung dipasang ulang → animasi diputar lagi
 const draft = reactive({
   text: "", font: PAGE_FONTS[3].value, size: 16, color: "#000000", bold: false, italic: false, align: "center", mt: 0,
   fx: "", fxI: 50, fxOff: 50, fxDir: 45, fxBlur: 50, fxTh: 50, fxR: 50, fxSp: 50, fxCol: "", curve: 0,
@@ -389,7 +480,7 @@ function openEditModal(id, part = "") {
       url: (el.ig ? igUser : (v) => v)(el.bindUrl ? String(store.undangan[el.bindUrl] ?? "") : el.url || "")
     });
   } else if (el.type === "rsvp") {
-    Object.assign(draft, { label: el.label || "Kirim RSVP", doneText: el.doneText || "", showWishes: el.showWishes !== false, rsvpDisplay: el.display === "button" ? "button" : "form", rsvpOpenLabel: el.openLabel || "", font: el.font, color: el.color, bg: el.bg });
+    Object.assign(draft, { label: el.label || "Kirim RSVP", doneText: el.doneText || "", showWishes: el.showWishes !== false, rsvpDisplay: (el.display || el.disPlay) === "button" ? "button" : "form", rsvpOpenLabel: el.openLabel || "", font: el.font, color: el.color, bg: el.bg });
   } else if (el.type === "countdown") {
     Object.assign(draft, { cdTarget: el.target || "", cdTz: el.tz || "WIB", font: el.font, size: el.size || 20, color: el.color || "#ffffff", bg: el.bg || "#b76b78" });
   } else if (el.type === "gallery") {
@@ -431,6 +522,8 @@ function inlineOk(el) {
 // Tombol, foto, countdown, peta & RSVP di HP/tablet: dibuka di overlay yang sama gayanya dengan edit teks (halaman di atas, bar alat di bawah, langsung tersimpan).
 // Modal hanya dipakai untuk fitur berat (Media, pemilih titik peta). Desktop tetap memakai modal.
 const gedit = ref(null); // { id, slot } galeri yang dibuka di overlay
+const galSlot = ref(0); // desktop: foto galeri yang terpilih
+function onGalSlot(i) { galSlot.value = i; if (arrange.value) arrange.value = { ...arrange.value, sel: i }; }
 const gEl = computed(() => (gedit.value ? page.value?.elements.find((e) => e.id === gedit.value.id) || null : null));
 function endGo() { gedit.value = null; arrange.value = null; selectedId.value = ""; emit("persist"); }
 function delGo() { delById(gedit.value?.id); }
@@ -442,11 +535,101 @@ const ogift = ref("");
 const isGiftPart = (el, part) => el?.type === "giftcard" && String(part || "").startsWith("gift:");
 // Kotak dibuka di overlay di semua ukuran layar (tidak punya modal); jenis lain: overlay hanya di HP/tablet
 const overlayOk = (el, part) => (!part || isGiftPart(el, part)) && (compactMq.value || el?.type === "box") && !!el && OVERLAY_TYPES.includes(el.type);
+// Desktop: ketuk teks → langsung diketik DI halaman (tanpa modal / panel samping). Bar alat (font, ukuran, warna, dst.) mengambang di bawah layar.
+const deskInline = ref(""); // id teks yang sedang diketik di kanvas desktop
+const deskTyping = ref(false);
+const dtool = ref("");
+const dEl = computed(() => (deskInline.value ? page.value?.elements.find((e) => e.id === deskInline.value) || null : null));
+// Klik 1× = pilih teks (bisa di-drag, isi & gaya diatur di panel kanan). Klik 2× (typing = true) = ketik langsung di halaman.
+function startDeskInline(id, typing = false) {
+  if (deskInline.value === id) { if (typing) deskTyping.value = true; return; } // sudah terpilih: biarkan caret di tempatnya
+  modalOpen.value = false;
+  selectedId.value = id;
+  deskTyping.value = false;
+  deskInline.value = id;
+  dtool.value = "";
+  if (typing) nextTick(() => { deskTyping.value = true; }); // aktif setelah teksnya terpasang sebagai area ketik → langsung fokus
+}
+function onAreaDbl(e) { // klik 2× pada teks → mode ketik langsung
+  if (!wideMq.value) return;
+  const t = e.target;
+  const eid = t.closest?.("[data-eid]")?.getAttribute("data-eid");
+  if (eid) {
+    const el = page.value?.elements.find((x) => x.id === eid);
+    if (el && (el.type === "text" || !el.type) && inlineOk(el)) startDeskInline(eid, true);
+    return;
+  }
+  if (deskInline.value && t.closest?.(".eh-root")) deskTyping.value = true; // klik 2× di kotak pegangan teks yang terpilih
+}
+function endDeskInline() {
+  if (!deskInline.value) return;
+  deskTyping.value = false;
+  deskInline.value = "";
+  selectedId.value = "";
+  document.activeElement?.blur?.();
+  emit("persist");
+}
+const keepDeskFocus = (e) => { if (!e.target.closest?.("input, textarea, select")) e.preventDefault(); }; // klik bar alat tidak mencabut fokus ketik
+// ── Panel kanan desktop: tab Elemen (pengaturan objek terpilih) + tab Section (kelola halaman) — dirender ke #pe-right-slot milik halaman induk ──
+const rightSlot = ref(null);
+const rightTab = ref("elemen"); // panel kanan hanya berisi Elemen
+const rightOn = computed(() => false); // panel kanan dihapus: pengaturan elemen kini lewat toolbar melayang (ElementFloatBar)
+onMounted(() => { rightSlot.value = document.querySelector("#pe-right-slot"); });
+const EL_LABEL = { text: "Teks", image: "Gambar", button: "Tombol", rsvp: "Form RSVP", countdown: "Countdown", gallery: "Galeri", map: "Peta", giftcard: "Kartu Gift", layer: "Layer", box: "Kotak", instagram: "Instagram" };
+const elLabel = (el) => EL_LABEL[el?.type || "text"] || "Objek";
+const panelEl = computed(() => selEl.value || (modalOpen.value ? page.value?.elements.find((e) => e.id === editingId.value) || null : null));
+const busyId = ref(""); // galeri yang jendela Media / Crop-nya sedang terbuka
+const onFloatBusy = (v) => { busyId.value = v ? floatEl.value?.id || "" : ""; };
+// Desktop: kontrol yang sudah ada di toolbar melayang tidak ditampilkan lagi di panel.
+const inBar = computed(() => wideMq.value && !["layer", "gallery-slot"].includes(editingType.value));
+const floatEl = computed(() => (busyId.value ? page.value?.elements.find((e) => e.id === busyId.value) || null : modalOpen.value || (arrange.value && compactMq.value) ? null : dEl.value || selEl.value || null)); // objek yang diatur di toolbar melayang
+const floatMove = (dir) => { const id = floatEl.value?.id; if (id) moveElement(current.value, id, dir); };
+const patchFloat = (patch) => { const id = floatEl.value?.id; if (id) updateElement(current.value, id, patch); };
+const patchSel = (patch) => { if (selEl.value) updateElement(current.value, selEl.value.id, patch); }; // ubah objek terpilih langsung (live, tanpa modal)
+const elTab = ref("set");
+const tipOpen = ref(true);
+const EL_TABS = [{ k: "set", l: "Pengaturan", i: "i-lucide-sliders-horizontal" }, { k: "anim", l: "Animasi", i: "i-lucide-sparkles" }, { k: "layer", l: "Layer", i: "i-lucide-layers" }];
+const ALIGNS = [{ v: "left", l: "Rata kiri", i: "i-lucide-align-left" }, { v: "center", l: "Rata tengah", i: "i-lucide-align-center" }, { v: "right", l: "Rata kanan", i: "i-lucide-align-right" }];
+const curEl = computed(() => dEl.value || (modalOpen.value ? null : selEl.value)); // objek yang sedang diatur di tab Animasi/Layer
+const LAYER_ICONS = { text: "i-lucide-type", image: "i-lucide-image", button: "i-lucide-mouse-pointer-click", map: "i-lucide-map-pin", countdown: "i-lucide-timer", rsvp: "i-lucide-mail-check", giftcard: "i-lucide-gift", gallery: "i-lucide-images", layer: "i-lucide-square", box: "i-lucide-square" };
+const layerIcon = (e) => LAYER_ICONS[e?.type || "text"] || "i-lucide-shapes";
+const layerName = (e) => { const t = (e?.type || "text") === "text" ? String(e.text || "").replace(/\s+/g, " ").trim() : ""; return t ? `${elLabel(e)} · ${t.slice(0, 22)}${t.length > 22 ? "…" : ""}` : elLabel(e); };
+const layerList = computed(() => [...(page.value?.elements || [])].reverse());
+function layerPick(e) { if ((e.type === "text" || !e.type) && inlineOk(e)) { startDeskInline(e.id); return; } if (deskInline.value) endDeskInline(); selectedId.value = e.id; }
+const secEdit = ref("");   // id section yang namanya sedang diubah
+const secFrom = ref(-1), secOver = ref(-1); // drag & drop urutan section
+function secOpen(id) { if (deskInline.value) endDeskInline(); selectedId.value = ""; if (openId.value !== id) openId.value = id; scrollToPage(id); }
+function secDup(i) { openId.value = pages.value[duplicatePage(i)]?.id ?? openId.value; scrollToPage(openId.value); }
+function secDel(i) {
+  if (pages.value.length <= 1) return;
+  if (!confirm(`Hapus section "${pages.value[i]?.name}"?`)) return;
+  const k = removePage(i);
+  openId.value = pages.value[k]?.id ?? null;
+  if (openId.value) scrollToPage(openId.value);
+}
+function secDrop(to) {
+  const from = secFrom.value;
+  secFrom.value = -1; secOver.value = -1;
+  if (from >= 0 && to >= 0 && from !== to) reorderPage(from, to);
+}
 function openEdit(id, part = "") {
   const el = page.value?.elements.find((e) => e.id === id);
+  if (deskInline.value && (id !== deskInline.value || part)) endDeskInline();
+  if (!part && !compactMq.value && inlineOk(el)) {
+    arrange.value = null; tedit.value = null; oedit.value = null; gedit.value = null;
+    startDeskInline(id);
+    return;
+  }
+  if (!part && !compactMq.value && arrange.value?.id === id) return; // desktop: sedang memilih foto di galeri ini
+  if (!part && !compactMq.value && el) { // desktop: klik elemen = pilih (toolbar melayang muncul di atas kanvas), tanpa jendela edit
+    arrange.value = null; tedit.value = null; oedit.value = null; gedit.value = null;
+    modalOpen.value = false;
+    selectedId.value = id;
+    return;
+  }
   const gp = isGiftPart(el, part) ? part : "";
   if (gp && !compactMq.value) part = ""; // desktop: tetap modal kartu gift
-  if (!part && inlineOk(el)) {
+  if (!part && compactMq.value && inlineOk(el)) { // overlay edit teks layar penuh HANYA di HP/tablet; desktop: tetap di halaman utama + panel samping
     arrange.value = null;
     oedit.value = null;
     gedit.value = null;
@@ -508,18 +691,35 @@ function dupText() { const n = dupEl(tedit.value); if (n) tedit.value = n; }
 const SELECT_TYPES = ["image", "button", "map", "countdown", "giftcard", "gallery"];
 const SEL_NAMES = { image: "Foto", button: "Tombol", map: "Peta", countdown: "Hitung mundur", giftcard: "Kartu gift", box: "Kotak", rsvp: "RSVP", gallery: "Galeri" };
 const selectedId = ref("");
+watch(selectedId, (id) => { if (!compactMq.value && arrange.value && arrange.value.id !== id) arrange.value = null; });
 const selEl = computed(() => (selectedId.value ? page.value?.elements.find((e) => e.id === selectedId.value) || null : null));
 function onPick(id, part) {
   const el = page.value?.elements.find((e) => e.id === id);
   openEdit(id, part);
 }
-const onAreaClick = (e) => { if (selectedId.value && !e.target.closest?.("[data-eid], .eh-root")) selectedId.value = ""; };
+const onAreaClick = (e) => {
+  if (e.target.closest?.("[data-eid], .eh-root, .ps-inline")) return;
+  if (deskInline.value) endDeskInline();
+  else if (selectedId.value) { selectedId.value = ""; if (!compactMq.value && arrange.value) { arrange.value = null; emit("persist"); } }
+};
+// ketuk di LUAR kanvas (area abu-abu, header, sidebar) juga menutup toolbar elemen
+function onOutsideCanvas(e) {
+  if (!selectedId.value && !arrange.value && !deskInline.value) return;
+  const t = e.target;
+  if (!(t instanceof Element) || !t.isConnected) return;
+  // dikecualikan: isi halaman (diurus onAreaClick), toolbar, jendela, menu, dan tombol yang bekerja pada elemen terpilih
+  if (t.closest("[data-eid], .eh-root, .ps-inline, .efb-wrap, .cm, [role=dialog], [role=menu], [role=listbox], [data-reka-popper-content-wrapper], button, a, input, textarea, select, label")) return;
+  onAreaClick(e);
+}
+onMounted(() => document.addEventListener("click", onOutsideCanvas));
+onBeforeUnmount(() => document.removeEventListener("click", onOutsideCanvas));
 watch(modalOpen, (o) => { // panel ditutup → elemennya tetap terpilih supaya bisa langsung digeser
   if (o) return;
   const el = page.value?.elements.find((x) => x.id === editingId.value);
   selectedId.value = el && compactMq.value && SELECT_TYPES.includes(el.type) ? el.id : "";
 });
 watch(current, () => { selectedId.value = ""; });
+watch(() => selectedId.value, (v) => { if (v) rightTab.value = "elemen"; }); // pilih objek di kanvas → tab Elemen otomatis aktif
 // penanda elemen terpilih (geser / duplikat / hapus): elemen yang panelnya terbuka, atau yang sedang terpilih
 const handleId = computed(() => {
   if (arrange.value) return "";
@@ -596,7 +796,7 @@ function delById(id, solo = false) {
   snackTimer = setTimeout(() => { snack.value = null; }, 5000);
 }
 function moreText() { const id = tedit.value; endText(); nextTick(() => openEditModal(id)); }
-watch(openId, () => { endText(); oedit.value = null; gedit.value = null; });
+watch(openId, () => { endText(); oedit.value = null; gedit.value = null; endDeskInline(); });
 const onAdd = (fn) => { const id = fn(current.value); if (id) openEdit(id); };
 // Gift: pilih tipe dulu lewat modal visual (kartu · tanpa kartu), baru elemennya dibuat
 const giftOpen = ref(false);
@@ -806,7 +1006,7 @@ function slotLayout(v) {
   if (v === "free") toFreeEl(el);
   else {
     const n = galleryCount(v);
-    updateElement(current.value, id, { preset: "free", photos: padTo(el.photos, n, ""), frames: padTo(el.frames, n, ""), focus: padTo(el.focus, n, ""), zoom: padTo(el.zoom, n, 0), pos: gridToFree(v) });
+    updateElement(current.value, id, { preset: "free", photos: padTo(el.photos, n, ""), frames: padTo(el.frames, n, ""), focus: padTo(el.focus, n, ""), zoom: padTo(el.zoom, n, 0), fade: padTo(el.fade, n, 0), filters: padTo(el.filters, n, null), locks: padTo(el.locks, n, false), flips: padTo(el.flips, n, false), flipsV: padTo(el.flipsV, n, false), pos: gridToFree(v) });
   }
   arrange.value = { id, sel: 0 };
   openSlotEdit({ id, slot: 0 });
@@ -905,7 +1105,7 @@ const slotN = computed(() => (slotEl.value ? galleryN(slotEl.value) : 0));
 function toFreeEl(el) {
   if (el.preset === "free") return el;
   const n = galleryCount(el.preset);
-  updateElement(current.value, el.id, { preset: "free", photos: padTo(el.photos, n, ""), frames: padTo(el.frames, n, ""), focus: padTo(el.focus, n, ""), zoom: padTo(el.zoom, n, 0), pos: gridToFree(el.preset) });
+  updateElement(current.value, el.id, { preset: "free", photos: padTo(el.photos, n, ""), frames: padTo(el.frames, n, ""), focus: padTo(el.focus, n, ""), zoom: padTo(el.zoom, n, 0), fade: padTo(el.fade, n, 0), filters: padTo(el.filters, n, null), locks: padTo(el.locks, n, false), flips: padTo(el.flips, n, false), flipsV: padTo(el.flipsV, n, false), pos: gridToFree(el.preset) });
   return page.value?.elements.find((e) => e.id === el.id);
 }
 // tambah satu frame kosong di galeri; hasilnya nomor frame baru (-1 kalau sudah 9)
@@ -915,7 +1115,7 @@ function addFreeFrame(el0, anchor) {
   const n = (el.photos || []).length;
   if (n >= GALLERY_MAX) return -1;
   const rects = galleryFreeRects(el);
-  updateElement(current.value, el.id, { photos: [...padTo(el.photos, n, ""), ""], frames: [...padTo(el.frames, n, ""), ""], focus: [...padTo(el.focus, n, ""), ""], zoom: [...padTo(el.zoom, n, 0), 0], pos: [...rects, freeNextRect(rects, anchor)] });
+  updateElement(current.value, el.id, { photos: [...padTo(el.photos, n, ""), ""], frames: [...padTo(el.frames, n, ""), ""], focus: [...padTo(el.focus, n, ""), ""], zoom: [...padTo(el.zoom, n, 0), 0], fade: [...padTo(el.fade, n, 0), 0], filters: [...padTo(el.filters, n, null), null], locks: [...padTo(el.locks, n, false), false], flips: [...padTo(el.flips, n, false), false], flipsV: [...padTo(el.flipsV, n, false), false], pos: [...rects, freeNextRect(rects, anchor)] });
   return n;
 }
 // dari modal satu foto: simpan dulu, lalu buat frame baru dan langsung buka untuk diisi foto
@@ -939,7 +1139,7 @@ function removeFrameFromSlot() {
   const del = (a, v) => { const b = padTo(a, n, v); b.splice(draft.gSlot, 1); return b; };
   const rects = galleryFreeRects(el);
   rects.splice(draft.gSlot, 1);
-  updateElement(current.value, el.id, { photos: del(el.photos, ""), frames: del(el.frames, ""), focus: del(el.focus, ""), zoom: del(el.zoom, 0), pos: rects });
+  updateElement(current.value, el.id, { photos: del(el.photos, ""), frames: del(el.frames, ""), focus: del(el.focus, ""), zoom: del(el.zoom, 0), fade: del(el.fade, 0), filters: del(el.filters, null), locks: del(el.locks, false), flips: del(el.flips, false), flipsV: del(el.flipsV, false), pos: rects });
   modalOpen.value = false;
 }
 // ── di modal Edit Galeri: kanvas mini, frame bisa digeser ──
@@ -1040,12 +1240,13 @@ const aligns = [
 const modalTitle = computed(() => ({ text: "Edit Teks", image: "Ganti Foto", button: "Edit Tombol", layer: "Edit Dekorasi", rsvp: "Pengaturan RSVP", countdown: "Atur Countdown", giftcard: "Edit Kartu Gift", gallery: "Edit Galeri", map: "Atur Lokasi Peta", "gallery-slot": "Edit Foto Galeri" }[editingType.value]));
 // ── elemen yang diedit digulir ke atas panel; gerakan diputar langsung; galeri Bebas diatur di halaman ──
 const arrange = ref(null); // { id, sel }
-const nodeOf = (id) => rootRef.value?.querySelectorAll(".pe-item")[current.value]?.querySelector(`[data-eid="${id}"]`);
+const nodeOf = (id) => sheetOf(openId.value)?.querySelector(`[data-eid="${id}"]`);
 // gulir sampai elemen berada di tengah area yang TIDAK tertutup panel bawah
 function focusEl(id) {
+  if (!compact.value) return; // desktop: elemen yang diklik sudah kelihatan → jangan menggulir kanvas (terlihat seperti kedip/lompat)
   setTimeout(() => {
     if (fitOn.value) { // halaman sudah dikecilkan utuh → cukup bawa halaman ke bagian atas layar
-      rootRef.value?.querySelectorAll(".pe-item")[current.value]?.querySelector(".pe-stage-wrap")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      sheetOf(openId.value)?.scrollIntoView({ behavior: "smooth", block: "start" });
       return;
     }
     const n = nodeOf(id);
@@ -1072,7 +1273,11 @@ watch(modalOpen, (o) => {
     animSnap = { id: el.id, patch: { anim: el.anim, delay: el.delay, dur: el.dur } };
     focusEl(el.id);
   } else {
-    if (animSnap && !committed) updateElement(current.value, animSnap.id, animSnap.patch);
+    if (animSnap && !committed) {
+      const cur = page.value?.elements.find((e) => e.id === animSnap.id);
+      const P = animSnap.patch;
+      if (cur && (cur.anim !== P.anim || cur.delay !== P.delay || cur.dur !== P.dur)) updateElement(current.value, animSnap.id, P); // tidak berubah → jangan sentuh (menghindari replay)
+    }
     animSnap = null;
   }
 });
@@ -1116,12 +1321,21 @@ function onSlot(ev) {
   }
   let el = page.value?.elements.find((e) => e.id === ev.id);
   if (!el) return;
+  if (!compactMq.value) { // desktop: sama seperti elemen lain → klik 1 = pilih galeri, klik lagi = pilih foto di dalamnya
+    const picked = selectedId.value === ev.id || arrange.value?.id === ev.id;
+    galSlot.value = ev.slot;
+    if (deskInline.value) endDeskInline();
+    tedit.value = null; oedit.value = null; gedit.value = null; modalOpen.value = false;
+    selectedId.value = ev.id;
+    if (!picked && ev.slot < galleryN(el)) { arrange.value = null; return; }
+  }
   if (el.preset !== "free") { el = toFreeEl(el); if (!el) return; } // semua layout otomatis bisa digeser & diubah ukurannya (ala Canva)
   const sel = ev.slot >= galleryN(el) ? addFreeFrame(el) : ev.slot;
   if (sel < 0) return;
   const fresh = arrange.value?.id !== ev.id;
   if (!fresh) arrPush(); // sentuhan frame (mulai geser/ubah ukuran) → bisa diurungkan
   arrange.value = { id: ev.id, sel };
+  galSlot.value = sel;
   if (fresh) focusEl(ev.id);
   // HP: ketuk foto langsung menampilkan panel galeri (foto, bentuk, layout, frame, animasi) tanpa klik "Lainnya"
   const onSame = modalOpen.value && editingType.value === "gallery-slot" && editingId.value === ev.id && draft.gSlot === sel;
@@ -1142,6 +1356,7 @@ function onCrop({ id, i, focus, zoom, start }) {
 function onCropOpen({ id, slot }) {
   const el = page.value?.elements.find((e) => e.id === id);
   if (!el || !safeUrl(el.photos?.[slot])) return; // belum ada foto → tidak ada yang di-crop
+  if (!compactMq.value) return; // desktop: Crop lewat toolbar
   arrange.value = { id, sel: slot, crop: true };
 }
 const arrPhoto = computed(() => (arrEl.value ? safeUrl(arrEl.value.photos?.[arrange.value.sel]) : ""));
@@ -1165,7 +1380,7 @@ function arrStraighten() {
 watch(() => arrange.value?.sel, () => { if (arrange.value?.crop) arrange.value = { ...arrange.value, crop: false }; });
 // ── Atur susunan bebas: riwayat (Urungkan), duplikat, urutan lapisan, rapikan otomatis ──
 const arrHist = ref([]); // snapshot sebelum tiap perubahan
-const ARR_KEYS = ["photos", "frames", "focus", "zoom", "pos"];
+const ARR_KEYS = ["photos", "frames", "focus", "zoom", "fade", "pos"];
 const arrSnap = (el) => JSON.stringify(Object.fromEntries(ARR_KEYS.map((k) => [k, k === "pos" ? galleryFreeRects(el) : el[k] || []])));
 function arrPush() {
   const el = arrEl.value;
@@ -1197,7 +1412,7 @@ function arrDup() {
   const rects = galleryFreeRects(el), src = rects[i];
   const copy = { x: Math.min(src.x + 5, 100 - src.w), y: src.y + 5, w: src.w, h: src.h, ...(typeof src.rot === "number" ? { rot: src.rot } : {}) }; // sedikit bergeser, seperti Canva
   const add = (a, v) => [...padTo(a, n, v), padTo(a, n, v)[i]];
-  updateElement(current.value, el.id, { photos: add(el.photos, ""), frames: add(el.frames, ""), focus: add(el.focus, ""), zoom: add(el.zoom, 0), pos: [...rects, copy] });
+  updateElement(current.value, el.id, { photos: add(el.photos, ""), frames: add(el.frames, ""), focus: add(el.focus, ""), zoom: add(el.zoom, 0), fade: add(el.fade, 0), filters: add(el.filters, null), locks: add(el.locks, false), flips: add(el.flips, false), flipsV: add(el.flipsV, false), pos: [...rects, copy] });
   arrange.value = { ...arrange.value, sel: n };
 }
 // urutan = lapisan: nomor lebih besar tampil di atas frame lain
@@ -1206,7 +1421,7 @@ function arrOrder(d) {
   if (j < 0 || j >= n) return;
   arrPush();
   const sw = (a, v) => { const b = padTo(a, n, v); [b[i], b[j]] = [b[j], b[i]]; return b; };
-  updateElement(current.value, el.id, { photos: sw(el.photos, ""), frames: sw(el.frames, ""), focus: sw(el.focus, ""), zoom: sw(el.zoom, 0), pos: sw(galleryFreeRects(el), null) });
+  updateElement(current.value, el.id, { photos: sw(el.photos, ""), frames: sw(el.frames, ""), focus: sw(el.focus, ""), zoom: sw(el.zoom, 0), fade: sw(el.fade, 0), filters: sw(el.filters, null), locks: sw(el.locks, false), flips: sw(el.flips, false), flipsV: sw(el.flipsV, false), pos: sw(galleryFreeRects(el), null) });
   arrange.value = { ...arrange.value, sel: j };
 }
 // rapikan: susun ulang semua frame jadi grid rata (2–3 kolom), urutan tetap
@@ -1236,7 +1451,7 @@ function arrDel() {
   if (n <= 1) return;
   arrPush();
   const cut = (a, v) => padTo(a, n, v).filter((_, k) => k !== i);
-  updateElement(current.value, el.id, { photos: cut(el.photos, ""), frames: cut(el.frames, ""), focus: cut(el.focus, ""), zoom: cut(el.zoom, 0), pos: galleryFreeRects(el).filter((_, k) => k !== i) });
+  updateElement(current.value, el.id, { photos: cut(el.photos, ""), frames: cut(el.frames, ""), focus: cut(el.focus, ""), zoom: cut(el.zoom, 0), fade: cut(el.fade, 0), filters: cut(el.filters, null), locks: cut(el.locks, false), flips: cut(el.flips, false), flipsV: cut(el.flipsV, false), pos: galleryFreeRects(el).filter((_, k) => k !== i) });
   arrange.value = { id: el.id, sel: 0 };
 }
 function onLayout(v) {
@@ -1302,6 +1517,150 @@ let _mq = null;
 const _syncMq = () => { compactMq.value = !!_mq?.matches; };
 onMounted(() => { _mq = window.matchMedia("(max-width: 1023px)"); _syncMq(); _mq.addEventListener("change", _syncMq); });
 onBeforeUnmount(() => _mq?.removeEventListener("change", _syncMq));
+// Desktop / tablet lebar (≥768px): panel edit = kartu samping NON-MODAL (tanpa overlay & tanpa kunci pointer) →
+// kanvas tetap bisa diklik/digeser saat panel terbuka, ketuk elemen lain langsung pindah, dan Esc menutup panel (= Batal).
+const deskMq = ref(false);
+let _dq = null;
+const _syncDq = () => { deskMq.value = !!_dq?.matches; };
+const _onEsc = (e) => {
+  if (e.key !== "Escape" || e.defaultPrevented || !modalOpen.value || !deskMq.value || cropOpen.value) return;
+  if (document.querySelectorAll('[role="dialog"][data-state="open"]').length > 1) return; // ada modal lain di atasnya (pilih foto, dsb.)
+  modalOpen.value = false;
+};
+const _onDeskEsc = (e) => {
+  if (e.key !== "Escape" || !deskInline.value || e.defaultPrevented) return;
+  if (deskTyping.value) { deskTyping.value = false; document.activeElement?.blur?.(); } else endDeskInline();
+};
+// ── Preset teks di panel kiri ──
+const TEXT_PRESETS = [
+  { label: "Tambah judul", text: "Judul", size: 36, bold: true, show: 24 },
+  { label: "Tambah subjudul", text: "Subjudul", size: 22, bold: true, show: 17 },
+  { label: "Tambah isi teks", text: "Tulis isi teks di sini", size: 16, bold: false, show: 13 },
+];
+function addPreset(t) {
+  const id = addElement(current.value);
+  if (!id) return;
+  updateElement(current.value, id, { text: t.text, size: t.size, bold: t.bold });
+  startDeskInline(id, true); // langsung bisa diketik
+  nextTick(() => sheetOf(openId.value)?.querySelector(`[data-eid="${id}"]`)?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
+}
+
+// ── Clipboard kanvas + menu klik kanan (desktop) ──
+const clip = ref(null); // salinan elemen (Kotak beserta isinya), bisa ditempel di halaman lain
+const menuAt = ref(null);
+function copySel() {
+  const el = selEl.value;
+  if (!el) return false;
+  const inside = el.type === "box" ? groupFlow(page.value.elements).find((b) => b.box?.id === el.id)?.els || [] : [];
+  clip.value = JSON.parse(JSON.stringify([el, ...inside]));
+  return true;
+}
+function removeSel() {
+  if (!selEl.value || selEl.value.locked) return;
+  const id = selEl.value.id;
+  endDeskInline();
+  delById(id);
+}
+function cutSel() {
+  if (selEl.value?.locked || selEl.value?.grp) return; // blok gift punya dialog hapus sendiri
+  if (copySel()) removeSel();
+}
+function pasteClip() {
+  const pg = page.value;
+  if (!pg || !clip.value) return;
+  const copies = JSON.parse(JSON.stringify(clip.value)).map((c) => { c.id = newElId(); delete c.grp; delete c.locked; return c; });
+  const isBox = copies[0].type === "box";
+  if (isBox) copies[0].span = copies.length - 1;
+  let at = pg.elements.length;
+  const sel = selEl.value;
+  if (sel) { // tempel tepat di bawah objek terpilih
+    const blocks = groupFlow(pg.elements);
+    const own = blocks.find((b) => b.box && (b.box.id === sel.id || b.els.some((e) => e.id === sel.id)));
+    let last = sel;
+    if (own && (isBox || own.box.id === sel.id)) last = own.els[own.els.length - 1] || own.box;
+    else if (own) own.box.span = boxSpan(own.box) + 1;
+    at = pg.elements.findIndex((e) => e.id === last.id) + 1;
+  }
+  endDeskInline();
+  pg.elements.splice(at, 0, ...copies);
+  selectedId.value = copies[0].id;
+}
+const canMove = (dir) => {
+  const el = selEl.value;
+  if (!el || el.locked || el.grp || el.type === "box") return false;
+  const i = page.value.elements.findIndex((e) => e.id === el.id);
+  return i + dir >= 0 && i + dir < page.value.elements.length;
+};
+const moveSel = (dir) => { if (canMove(dir)) moveElement(current.value, selEl.value.id, dir); };
+const toggleLock = () => { if (selEl.value) patchSel({ locked: !selEl.value.locked }); };
+const menuItems = computed(() => {
+  const el = selEl.value, fixed = !el || !!el.locked;
+  return [
+    { label: "Salin", key: "Ctrl+C", icon: "i-lucide-copy", off: !el, run: copySel },
+    { label: "Potong", key: "Ctrl+X", icon: "i-lucide-scissors", off: fixed || !!el.grp, run: cutSel },
+    { label: "Tempel", key: "Ctrl+V", icon: "i-lucide-clipboard", off: !clip.value, run: pasteClip },
+    { label: "Duplikat", key: "Ctrl+D", icon: "i-lucide-copy-plus", off: !el, run: onHandleDup },
+    { label: "Pindah ke atas", key: "Ctrl+[", icon: "i-lucide-arrow-up", off: !canMove(-1), run: () => moveSel(-1), sep: true },
+    { label: "Pindah ke bawah", key: "Ctrl+]", icon: "i-lucide-arrow-down", off: !canMove(1), run: () => moveSel(1) },
+    { label: el?.locked ? "Buka kunci" : "Kunci", key: "Alt+Shift+L", icon: el?.locked ? "i-lucide-lock-open" : "i-lucide-lock", off: !el, run: toggleLock },
+    { label: "Hapus", key: "Del", icon: "i-lucide-trash-2", off: fixed, run: removeSel, sep: true },
+  ];
+});
+const _onMenu = (e) => {
+  if (!wideMq.value || modalOpen.value || deskTyping.value || arrange.value) return;
+  const sheet = e.target.closest?.(".pe-sheet");
+  if (!sheet || !rootRef.value?.contains(sheet) || sheet.dataset.page !== String(openId.value)) return;
+  e.preventDefault();
+  const id = e.target.closest("[data-eid]")?.getAttribute("data-eid");
+  const el = id && page.value?.elements.find((x) => x.id === id);
+  if (el) {
+    if ((el.type === "text" || !el.type) && inlineOk(el)) startDeskInline(id);
+    else { endDeskInline(); selectedId.value = id; }
+  } else if (!e.target.closest(".eh-root")) { endDeskInline(); selectedId.value = ""; }
+  menuAt.value = { x: e.clientX, y: e.clientY };
+};
+onMounted(() => document.addEventListener("contextmenu", _onMenu));
+onBeforeUnmount(() => document.removeEventListener("contextmenu", _onMenu));
+watch(openId, () => { menuAt.value = null; });
+
+// Shortcut keyboard desktop (tidak aktif saat mengetik di kolom isian/teks): Ctrl/⌘+Z urungkan · Ctrl/⌘+Shift+Z / Ctrl+Y ulangi · Ctrl/⌘+D duplikat · Delete hapus objek terpilih · Ctrl/⌘ + / − / 0 zoom · panah geser objek (Shift = 10)
+// zoom kanvas dari gestur (cubit / Ctrl+roda / Ctrl +−0): dikirim useLockPageZoom supaya zoom browser tidak menskalakan topbar & rail
+const _onCanvasZoom = (e) => {
+  if (modalOpen.value) return;
+  const d = e.detail || {};
+  if (d.reset) { setCanvasZoom(100); return; }
+  if (d.step) { setCanvasZoom(zoom.value + d.step * ZOOM_STEP); return; }
+  if (d.factor) {
+    let n = Math.round(zoom.value * d.factor);
+    if (n === zoom.value) n += d.factor > 1 ? 1 : d.factor < 1 ? -1 : 0;
+    setCanvasZoom(n);
+  }
+};
+onMounted(() => window.addEventListener("pm-canvas-zoom", _onCanvasZoom));
+onBeforeUnmount(() => window.removeEventListener("pm-canvas-zoom", _onCanvasZoom));
+const _typingTarget = (t) => !!t?.closest?.("input, textarea, select, [contenteditable], [role='dialog']");
+const _onDeskKeys = (e) => {
+  if (!wideMq.value || e.defaultPrevented || _typingTarget(e.target) || deskTyping.value) return;
+  const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
+  if (mod && k === "z") { e.preventDefault(); (e.shiftKey ? redo : undo)(); return; }
+  if (mod && k === "y") { e.preventDefault(); redo(); return; }
+  if (modalOpen.value || arrange.value) return;
+  if (mod && k === "v" && clip.value) { e.preventDefault(); pasteClip(); return; }
+  if (!selEl.value) return;
+  const textSelected = !!window.getSelection()?.toString(); // biarkan salin teks biasa
+  if (mod && k === "c" && !textSelected) { e.preventDefault(); copySel(); return; }
+  if (mod && k === "x" && !textSelected) { e.preventDefault(); cutSel(); return; }
+  if (mod && (k === "[" || k === "]")) { e.preventDefault(); moveSel(k === "[" ? -1 : 1); return; }
+  if (e.altKey && e.shiftKey && e.code === "KeyL") { e.preventDefault(); toggleLock(); return; }
+  if (!mod && selEl.value.locked && (k === "delete" || k === "backspace")) { e.preventDefault(); return; }
+  // panah (geser 1 / Shift 10) ditangani ElementHandles, jangan digeser dua kali di sini
+  if (mod && k === "d") { e.preventDefault(); onHandleDup(); return; }
+  if (k === "delete" || k === "backspace") { e.preventDefault(); onHandleDelete(); }
+};
+onMounted(() => { _dq = window.matchMedia("(min-width: 768px)"); _syncDq(); _dq.addEventListener("change", _syncDq); document.addEventListener("keydown", _onEsc); document.addEventListener("keydown", _onDeskEsc); document.addEventListener("keydown", _onDeskKeys); });
+onBeforeUnmount(() => { _dq?.removeEventListener("change", _syncDq); document.removeEventListener("keydown", _onEsc); document.removeEventListener("keydown", _onDeskEsc); document.removeEventListener("keydown", _onDeskKeys); });
+watch(compactMq, (v) => { if (v) endDeskInline(); }); // layar mengecil jadi HP/tablet → pakai overlay edit teks bawaan
+watch(dtool, (v) => { if (v === "edit") deskTyping.value = true; });
 const compactText = computed(() => compact.value && editingType.value === "text");
 const sheetTop = useSheetTop(computed(() => modalOpen.value && compact.value));
 // mode edit elemen (HP): header atas editor mengecil supaya ruang halaman lebih besar
@@ -1318,7 +1677,7 @@ watch(modalOpen, (o) => {
   if (o) {
     if (!editSnap || editSnap.id !== editingId.value) editSig = JSON.stringify(draft);
   } else if (editSnap) {
-    if (!committed) restoreEdit();
+    if (!committed && JSON.stringify(draft) !== editSig) restoreEdit(); // tidak ada perubahan → jangan tulis ulang elemen (menghindari replay/kedip)
     editSnap = null; editSig = "";
   }
 });
@@ -1365,6 +1724,9 @@ watch(modalOpen, (o) => {
 // HP/tablet: panel edit jadi "sheet" bawah yang non-modal → layar/kanvas tetap bisa di-scroll saat edit elemen
 // (tanpa overlay & tanpa kunci scroll). Panel ditutup lewat tombol X / Batal / Simpan, bukan ketuk di luar.
 const sheetMode = computed(() => compact.value);
+// Menutup panel: jangan kembalikan fokus ke elemen sebelumnya (fokus ulang membuat browser menggulir/merender ulang halaman → layar berkedip)
+const NO_REFOCUS = { onCloseAutoFocus: (e) => { e.preventDefault(); document.activeElement?.blur?.(); } };
+const panelFree = computed(() => sheetMode.value || deskMq.value); // non-modal: HP (sheet bawah) & desktop (kartu samping)
 // ── Toolbar bawah untuk SEMUA elemen (HP/tablet): isi panel dibagi per alat, ala Canva.
 // Teks punya toolbar sendiri (TextToolSheet). Di desktop semua bagian tetap tampil seperti biasa.
 const EDIT_TOOLS = {
@@ -1430,7 +1792,15 @@ function pickAdd(what) {
   if (what === "page") { layoutOpen.value = true; return; }
   onAdd(what);
 }
-defineExpose({ openAddPage: () => { layoutOpen.value = true; }, openAddMenu: () => { addMenu.value = true; } });
+// dipakai rail menu desktop: tambah elemen langsung (tanpa menu "Tambah")
+function addByKey(k) {
+  addMenu.value = false;
+  const fn = { teks: addElement, foto: addImage, tombol: addButton, peta: addMap, countdown: addCountdown, rsvp: addRsvpOnce, kotak: addBox }[k];
+  if (fn) return onAdd(fn);
+  if (k === "gift") giftOpen.value = true;
+  else if (k === "lainnya") soonOpen.value = true;
+}
+defineExpose({ openAddPage: () => { layoutOpen.value = true; }, openAddMenu: () => { addMenu.value = true; }, addByKey });
 function onPickLayout(newPage) {
   const at = addPage(null, newPage);
   openId.value = pages.value[at]?.id ?? openId.value;
@@ -1450,7 +1820,7 @@ function togglePanel() {
 </script>
 
 <template>
-  <div :style="(modalOpen && compact) || arrange ? { paddingBottom: 'calc(60dvh + var(--kb, 0px))' } : null" ref="rootRef" class="pe-root">
+  <div :style="(modalOpen && compact) || arrange ? { paddingBottom: 'calc(60dvh + var(--kb, 0px))' } : deskInline ? { paddingBottom: '44dvh' } : null" ref="rootRef" class="pe-root" :class="{ 'list-closed': !listOpen }">
     <!-- MUSIK: saklar aktif/nonaktif langsung di sini; modal hanya untuk memilih lagu (daftar panjang + preview) → tombol musik muncul di preview & undangan -->
     <div class="pe-music">
       <UIcon name="i-lucide-music" class="pe-music-ico" />
@@ -1466,6 +1836,11 @@ function togglePanel() {
       <button type="button" class="pe-mode-btn" :class="{ on: mode === 'swipe' }" @click="setMode('swipe')"><UIcon name="i-lucide-gallery-horizontal" /> Swipe</button>
     </div>
 
+    <!-- HP/tablet: daftar halaman dilipat supaya kanvas langsung terlihat -->
+    <button type="button" class="pe-listbtn" :aria-expanded="listOpen" @click="listOpen = !listOpen">
+      <UIcon name="i-lucide-list" /> {{ listOpen ? "Tutup daftar halaman" : `Daftar halaman (${pages.length})` }}
+    </button>
+
     <div
       v-for="(p, i) in pages"
       :key="p.id"
@@ -1473,12 +1848,13 @@ function togglePanel() {
       :class="{
         over: overTop === i,
         'over-end': overTop === pages.length && i === pages.length - 1,
-        dragging: dragFrom === i
+        dragging: dragFrom === i,
+        on: openId === p.id
       }"
-      :style="dragFrom === i ? { transform: `translateY(${dragDy}px)` } : null"
+      :style="dragFrom === i ? { transform: `translateY(${dragDy}px)`, '--pe-dy': `${dragDy}px` } : null"
     >
       <!-- BARIS HALAMAN -->
-      <div class="pe-row">
+      <div class="pe-row" @click="wideMq && toggleOpen(p.id)">
         <span
           class="pe-handle"
           :class="{ off: p.visible === false }"
@@ -1501,40 +1877,52 @@ function togglePanel() {
         <button type="button" class="pe-edit" :class="{ on: openId === p.id }" @click.stop="toggleOpen(p.id)">Edit</button>
       </div>
 
-      <!-- PANEL EDIT -->
-      <div v-if="openId === p.id" class="pe-open">
+    </div>
+
+    <CanvasMenu :at="menuAt" :items="menuItems" @close="menuAt = null" />
+    <button type="button" class="pe-addpage" @click="layoutOpen = true"><UIcon name="i-lucide-plus" /> Tambah Halaman</button>
+    <template v-for="p in (page ? [page] : [])" :key="'kanvas'">
+      <!-- PANEL EDIT (halaman terpilih) -->
+      <div class="pe-open">
+        <div class="pe-head">
         <div class="pe-toolbar">
           <button type="button" class="pe-ico" title="Ikon halaman (tombol navigasi tipe Swipe)" aria-label="Ganti ikon halaman" @click="iconOpen = true">
             <UIcon :name="`i-lucide-${pageIconName(p)}`" />
           </button>
-          <input class="pe-name" :value="p.name" maxlength="30" placeholder="Judul halaman" aria-label="Judul halaman" @input="renamePage(i, $event.target.value)" />
+          <input class="pe-name" :value="p.name" maxlength="30" placeholder="Judul halaman" aria-label="Judul halaman" @input="renamePage(current, $event.target.value)" />
           <button type="button" class="pe-ico" :class="{ on: !!p.bg?.custom && p.bg?.image === p.bg?.custom }" title="Background halaman" aria-label="Background halaman" @click="bgOpen = true">
             <UIcon name="i-lucide-image" />
           </button>
-          <button type="button" class="pe-ico" title="Putar ulang gerakan" aria-label="Putar ulang gerakan" @click="replay++"><UIcon name="i-lucide-play" /></button>
+          <button type="button" class="pe-ico" title="Putar ulang gerakan" aria-label="Putar ulang gerakan" @click="replay[p.id] = (replay[p.id] || 0) + 1"><UIcon name="i-lucide-play" /></button>
           <button type="button" class="pe-ico" title="Salin halaman" aria-label="Salin halaman" @click="onDup"><UIcon name="i-lucide-copy" /></button>
           <button type="button" class="pe-ico" title="Hapus halaman" aria-label="Hapus halaman" :disabled="pages.length <= 1" @click="onDel"><UIcon name="i-lucide-trash-2" /></button>
         </div>
 
-        <div class="pe-stage-area" @click="onAreaClick">
-          <ElementHandles v-if="handleId" :id="handleId" :el="page?.elements.find((e) => e.id === handleId)" :scale="scale" :tick="`${measuredH}|${stageW}`" @move="onHandleMove" @duplicate="onHandleDup" @delete="onHandleDelete" />
-          <div class="pe-stage-wrap" :style="{ width: stageW + 'px', height: stageHpx + 'px' }">
-            <PageStage
-              :key="`${p.id}-${replay}`" :page="p" :scale="scale" :height="stageH" :data="store.undangan" :designer="designer" editable
-              :arrange="arrange" @edit="onPick" @edit-slot="onSlot" @gallery-rects="onRects" @gallery-crop="onCrop" @gallery-cropmode="onCropOpen" @measure="measuredH = $event" @layer-move="onLayerMove"
-            />
+        <div v-if="wideMq" class="pe-zoom" role="group" aria-label="Kontrol kanvas" @click.stop>
+          <!-- daftar halaman -->
+          <div v-if="stripOpen" class="pe-pop pe-strip">
+            <span class="pe-mode2" role="group" aria-label="Tipe undangan">
+              <button type="button" :class="{ on: mode === 'scroll' }" @click="setMode('scroll')"><UIcon name="i-lucide-arrow-down-up" /> Scroll</button>
+              <button type="button" :class="{ on: mode === 'swipe' }" @click="setMode('swipe')"><UIcon name="i-lucide-gallery-horizontal" /> Swipe</button>
+            </span>
+            <button v-for="(pg, i) in pages" :key="pg.id" type="button" class="pe-chip" :class="{ on: pg.id === openId, off: pg.visible === false }" @click="toggleOpen(pg.id)">
+              <b>{{ i + 1 }}</b><span>{{ pageLabel(pg, i) }}</span>
+            </button>
           </div>
+          <!-- bantuan -->
+          <div v-if="helpOpen" class="pe-pop pe-help">
+            <p class="pe-help-h">Pintasan keyboard</p>
+            <div v-for="[k, t] in SHORTCUTS" :key="k" class="pe-help-r"><kbd>{{ k }}</kbd><span>{{ t }}</span></div>
+            <button type="button" class="pe-help-tour" @click="startTutorial"><UIcon name="i-lucide-book-open" /> Mulai tutorial</button>
+          </div>
+          <input class="pe-zoom-range" type="range" :min="ZOOM_MIN" :max="ZOOM_MAX" step="1" :value="zoom" aria-label="Zoom kanvas" @input="setCanvasZoom(+$event.target.value)" @dblclick="setCanvasZoom(100)" />
+          <button type="button" class="pe-zoom-v pe-zoom-pct" title="Klik untuk kembali ke 100%" @click="setCanvasZoom(100)">{{ zoom }}%</button>
+          <button type="button" class="pe-zb pe-zb-txt" :class="{ on: stripOpen }" :aria-pressed="stripOpen" @click="stripOpen = !stripOpen; helpOpen = false"><UIcon name="i-lucide-layout-panel-top" /> Halaman</button>
+          <span class="pe-zoom-v" title="Halaman aktif">{{ current + 1 }}/{{ pages.length }}</span>
+          <button type="button" class="pe-zb" title="Lihat semua halaman" aria-label="Lihat semua halaman" @click="gridOpen = true"><UIcon name="i-lucide-layout-grid" /></button>
+          <button type="button" class="pe-zb" :title="isFs ? 'Keluar layar penuh' : 'Layar penuh'" :aria-label="isFs ? 'Keluar layar penuh' : 'Layar penuh'" @click="toggleFs"><UIcon :name="isFs ? 'i-lucide-minimize' : 'i-lucide-maximize'" /></button>
+          <button type="button" class="pe-zb" :class="{ on: helpOpen }" title="Bantuan" aria-label="Bantuan" @click="helpOpen = !helpOpen; stripOpen = false"><UIcon name="i-lucide-circle-help" /></button>
         </div>
-
-        <div v-if="!designer" class="pe-bar pe-bar-desk" role="group" aria-label="Tambah elemen">
-          <button type="button" class="pe-btn" @click="onAdd(addElement)"><UIcon name="i-lucide-type" /> Teks</button>
-          <button type="button" class="pe-btn" @click="onAdd(addImage)"><UIcon name="i-lucide-image-plus" /> Foto</button>
-          <button type="button" class="pe-btn" @click="onAdd(addButton)"><UIcon name="i-lucide-mouse-pointer-click" /> Tombol</button>
-          <button type="button" class="pe-btn" @click="onAdd(addMap)"><UIcon name="i-lucide-map-pin" /> Peta</button>
-          <button type="button" class="pe-btn" @click="onAdd(addCountdown)"><UIcon name="i-lucide-timer" /> Countdown</button>
-          <button type="button" class="pe-btn" @click="onAdd(addRsvpOnce)"><UIcon name="i-lucide-mail-check" /> RSVP</button>
-          <button type="button" class="pe-btn" @click="giftOpen = true"><UIcon name="i-lucide-gift" /> Gift</button>
-          <button type="button" class="pe-btn" @click="onAdd(addBox)"><UIcon name="i-lucide-square-dashed" /> Kotak</button>
         </div>
         <div v-if="designer" class="pe-bar">
           <button type="button" class="pe-btn" @click="onAdd(addElement)"><UIcon name="i-lucide-type" /> Teks</button>
@@ -1555,29 +1943,74 @@ function togglePanel() {
           </button>
           <label class="pe-clr" title="Warna latar">
             <UIcon name="i-lucide-paint-bucket" />
-            <input type="color" :value="p.bg?.color || '#ffffff'" @input="setPageBg(i, { color: $event.target.value })" />
+            <input type="color" :value="p.bg?.color || '#ffffff'" @input="setPageBg(current, { color: $event.target.value })" />
           </label>
           <template v-if="p.panel?.shape === 'arch'">
             <label class="pe-clr" title="Warna panel">
               <UIcon name="i-lucide-panel-top" />
-              <input type="color" :value="p.panel?.color || '#ffffff'" @input="setPagePanel(i, { color: $event.target.value })" />
+              <input type="color" :value="p.panel?.color || '#ffffff'" @input="setPagePanel(current, { color: $event.target.value })" />
             </label>
             <label class="pe-clr" title="Transparansi panel">
               <UIcon name="i-lucide-droplet" />
-              <input type="range" min="0" max="1" step="0.05" :value="p.panel?.alpha ?? 1" class="pe-range" @input="setPagePanel(i, { alpha: Number($event.target.value) })" />
+              <input type="range" min="0" max="1" step="0.05" :value="p.panel?.alpha ?? 1" class="pe-range" @input="setPagePanel(current, { alpha: Number($event.target.value) })" />
             </label>
             <label class="pe-clr" title="Garis tepi panel">
               <UIcon name="i-lucide-square-dashed" />
-              <input type="color" :value="p.panel?.border || '#96483e'" @input="setPagePanel(i, { border: $event.target.value })" />
+              <input type="color" :value="p.panel?.border || '#96483e'" @input="setPagePanel(current, { border: $event.target.value })" />
             </label>
-            <button v-if="p.panel?.border" type="button" class="pe-btn ghost" @click="setPagePanel(i, { border: '' })">Tanpa garis</button>
+            <button v-if="p.panel?.border" type="button" class="pe-btn ghost" @click="setPagePanel(current, { border: '' })">Tanpa garis</button>
           </template>
-          <button v-if="p.bg?.image" type="button" class="pe-btn ghost" @click="setPageBg(i, { image: '' })"><UIcon name="i-lucide-x" /> Latar</button>
+          <button v-if="p.bg?.image" type="button" class="pe-btn ghost" @click="setPageBg(current, { image: '' })"><UIcon name="i-lucide-x" /> Latar</button>
+        </div>
+        <!-- KANVAS: semua halaman menyambung jadi satu, sama seperti preview -->
+        <div class="pe-stage-area">
+          <div class="pe-canvas" :style="{ width: stageW + 'px' }">
+            <div
+              v-for="s in canvasPages"
+              :key="s.id"
+              class="pe-sheet"
+              :class="{ on: s.id === openId, off: s.visible === false }"
+              :data-page="s.id"
+              @click="onSheetClick(s.id, $event)"
+              @dblclick="s.id === openId && onAreaDbl($event)"
+            >
+              <ElementHandles v-if="s.id === openId && handleId" :id="handleId" :el="s.elements.find((e) => e.id === handleId)" :scale="scale" :tick="`${measuredH}|${stageW}|${deskInline}|${deskTyping}|${dEl?.text}|${dEl?.size}`" :transform="!deskTyping" :body-drag="!deskTyping" :any-drag="!deskTyping" @move="onHandleMove" @duplicate="onHandleDup" @delete="onHandleDelete" />
+              <!-- desktop: tombol halaman di sisi kiri kanvas -->
+              <div class="pe-side" @click.stop>
+                <button type="button" title="Naikkan" aria-label="Naikkan halaman" :disabled="idxOf(s.id) === 0" @click="sideMove(s.id, -1)"><UIcon name="i-lucide-chevron-up" /></button>
+                <button type="button" title="Turunkan" aria-label="Turunkan halaman" :disabled="idxOf(s.id) === pages.length - 1" @click="sideMove(s.id, 1)"><UIcon name="i-lucide-chevron-down" /></button>
+                <button type="button" title="Tampilkan / sembunyikan" aria-label="Tampilkan atau sembunyikan halaman" @click="setPageVisible(idxOf(s.id), s.visible === false)"><UIcon :name="s.visible === false ? 'i-lucide-eye-off' : 'i-lucide-eye'" /></button>
+                <button type="button" title="Background halaman" aria-label="Background halaman" @click="sideDo(s.id, () => (bgOpen = true))"><UIcon name="i-lucide-image" /></button>
+                <button v-if="mode === 'swipe'" type="button" title="Ikon halaman" aria-label="Ikon halaman" @click="sideDo(s.id, () => (iconOpen = true))"><UIcon :name="`i-lucide-${pageIconName(s)}`" /></button>
+                <button type="button" title="Putar ulang gerakan" aria-label="Putar ulang gerakan" @click="replay[s.id] = (replay[s.id] || 0) + 1"><UIcon name="i-lucide-play" /></button>
+                <button type="button" title="Salin halaman" aria-label="Salin halaman" @click="sideDo(s.id, onDup)"><UIcon name="i-lucide-copy" /></button>
+                <button type="button" title="Hapus halaman" aria-label="Hapus halaman" :disabled="pages.length <= 1" @click="sideDo(s.id, onDel)"><UIcon name="i-lucide-trash-2" /></button>
+              </div>
+              <div class="pe-stage-wrap" :style="{ width: stageW + 'px', height: sheetH(s.id) + 'px' }">
+                <PageStage
+                  :key="`${s.id}-${replay[s.id] || 0}`" :page="s" :scale="scale" :height="stageH" :data="store.undangan" :designer="designer" editable
+                  :arrange="s.id === openId ? arrange : null" :inline="s.id === openId ? deskInline : ''" :typing="s.id === openId && deskTyping"
+                  @edit="(id, part) => pickOn(s.id, id, part)" @edit-slot="slotOn(s.id, $event)" @gallery-rects="onSheet(s.id, onRects, $event)"
+                  @gallery-crop="onSheet(s.id, onCrop, $event)" @gallery-cropmode="onSheet(s.id, onCropOpen, $event)" @measure="measured[s.id] = $event" @layer-move="onSheet(s.id, onLayerMove, $event)"
+                />
+              </div>
+            </div>
+          </div>
         </div>
       </div>
-    </div>
+    </template>
 
-    <button type="button" class="pe-addpage" @click="layoutOpen = true"><UIcon name="i-lucide-plus" /> Tambah Halaman</button>
+    <UModal v-model:open="gridOpen" title="Semua halaman" :ui="{ overlay: '!z-[100040]', content: '!z-[100041] w-[calc(100vw-24px)] max-w-[860px] mx-auto my-auto rounded-2xl !bg-white !text-slate-900 ring-1 ring-slate-200', title: '!text-[#004835] dark:!text-[#004835]', body: '!p-4' }">
+      <template #body>
+        <div class="pe-grid">
+          <button v-for="(pg, i) in pages" :key="pg.id" type="button" class="pe-gcard" :class="{ on: pg.id === openId, off: pg.visible === false }" @click="goPage(pg.id)">
+            <span class="pe-gth"><PageStage :page="pg" :scale="0.4" :height="PAGE_STAGE.height" :data="store.undangan" thumb still /></span>
+            <span class="pe-gl"><b>{{ i + 1 }}</b> {{ pageLabel(pg, i) }}</span>
+          </button>
+        </div>
+      </template>
+    </UModal>
+
     <Teleport to="body">
       <div v-if="showSelBar" class="pe-selbar" role="toolbar" aria-label="Elemen terpilih">
         <button type="button" class="pe-selbar-edit" @click="openEdit(selectedId)"><UIcon name="i-lucide-pencil-line" /><span>Edit {{ SEL_NAMES[selEl.type] || "elemen" }}</span></button>
@@ -1673,7 +2106,7 @@ function togglePanel() {
     </Transition>
 
     <!-- ATUR SUSUNAN GALERI (mode bebas): toolbar ala Canva -->
-    <div v-if="arrEl && !modalOpen" class="pe-arr" role="toolbar" aria-label="Atur susunan galeri">
+    <div v-if="arrEl && !modalOpen && compactMq" class="pe-arr" role="toolbar" aria-label="Atur susunan galeri">
       <!-- MODE CROP: geser foto di dalam frame + zoom -->
       <template v-if="arrange.crop">
         <div class="pe-arr-head">
@@ -1715,7 +2148,29 @@ function togglePanel() {
       </template>
     </div>
 
-    <UModal v-model:open="modalOpen" :title="modalTitle" :ui="modalUi" :modal="!sheetMode" :overlay="!sheetMode" :dismissible="!sheetMode">
+
+    <!-- toolbar melayang (desktop): muncul saat elemen diklik -->
+    <ElementFloatBar
+      v-if="floatEl && (wideMq || busyId)" @busy="onFloatBusy"
+      :el="floatEl"
+      :label="elLabel(floatEl)"
+      :can-front="canMove(1)"
+      :can-back="canMove(-1)"
+      :show-settings="!inlineOk(floatEl)"
+      :designer="designer"
+      :data="store.undangan"
+      :slot-index="galSlot" @update:slot-index="onGalSlot"
+      :label-bound="floatEl.type === 'button' && hasToken(floatEl.label)"
+      @move="floatMove"
+      @patch="patchFloat"
+      @duplicate="onHandleDup"
+      @delete="onHandleDelete"
+      @settings="openEditModal(floatEl.id)"
+      @done="endDeskInline"
+    />
+
+
+    <UModal v-model:open="modalOpen" :title="modalTitle" :ui="modalUi" :modal="!panelFree" :overlay="!panelFree" :dismissible="!panelFree" :content="NO_REFOCUS">
       <template #body>
         <div class="em-body">
           <!-- RSVP (user & desainer) -->
@@ -1934,6 +2389,8 @@ function togglePanel() {
               <textarea v-else v-model="draft.text" class="em-text" rows="5" placeholder="Ketik teks…" />
               <p v-if="editBound" class="em-hint">Perubahan ini ikut memperbarui data undangan.</p>
               <p v-if="editGuest" class="em-hint">Teks ini hanya contoh. Saat undangan dibuka, otomatis diganti nama tamu (dari link / data tamu).</p>
+              <p v-if="inBar" class="em-hint">Font, ukuran, warna, dan efek diatur lewat toolbar di atas halaman. Tutup panel ini untuk memunculkannya.</p>
+              <template v-if="!inBar">
               <div class="em-row">
                 <button type="button" class="em-tog" :class="{ on: draft.italic }" style="font-style: italic" aria-label="Miring" @click="draft.italic = !draft.italic">I</button>
                 <button type="button" class="em-tog" :class="{ on: draft.bold }" style="font-weight: 700" aria-label="Tebal" @click="draft.bold = !draft.bold">B</button>
@@ -1946,6 +2403,7 @@ function togglePanel() {
               </div>
               <div class="em-row em-fontrow"><FontField v-model="draft.font" :preview-text="draft.text" :size="Number(draft.size) || 24" :color="draft.color" :bold="draft.bold" :italic="draft.italic" /></div>
                 <div class="em-row"><TextEffectField :el="draft" /></div>
+              </template>
                 </template>
             </template>
             <template v-else-if="editingType === 'image'">
@@ -1969,12 +2427,15 @@ function togglePanel() {
             </template>
             <template v-else-if="editingType === 'button'">
               <div v-show="tabOn('isi')" class="em-grp">
-              <input v-model="draft.label" class="em-input" placeholder="Teks tombol" maxlength="40" />
-              <ButtonTargetField :draft="draft" :locked="!!editBindUrl" />
+              <p v-if="inBar" class="em-hint">Teks tombol, warna, ukuran, dan link diatur lewat toolbar di atas halaman. Tutup panel ini untuk memunculkannya.</p>
+              <input v-if="!inBar || hasToken(page?.elements.find((e) => e.id === editingId)?.label)" v-model="draft.label" class="em-input" placeholder="Teks tombol" maxlength="40" />
+              <ButtonTargetField v-if="!inBar" :draft="draft" :locked="!!editBindUrl" />
               </div>
               <div v-show="tabOn('gaya')" class="em-grp">
+                <template v-if="!inBar">
                 <ColorSwatches v-model="draft.bg" label="Warna tombol" title="Pilih Warna Tombol" default-value="#96483e" :swatches="BTN_SWATCHES" />
                 <ColorSwatches v-model="draft.color" label="Warna teks tombol" title="Pilih Warna Teks Tombol" default-value="#ffffff" />
+                </template>
               </div>
             </template>
           </template>
@@ -1986,6 +2447,8 @@ function togglePanel() {
               <TextToolSheet v-if="compactText" v-model:tool="tool" :draft="draft" :designer="designer" :locked="editLocked" :bound="!!editBound" :guest="editGuest" @move="moveEl" />
               <template v-else>
             <textarea v-model="draft.text" class="em-text" rows="5" placeholder="Ketik teks…" />
+            <p v-if="inBar" class="em-hint">Font, ukuran, warna, dan efek diatur lewat toolbar di atas halaman. Tutup panel ini untuk memunculkannya.</p>
+            <template v-if="!inBar">
             <div class="em-row">
               <button type="button" class="em-tog" :class="{ on: draft.italic }" style="font-style: italic" @click="draft.italic = !draft.italic">I</button>
               <button type="button" class="em-tog" :class="{ on: draft.bold }" style="font-weight: 700" @click="draft.bold = !draft.bold">B</button>
@@ -1998,6 +2461,7 @@ function togglePanel() {
             </div>
             <div class="em-row em-fontrow"><FontField v-model="draft.font" :preview-text="draft.text" :size="Number(draft.size) || 24" :color="draft.color" :bold="draft.bold" :italic="draft.italic" /></div>
                 <div class="em-row"><TextEffectField :el="draft" /></div>
+            </template>
               </template>
           </template>
 
@@ -2042,15 +2506,18 @@ function togglePanel() {
           <!-- TOMBOL -->
           <template v-else-if="editingType === 'button'">
             <div v-show="tabOn('isi')" class="em-grp">
-            <input v-model="draft.label" class="em-input" placeholder="Teks tombol" maxlength="40" />
-            <ButtonTargetField :draft="draft" :locked="!!editBindUrl" />
+            <p v-if="inBar" class="em-hint">Teks tombol, warna, ukuran, dan link diatur lewat toolbar di atas halaman. Tutup panel ini untuk memunculkannya.</p>
+            <input v-if="!inBar || hasToken(page?.elements.find((e) => e.id === editingId)?.label)" v-model="draft.label" class="em-input" placeholder="Teks tombol" maxlength="40" />
+            <ButtonTargetField v-if="!inBar" :draft="draft" :locked="!!editBindUrl" />
             </div>
             <div v-show="tabOn('gaya')" class="em-grp">
+              <template v-if="!inBar">
               <ColorSwatches v-model="draft.bg" label="Warna tombol" title="Pilih Warna Tombol" default-value="#96483e" :swatches="BTN_SWATCHES" />
               <ColorSwatches v-model="draft.color" label="Warna teks tombol" title="Pilih Warna Teks Tombol" default-value="#ffffff" />
+              </template>
             <div class="em-row">
               <FontField v-model="draft.font" :preview-text="draft.label" :size="Number(draft.size) || 18" :color="draft.color" />
-              <label class="em-lbl em-right">Ukuran <input v-model.number="draft.size" type="number" min="10" max="30" class="em-num" /></label>
+              <label v-if="!inBar" class="em-lbl em-right">Ukuran <input v-model.number="draft.size" type="number" min="10" max="30" class="em-num" /></label>
             </div>
             </div>
           </template>
@@ -2090,8 +2557,8 @@ function togglePanel() {
           </template>
 
           <!-- ANIMASI MASUK + URUTAN (semua elemen) -->
-          <div v-if="!compactText" v-show="!sheetTools.length" class="em-sep" />
-          <div v-if="!compactText" v-show="tabOn('anim')" class="em-grp">
+          <div v-if="!compactText && !inBar" v-show="!sheetTools.length" class="em-sep" />
+          <div v-if="!compactText && !inBar" v-show="tabOn('anim')" class="em-grp">
           <div :class="['em-anim', { 'em-anim-sheet': sheetTools.length }]">
             <div class="em-anim-title"><UIcon name="i-lucide-sparkles" /> Gerakan saat muncul</div>
             <p class="em-sub">Efek saat bagian ini muncul di undangan.</p>
@@ -2126,7 +2593,7 @@ function togglePanel() {
           </div>
           <div v-if="editingType !== 'layer'" class="em-row">
             <label class="em-lbl">Jarak atas <input v-model.number="draft.mt" type="number" min="0" max="300" class="em-num" /> px</label>
-            <span class="em-right em-move">
+            <span v-if="!inBar" class="em-right em-move">
               <button type="button" class="em-tog" title="Naikkan" @click="moveEl(-1)"><UIcon name="i-lucide-arrow-up" /></button>
               <button type="button" class="em-tog" title="Turunkan" @click="moveEl(1)"><UIcon name="i-lucide-arrow-down" /></button>
             </span>
@@ -2135,7 +2602,7 @@ function togglePanel() {
           </template>
 
           <!-- ANIMASI (animate.css) untuk mode user & RSVP -->
-          <template v-if="!compactText && (editingType === 'rsvp' || isBoxType || !designer || editingType === 'gallery-slot')">
+          <template v-if="!compactText && !inBar && (editingType === 'rsvp' || isBoxType || !designer || editingType === 'gallery-slot')">
             <div v-show="!sheetTools.length" class="em-sep" />
             <div v-show="tabOn('anim')" :class="['em-anim', { 'em-anim-sheet': sheetTools.length }]">
               <div class="em-anim-title"><UIcon name="i-lucide-sparkles" /> Gerakan saat muncul</div>
@@ -2221,81 +2688,109 @@ function togglePanel() {
 .em-fontrow :deep(.ff) { width: 100%; }
 .pe-root { display: flex; flex-direction: column; gap: 10px; margin: 4px 0 0; width: 100%; }
 .pe-item { scroll-margin-top: 12px; border-radius: 12px; transition: box-shadow .15s; }
-.pe-item.over { box-shadow: 0 -3px 0 #7ecec4; }
-.pe-item.over-end { box-shadow: 0 3px 0 #7ecec4; }
-.pe-item.dragging { position: relative; z-index: 20; opacity: .92; transition: none; pointer-events: none; filter: drop-shadow(0 8px 14px rgba(26, 46, 69, .28)); }
-.pe-row { margin: 0 12px; display: flex; align-items: center; gap: 12px; background: #fff; border-radius: 12px; padding: 10px 12px; box-shadow: 0 1px 6px rgba(26, 46, 69, .1); }
+.pe-item.over { box-shadow: 0 -3px 0 #a8dccb; }
+.pe-item.over-end { box-shadow: 0 3px 0 #a8dccb; }
+.pe-item.dragging { position: relative; z-index: 20; opacity: .92; transition: none; pointer-events: none; filter: drop-shadow(0 8px 14px rgba(0, 72, 53, .28)); }
+.pe-row { margin: 0 12px; display: flex; align-items: center; gap: 12px; background: #fff; border-radius: 12px; padding: 10px 12px; box-shadow: 0 1px 6px rgba(0, 72, 53, .1); }
 .pe-handle { color: #f97316; font-size: 20px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 40px; height: 40px; margin: -8px -6px -8px -8px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .pe-handle.off { color: #64748b; }
-.pe-rname { flex: 1; min-width: 0; font-size: 14px; color: #1a2e45; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pe-rname { flex: 1; min-width: 0; font-size: 14px; color: #004835; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pe-tog { position: relative; width: 44px; height: 26px; border-radius: 999px; background: #94a3b8; flex-shrink: 0; transition: background .15s; }
 .pe-tog span { position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 999px; background: #fff; transition: transform .15s; }
-.pe-tog.on { background: #7ecec4; }
+.pe-tog.on { background: #a8dccb; }
 .pe-tog.on span { transform: translateX(18px); }
-.pe-mode { margin: 0 12px; display: flex; align-items: center; gap: 8px; background: #fff; border-radius: 12px; padding: 8px 12px; box-shadow: 0 1px 6px rgba(26, 46, 69, .1); }
-.pe-mode-lbl { flex: 1; font-size: 13px; color: #1a2e45; }
-.pe-mode-btn { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 8px; border: 1px solid #cbd5e1; background: #fff; color: #1a2e45; font-size: 13px; }
-.pe-mode-btn.on { background: #7ecec4; border-color: #7ecec4; color: #1a2e45; font-weight: 600; }
-.pe-music { margin: 0 12px; display: flex; align-items: center; gap: 10px; background: #fff; border-radius: 12px; padding: 8px 12px; box-shadow: 0 1px 6px rgba(26, 46, 69, .1); }
+.pe-mode { margin: 0 12px; display: flex; align-items: center; gap: 8px; background: #fff; border-radius: 12px; padding: 8px 12px; box-shadow: 0 1px 6px rgba(0, 72, 53, .1); }
+.pe-mode-lbl { flex: 1; font-size: 13px; color: #004835; }
+.pe-mode-btn { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 8px; border: 1px solid #cbd5e1; background: #fff; color: #004835; font-size: 13px; }
+.pe-mode-btn.on { background: #a8dccb; border-color: #a8dccb; color: #004835; font-weight: 600; }
+.pe-music { margin: 0 12px; display: flex; align-items: center; gap: 10px; background: #fff; border-radius: 12px; padding: 8px 12px; box-shadow: 0 1px 6px rgba(0, 72, 53, .1); }
 .pe-music-ico { color: #b76b78; flex-shrink: 0; }
-.pe-music-name { flex: 1; min-width: 0; font-size: 13px; color: #1a2e45; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pe-music-name { flex: 1; min-width: 0; font-size: 13px; color: #004835; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pe-music-sw { flex: none; width: 46px; height: 28px; border-radius: 999px; border: 0; background: #cbd5e1; padding: 3px; display: inline-flex; align-items: center; cursor: pointer; transition: background-color .2s; -webkit-tap-highlight-color: transparent; }
 .pe-music-sw i { width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(15, 23, 42, .3); transition: transform .2s; }
-.pe-music-sw.on { background: #0f766e; }
+.pe-music-sw.on { background: #00664b; }
 .pe-music-sw.on i { transform: translateX(18px); }
 @media (prefers-reduced-motion: reduce) { .pe-music-sw, .pe-music-sw i { transition: none; } }
 .pe-code { width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; border: 1px solid #cbd5e1; background: #fff; color: #7c3aed; font-size: 18px; flex-shrink: 0; cursor: pointer; }
-.pe-edit { height: 34px; min-width: 58px; padding: 0 12px; border-radius: 8px; background: #cbd1d9; color: #1a2e45; font-size: 14px; flex-shrink: 0; }
+.pe-edit { height: 34px; min-width: 58px; padding: 0 12px; border-radius: 8px; background: #cbd1d9; color: #004835; font-size: 14px; flex-shrink: 0; }
 .pe-edit.on { box-shadow: 0 0 0 2px #aab3be; }
 
 .pe-open { background: #f4f4f5; padding: 12px 0 14px; margin-top: -4px; }
 .pe-toolbar { display: flex; align-items: center; gap: 8px; margin: 0 12px 12px; }
-.pe-ico { width: 38px; height: 38px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #cbd5e1; border-radius: 10px; color: #1a2e45; background: #fff; flex-shrink: 0; cursor: pointer; font-size: 18px; }
-.pe-ico.on { background: #e6f4f1; border-color: #7ecec4; color: #1a2e45; }
+.pe-ico { width: 38px; height: 38px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #cbd5e1; border-radius: 10px; color: #004835; background: #fff; flex-shrink: 0; cursor: pointer; font-size: 18px; }
+.pe-ico.on { background: #e6f4f1; border-color: #a8dccb; color: #004835; }
 .pe-ico:disabled { opacity: .35; }
-.pe-name { flex: 1; min-width: 0; height: 38px; border: 1px solid #cbd5e1; border-radius: 10px; padding: 0 12px; font-size: 14px; color: #1a2e45; background: #fff; }
+.pe-name { flex: 1; min-width: 0; height: 38px; border: 1px solid #cbd5e1; border-radius: 10px; padding: 0 12px; font-size: 14px; color: #004835; background: #fff; }
 .pe-stage-area { position: relative; display: flex; justify-content: center; padding: 0 12px; width: 100%; box-sizing: border-box; }
-.pe-stage-wrap { position: relative; overflow: hidden; border-radius: 22px; scroll-margin-top: 44px; }
+.pe-listbtn { margin: 0 12px; display: flex; align-items: center; justify-content: center; gap: 8px; height: 40px; flex-shrink: 0; border-radius: 12px; border: 1px solid #cbd5e1; background: #fff; color: #004835; font-size: 14px; font-weight: 600; }
+@media (min-width: 768px) { .pe-listbtn { display: none; } }
+@media (max-width: 767px) { .pe-root.list-closed > .pe-item, .pe-root.list-closed > .pe-addpage { display: none; } }
+.pe-side { display: none; }
+@media (min-width: 1024px) {
+  .pe-head .pe-toolbar { display: none; }
+  .pe-head { position: static; margin: 0; display: flex; justify-content: center; }
+  .pe-head .pe-zoom { position: fixed; left: 88px; right: 0; bottom: 0; width: auto; height: 44px; margin: 0 !important; padding: 0 12px; border-radius: 0; border: 0; box-shadow: none; background: #f4f5f7; justify-content: flex-end; gap: 6px; z-index: 31; white-space: nowrap; }
+  .pe-side { position: absolute; top: 4px; right: 100%; margin-right: 8px; display: flex; flex-direction: column; gap: 2px; }
+  .pe-side button { width: 28px; height: 28px; border: 0; border-radius: 6px; background: transparent; color: #64748b; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+  .pe-side button:hover:not(:disabled) { background: #fff; color: #00664b; }
+  .pe-side button:disabled { opacity: .3; cursor: default; }
+  .pe-sheet.on::before { display: none; }
+  .pe-sheet.on > .pe-stage-wrap::after { content: ""; position: absolute; inset: 0; border: 1px solid #00664b; pointer-events: none; z-index: 40; }
+  .pe-sheet.off { opacity: 1; }
+  .pe-sheet.off > .pe-stage-wrap { opacity: .5; }
+}
+.pe-canvas { flex: none; box-shadow: 0 6px 24px rgba(15, 23, 42, .16); }
+.pe-sheet { position: relative; scroll-margin-top: 64px; }
+.pe-sheet.on { z-index: 2; }
+.pe-sheet.on::before { content: ""; position: absolute; top: 0; bottom: 0; left: -7px; width: 3px; background: #00664b; }
+.pe-sheet.off { opacity: .5; }
+.pe-stage-wrap { position: relative; overflow: hidden; }
+/* saat mengetik, cukup satu bingkai: bingkai pegangan. Garis milik kotak ketik disembunyikan. */
+.pe-sheet:has(.eh-frame) :deep(.ps-inline) { outline: none; }
+.pe-sheet:has(.ps-inline) :deep(.editable) { outline-color: transparent; }
+.pe-head { margin-bottom: 10px; }
+.pe-head .pe-toolbar, .pe-head .pe-zoom { margin-bottom: 8px; }
+@media (min-width: 1024px) { .pe-head { position: sticky; top: 0; z-index: 30; } }
 .pe-bar { display: flex; align-items: center; gap: 8px; padding: 12px 12px 0; overflow-x: auto; }
 .pe-bar2 { padding-top: 8px; }
 @media (max-width: 767px) { .pe-bar-desk { display: none; } } /* di HP tambah elemen lewat tombol "Tambah" di nav bawah */
 .pe-selbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 100008; max-width: 480px; margin: 0 auto; display: flex; gap: 8px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px)); background: #fff; border-radius: 18px 18px 0 0; box-shadow: 0 -8px 30px rgba(15, 23, 42, .14); }
-.pe-selbar-edit { flex: 1; min-height: 48px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 14px; background: #7ecec4; color: #1a2e45; font-size: 15px; font-weight: 700; -webkit-tap-highlight-color: transparent; }
+.pe-selbar-edit { flex: 1; min-height: 48px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 14px; background: #a8dccb; color: #004835; font-size: 15px; font-weight: 700; -webkit-tap-highlight-color: transparent; }
 .pe-selbar-edit:active { background: #5fb8ad; }
 .pe-selbar-x { flex: 0 0 48px; min-height: 48px; display: inline-flex; align-items: center; justify-content: center; border-radius: 14px; border: 1px solid #e2e8f0; color: #64748b; font-size: 20px; }
 .pe-addm-bg { position: fixed; inset: 0; z-index: 100012; background: rgba(15, 23, 42, .35); display: flex; align-items: flex-end; justify-content: center; }
 .pe-addm { width: 100%; max-width: 480px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 16px 12px calc(16px + env(safe-area-inset-bottom, 0px)); background: #fff; border-radius: 20px 20px 0 0; box-shadow: 0 -8px 30px rgba(15, 23, 42, .18); }
-.pe-addm button { min-height: 76px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border-radius: 16px; border: 1px solid #e2e8f0; background: #f8fafc; color: #1a2e45; font-size: 12px; font-weight: 700; -webkit-tap-highlight-color: transparent; }
-.pe-addm button:active { background: #ccfbf1; color: #0f766e; }
+.pe-addm button { min-height: 76px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border-radius: 16px; border: 1px solid #e2e8f0; background: #f8fafc; color: #004835; font-size: 12px; font-weight: 700; -webkit-tap-highlight-color: transparent; }
+.pe-addm button:active { background: #ccfbf1; color: #00664b; }
 .pe-addm button :deep(svg), .pe-addm button .iconify { font-size: 24px; }
 .pe-addm-enter-active, .pe-addm-leave-active { transition: opacity .18s; }
 .pe-addm-enter-active .pe-addm, .pe-addm-leave-active .pe-addm { transition: transform .22s ease; }
 .pe-addm-enter-from, .pe-addm-leave-to { opacity: 0; }
 .pe-addm-enter-from .pe-addm, .pe-addm-leave-to .pe-addm { transform: translateY(40px); }
-.pe-btn { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 8px; background: #7ecec4; color: #1a2e45; font-size: 13px; font-weight: 600; flex-shrink: 0; white-space: nowrap; }
-.pe-btn.ghost { background: #fff; color: #1a2e45; border: 1px solid #cbd5e1; }
-.pe-clr { display: inline-flex; align-items: center; gap: 4px; color: #1a2e45; flex-shrink: 0; }
+.pe-btn { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 8px; background: #a8dccb; color: #004835; font-size: 13px; font-weight: 600; flex-shrink: 0; white-space: nowrap; }
+.pe-btn.ghost { background: #fff; color: #004835; border: 1px solid #cbd5e1; }
+.pe-clr { display: inline-flex; align-items: center; gap: 4px; color: #004835; flex-shrink: 0; }
 .pe-clr input[type="color"] { width: 32px; height: 32px; padding: 0; border: 1px solid #cbd5e1; border-radius: 8px; background: none; cursor: pointer; }
-.pe-range { width: 84px; accent-color: #7ecec4; }
-.em-range { width: 90px; accent-color: #7ecec4; vertical-align: middle; }
-.pe-addpage { margin: 0 12px; display: flex; align-items: center; justify-content: center; gap: 6px; height: 42px; border: 1px dashed #94a3b8; border-radius: 12px; color: #1a2e45; font-size: 14px; background: #fff; }
+.pe-range { width: 84px; accent-color: #a8dccb; }
+.em-range { width: 90px; accent-color: #a8dccb; vertical-align: middle; }
+.pe-addpage { margin: 0 12px; display: flex; align-items: center; justify-content: center; gap: 6px; height: 42px; border: 1px dashed #94a3b8; border-radius: 12px; color: #004835; font-size: 14px; background: #fff; }
 
 /* modal */
-.em-body { display: flex; flex-direction: column; gap: 14px; padding: 4px 2px; color: #1a2e45; }
+.em-body { display: flex; flex-direction: column; gap: 14px; padding: 4px 2px; color: #004835; }
 .em-grp { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .em-grp > .em-select { flex: none; width: 100%; max-width: 100%; }
 .em-footwrap { display: flex; flex-direction: column; gap: 8px; width: 100%; min-width: 0; }
-.em-text { width: 100%; border: 1px solid #cbd5e1; border-radius: 10px; padding: 10px 12px; font-size: 14px; line-height: 1.5; resize: vertical; color: #1a2e45; background: #fff; }
+.em-text { width: 100%; border: 1px solid #cbd5e1; border-radius: 10px; padding: 10px 12px; font-size: 14px; line-height: 1.5; resize: vertical; color: #004835; background: #fff; }
 .em-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-.em-tog { min-width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #cbd5e1; border-radius: 8px; color: #1a2e45; background: #fff; flex-shrink: 0; font-size: 13px; }
+.em-tog { min-width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #cbd5e1; border-radius: 8px; color: #004835; background: #fff; flex-shrink: 0; font-size: 13px; }
 .em-tog.wide { flex: 1; padding: 0 10px; }
-.em-tog.on { background: #7ecec4; border-color: #7ecec4; color: #1a2e45; }
-.em-select { flex: 1; min-width: 0; height: 36px; border: 1px solid #cbd5e1; border-radius: 10px; padding: 0 10px; font-size: 14px; background: #fff; color: #1a2e45; }
+.em-tog.on { background: #a8dccb; border-color: #a8dccb; color: #004835; }
+.em-select { flex: 1; min-width: 0; height: 36px; border: 1px solid #cbd5e1; border-radius: 10px; padding: 0 10px; font-size: 14px; background: #fff; color: #004835; }
 /* dropdown di kolom (em-body) jangan ikut flex:1 vertikal; penuh lebar, teks panjang dipotong rapi */
 .em-body > .em-select { flex: none; width: 100%; max-width: 100%; text-overflow: ellipsis; }
 @media (max-width: 640px) { .em-select, .em-input { font-size: 16px; } }
-.em-input { width: 100%; height: 38px; border: 1px solid #cbd5e1; border-radius: 10px; padding: 0 12px; font-size: 14px; background: #fff; color: #1a2e45; }
-.em-media { display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 14px; border-radius: 10px; background: #7ecec4; color: #1a2e45; font-size: 13px; font-weight: 600; flex-shrink: 0; }
+.em-input { width: 100%; height: 38px; border: 1px solid #cbd5e1; border-radius: 10px; padding: 0 12px; font-size: 14px; background: #fff; color: #004835; }
+.em-media { display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 14px; border-radius: 10px; background: #a8dccb; color: #004835; font-size: 13px; font-weight: 600; flex-shrink: 0; }
 .em-bigpv { display: flex; align-items: center; justify-content: center; margin-bottom: 4px; }
 .em-bigpv.empty { background: #f1f5f9; border-radius: 14px; }
 .em-center { justify-content: center; }
@@ -2311,10 +2806,10 @@ function togglePanel() {
 .em-anim-sheet .em-anim-grid { gap: 10px; }
 .em-anim-sheet .em-field-lbl { font-size: 12px; color: #64748b; }
 .em-anim-sheet .em-play { width: 100%; }
-.em-anim-title { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; color: #1a2e45; }
+.em-anim-title { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; color: #004835; }
 .em-sub { margin: -8px 0 0; font-size: 12px; color: #64748b; }
 .em-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.em-field-lbl { font-size: 13px; font-weight: 600; color: #1a2e45; }
+.em-field-lbl { font-size: 13px; font-weight: 600; color: #004835; }
 .em-field .em-select { flex: none; width: 100%; }
 .em-anim-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .em-unit { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #64748b; }
@@ -2332,18 +2827,18 @@ function togglePanel() {
 .em-crop img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
 .em-crop-hint { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; background: rgba(15, 23, 42, .65); color: #fff; font-size: 11px; font-weight: 600; white-space: nowrap; pointer-events: none; }
 .em-zoom { display: flex; align-items: center; justify-content: center; gap: 10px; }
-.em-zoom-b { width: 34px; height: 34px; border-radius: 999px; border: 1.5px solid #cbd5e1; background: #fff; color: #1a2e45; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.em-zoom-b { width: 34px; height: 34px; border-radius: 999px; border: 1.5px solid #cbd5e1; background: #fff; color: #004835; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
 .em-zoom-b:disabled { opacity: .35; cursor: default; }
-.em-zoom-v { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: #1a2e45; min-width: 150px; justify-content: center; }
+.em-zoom-v { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: #004835; min-width: 150px; justify-content: center; }
 .em-crop-reset { align-self: center; }
 .em-pv-gal { display: block; width: 84px; zoom: 1.7; pointer-events: none; }
-.em-more { display: flex; align-items: center; gap: 8px; width: 100%; padding: 12px 14px; border: 1.5px solid #7ecec4; border-radius: 12px; background: #e6f4f1; color: #0f766e; font-size: 13px; font-weight: 600; text-align: left; cursor: pointer; }
+.em-more { display: flex; align-items: center; gap: 8px; width: 100%; padding: 12px 14px; border: 1.5px solid #a8dccb; border-radius: 12px; background: #e6f4f1; color: #00664b; font-size: 13px; font-weight: 600; text-align: left; cursor: pointer; }
 .em-more span { flex: 1; }
 .em-more:disabled { opacity: .45; cursor: default; }
 .em-pv-empty { font-size: 12px; color: #64748b; }
 .em-pv-text { display: block; max-width: 100%; white-space: pre-wrap; word-break: break-word; line-height: 1.3; }
 .em-pv-btn { display: inline-block; padding: 8px 18px; border-radius: 999px; font-weight: 600; max-width: 100%; word-break: break-word; }
-.em-play { display: inline-flex; justify-content: center; align-items: center; gap: 6px; height: 40px; padding: 0 14px; border-radius: 10px; background: #7ecec4; color: #1a2e45; font-size: 13px; font-weight: 600; flex-shrink: 0; }
+.em-play { display: inline-flex; justify-content: center; align-items: center; gap: 6px; height: 40px; padding: 0 14px; border-radius: 10px; background: #a8dccb; color: #004835; font-size: 13px; font-weight: 600; flex-shrink: 0; }
 .em-gs-top { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
 .em-gs-thumb { width: 100%; aspect-ratio: 4 / 3; max-height: 280px; border-radius: 14px; overflow: hidden; background: #e2e8f0; color: #64748b; font-size: 12px; display: flex; align-items: center; justify-content: center; text-align: center; border: 1px solid #e2e8f0; }
 .em-gs-thumb img { width: 100%; height: 100%; object-fit: cover; }
@@ -2353,22 +2848,22 @@ function togglePanel() {
 .em-slots.row { display: flex; overflow-x: auto; gap: 10px; padding-bottom: 4px; scroll-snap-type: x proximity; }
 .em-slots.row .em-slot { flex: 0 0 84px; scroll-snap-align: start; }
 .em-acts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-.em-acts button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 52px; padding: 6px 2px; border: 1px solid #cbd5e1; border-radius: 12px; background: #fff; color: #1a2e45; font-size: 11px; font-weight: 600; }
+.em-acts button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 52px; padding: 6px 2px; border: 1px solid #cbd5e1; border-radius: 12px; background: #fff; color: #004835; font-size: 11px; font-weight: 600; }
 .em-acts button:disabled { opacity: .4; }
 .em-acts button.danger { color: #b42318; border-color: #fecaca; }
 .em-slot { position: relative; }
 .em-slot-mv { position: absolute; left: 5px; bottom: 5px; display: inline-flex; gap: 4px; }
-.em-slot-mv button { width: 26px; height: 26px; border-radius: 8px; background: rgba(255, 255, 255, .92); color: #1a2e45; font-size: 13px; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 1px 3px rgba(0, 0, 0, .3); }
+.em-slot-mv button { width: 26px; height: 26px; border-radius: 8px; background: rgba(255, 255, 255, .92); color: #004835; font-size: 13px; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 1px 3px rgba(0, 0, 0, .3); }
 .em-slot-mv button:disabled { opacity: .35; }
 .em-pos { display: grid; grid-template-columns: repeat(3, 44px); gap: 8px; padding: 10px; border: 1px solid #e2e8f0; border-radius: 14px; background: #f8fafc; width: max-content; }
 .em-pos-b { width: 44px; height: 44px; border-radius: 10px; border: 1.5px solid #cbd5e1; background: #fff; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: border-color .15s, background .15s; }
 .em-pos-b span { width: 10px; height: 10px; border-radius: 999px; background: #94a3b8; }
-.em-pos-b.on { border-color: #7ecec4; background: #7ecec4; }
-.em-pos-b.on span { background: #1a2e45; }
+.em-pos-b.on { border-color: #a8dccb; background: #a8dccb; }
+.em-pos-b.on span { background: #004835; }
 .em-focus { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border: 1px solid #e2e8f0; border-radius: 12px; background: #f8fafc; }
 .em-focus .em-lbl { display: grid; grid-template-columns: 78px 1fr; align-items: center; gap: 10px; font-size: 13px; color: #475569; }
 .em-range-w { width: 100%; min-width: 0; height: 22px; }
-.em-gs-reset { align-self: flex-start; color: #0f766e; font-weight: 600; }
+.em-gs-reset { align-self: flex-start; color: #00664b; font-weight: 600; }
 .em-slot-btn { width: 100%; aspect-ratio: 1; border: 1.5px dashed #94a3b8; border-radius: 12px; background: #f1f5f9; color: #64748b; font-size: 26px; overflow: hidden; display: flex; align-items: center; justify-content: center; }
 .em-slot-btn img { width: 100%; height: 100%; object-fit: cover; }
 .em-slot-x { position: absolute; top: 5px; right: 5px; width: 26px; height: 26px; border-radius: 999px; background: rgba(15, 23, 42, .75); color: #fff; font-size: 14px; display: inline-flex; align-items: center; justify-content: center; }
@@ -2376,14 +2871,14 @@ function togglePanel() {
 .em-lbl { display: flex; align-items: center; gap: 8px; font-size: 14px; }
 .em-right { margin-left: auto; }
 .em-color { width: 28px; height: 28px; padding: 0; border: 1px solid #cbd5e1; border-radius: 999px; background: none; cursor: pointer; }
-.em-num { width: 72px; height: 34px; border: 1px solid #cbd5e1; border-radius: 10px; padding: 0 8px; font-size: 14px; color: #1a2e45; background: #fff; }
+.em-num { width: 72px; height: 34px; border: 1px solid #cbd5e1; border-radius: 10px; padding: 0 8px; font-size: 14px; color: #004835; background: #fff; }
 .em-move { display: inline-flex; gap: 6px; }
 .em-foot { display: flex; align-items: center; justify-content: flex-end; gap: 10px; width: 100%; }
 .em-del.danger { background: #fee2e2; color: #b42318; }
-.em-del { height: 40px; padding: 0 16px; border-radius: 10px; background: #cbd5e1; color: #1a2e45; font-weight: 600; font-size: 14px; }
-.em-save { height: 40px; padding: 0 20px; border-radius: 10px; background: #7ecec4; color: #1a2e45; font-weight: 700; font-size: 14px; }
+.em-del { height: 40px; padding: 0 16px; border-radius: 10px; background: #cbd5e1; color: #004835; font-weight: 600; font-size: 14px; }
+.em-save { height: 40px; padding: 0 20px; border-radius: 10px; background: #a8dccb; color: #004835; font-weight: 700; font-size: 14px; }
 /* ── galeri: ramah sentuh (HP) & pengaturan lanjutan ── */
-.em-adv { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 0 14px; border: 1.5px solid #cbd5e1; border-radius: 12px; background: #fff; color: #1a2e45; font-size: 14px; font-weight: 600; cursor: pointer; }
+.em-adv { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 0 14px; border: 1.5px solid #cbd5e1; border-radius: 12px; background: #fff; color: #004835; font-size: 14px; font-weight: 600; cursor: pointer; }
 .em-adv span { flex: 1; text-align: left; }
 .em-adv-chev { transition: transform .2s; }
 .em-adv-chev.open { transform: rotate(180deg); }
@@ -2401,27 +2896,153 @@ function togglePanel() {
 .em-slot-x { width: 32px; height: 32px; }
 .pe-arr { position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; max-width: 640px; margin: 0 auto; background: #fff; border-radius: 18px 18px 0 0; box-shadow: 0 -8px 30px rgba(15,23,42,.18); padding: 10px 8px calc(6px + env(safe-area-inset-bottom, 0px)); }
 .pe-arr-head { display: flex; align-items: center; gap: 8px; padding: 0 4px 8px; }
-.pe-arr-badge { flex-shrink: 0; height: 26px; padding: 0 10px; border-radius: 999px; background: #0f766e; color: #fff; font-size: 12px; font-weight: 700; line-height: 26px; }
+.pe-arr-badge { flex-shrink: 0; height: 26px; padding: 0 10px; border-radius: 999px; background: #00664b; color: #fff; font-size: 12px; font-weight: 700; line-height: 26px; }
 .pe-arr-hint { flex: 1; min-width: 0; font-size: 11px; line-height: 1.3; color: #64748b; }
-.pe-arr-hint b { color: #0f766e; }
-.pe-arr-ic { flex-shrink: 0; width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; border-radius: 12px; border: 1px solid #e2e8f0; background: #fff; color: #1a2e45; font-size: 18px; }
+.pe-arr-hint b { color: #00664b; }
+.pe-arr-ic { flex-shrink: 0; width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; border-radius: 12px; border: 1px solid #e2e8f0; background: #fff; color: #004835; font-size: 18px; }
 .pe-arr-ic:disabled { opacity: .35; }
-.pe-arr-done { flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px; border-radius: 12px; background: #1a2e45; color: #fff; font-size: 13px; font-weight: 700; }
+.pe-arr-done { flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px; border-radius: 12px; background: #004835; color: #fff; font-size: 13px; font-weight: 700; }
 .pe-arr-tools { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; border-top: 1px solid #e2e8f0; padding-top: 8px; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent 100%); mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent 100%); }
 .pe-arr-tools::-webkit-scrollbar { display: none; }
 .pe-arr-tools button { flex: 1 0 auto; min-width: 66px; min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 6px 4px; border-radius: 14px; background: transparent; color: #334155; font-size: 11px; font-weight: 600; -webkit-tap-highlight-color: transparent; transition: background-color .15s, transform .15s; }
 .pe-arr-tools button :first-child { font-size: 22px; }
-.pe-arr-tools button:active:not(:disabled) { background: #ccfbf1; color: #0f766e; transform: scale(.94); }
+.pe-arr-tools button:active:not(:disabled) { background: #ccfbf1; color: #00664b; transform: scale(.94); }
 .pe-arr-tools button:disabled { opacity: .35; }
 .pe-arr-tools button.danger { color: #b42318; }
 .pe-crop-row { display: flex; align-items: center; gap: 8px; padding: 0 4px 8px; }
 .pe-crop-range { flex: 1; min-width: 0; height: 40px; accent-color: #7c3aed; touch-action: pan-x; }
-.pe-crop-val { flex-shrink: 0; min-width: 44px; text-align: right; font-size: 12px; font-weight: 700; color: #1a2e45; }
+.pe-crop-val { flex-shrink: 0; min-width: 44px; text-align: right; font-size: 12px; font-weight: 700; color: #004835; }
+.pe-dtool { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 100006; width: min(640px, calc(100vw - 32px)); max-height: 42dvh; overflow-x: hidden; overflow-y: auto; padding: 10px 12px; border-radius: 20px; background: #fff; color: #0f172a; box-shadow: 0 8px 30px rgba(15, 23, 42, .22); border: 1px solid #e2e8f0; }
+.pe-dtool-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.pe-dtool-hint { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: #64748b; }
+.pe-dtool-done { height: 32px; padding: 0 14px 0 10px; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; background: #00664b; color: #fff; border: 0; font-size: 13px; font-weight: 700; }
+.pe-dtool-done:hover { background: #004835; }
+.pe-zoom { display: flex; align-items: center; justify-content: center; gap: 4px; width: max-content; margin: 0 auto 10px; padding: 4px; border-radius: 999px; background: #fff; border: 1px solid #e2e8f0; box-shadow: 0 1px 6px rgba(0, 72, 53, .1); }
+.pe-zoom-v { min-width: 38px; text-align: center; font-size: 13px; font-weight: 600; color: #334155; font-variant-numeric: tabular-nums; border: 0; background: transparent; padding: 0 4px; }
+.pe-zoom-pct { cursor: pointer; border-radius: 6px; height: 28px; }
+.pe-zoom-pct:hover { background: #e8edf2; }
+.pe-zoom-range { width: 150px; height: 4px; accent-color: #00664b; cursor: pointer; margin-right: 6px; }
+.pe-zb { height: 32px; min-width: 32px; padding: 0 6px; border: 0; border-radius: 8px; background: transparent; color: #334155; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; font-weight: 600; cursor: pointer; }
+.pe-zb:hover { background: #e8edf2; }
+.pe-zb.on { background: #dbe5e0; color: #004835; }
+.pe-zb-txt { padding: 0 12px; }
+.pe-pop { position: absolute; bottom: calc(100% + 8px); right: 12px; background: #fff; border: 1px solid #dfe5ec; border-radius: 14px; box-shadow: 0 10px 30px rgba(15, 23, 42, .16); }
+.pe-strip { display: flex; gap: 8px; padding: 10px; max-width: min(760px, calc(100vw - 160px)); overflow-x: auto; }
+.pe-mode2 { flex: none; display: inline-flex; padding: 3px; gap: 2px; border-radius: 10px; background: #eef2f6; margin-right: 4px; }
+.pe-mode2 button { height: 28px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: #475569; display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.pe-mode2 button.on { background: #fff; color: #004835; box-shadow: 0 1px 3px rgba(0, 72, 53, .15); }
+.pe-chip { flex: none; display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px 0 6px; border: 1px solid #dfe5ec; border-radius: 10px; background: #fff; color: #334155; font-size: 13px; cursor: pointer; }
+.pe-chip b { width: 22px; height: 22px; border-radius: 6px; background: #eef2f6; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; }
+.pe-chip.on { border-color: #00664b; background: #eef8f4; color: #004835; }
+.pe-chip.on b { background: #00664b; color: #fff; }
+.pe-chip.off { opacity: .55; }
+.pe-help { width: 300px; padding: 14px; display: flex; flex-direction: column; gap: 8px; white-space: normal; }
+.pe-help-h { margin: 0 0 2px; font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #64748b; }
+.pe-help-r { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12.5px; color: #334155; }
+.pe-help-r kbd { padding: 2px 7px; border: 1px solid #dfe5ec; border-radius: 6px; background: #f7f8fa; font: 600 11.5px/1.5 inherit; color: #004835; white-space: nowrap; }
+.pe-help-tour { margin-top: 4px; height: 36px; border: 0; border-radius: 10px; background: #00664b; color: #fff; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; font-weight: 700; cursor: pointer; }
+.pe-help-tour:hover { background: #004835; }
+.pe-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; max-height: 70vh; overflow-y: auto; }
+.pe-gcard { display: flex; flex-direction: column; gap: 6px; padding: 6px; border: 1px solid #dfe5ec; border-radius: 12px; background: #fff; cursor: pointer; text-align: left; }
+.pe-gcard:hover { border-color: #7fb09f; }
+.pe-gcard.on { border-color: #00664b; box-shadow: 0 0 0 2px rgba(0, 102, 75, .2); }
+.pe-gcard.off { opacity: .55; }
+.pe-gth { position: relative; display: block; width: 144px; height: 256px; margin: 0 auto; overflow: hidden; border-radius: 8px; background: #eef2f6; pointer-events: none; }
+.pe-gl { font-size: 12.5px; color: #334155; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pe-gl b { color: #00664b; margin-right: 4px; }
+.rp-root { margin: 12px 16px 0; background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; box-shadow: 0 1px 6px rgba(0, 72, 53, .08); overflow: hidden; color: #004835; }
+.rp-tabs { display: grid; grid-template-columns: 1fr 1fr; background: #f1f5f9; padding: 4px; gap: 4px; }
+.rp-tab { height: 38px; border: 0; border-radius: 12px; background: transparent; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; font-weight: 700; color: #64748b; cursor: pointer; }
+.rp-tab.on { background: #fff; color: #004835; box-shadow: 0 1px 4px rgba(0, 72, 53, .12); }
+.rp-tab.on svg { color: #2f8f73; }
+.rp-pane { padding: 12px; max-height: calc(100dvh - 190px); overflow-y: auto; }
+.rp-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.rp-title { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #8794a6; }
+.rp-hint { margin: 2px 0 10px; font-size: 12px; color: #64748b; }
+.rp-done { height: 30px; padding: 0 12px 0 8px; border: 0; border-radius: 999px; display: inline-flex; align-items: center; gap: 5px; background: #004835; color: #fff; font-size: 12px; font-weight: 700; cursor: pointer; }
+.rp-presets { display: grid; gap: 8px; margin-bottom: 16px; }
+.rp-preset { width: 100%; padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 8px; background: #fff; color: #004835; text-align: left; line-height: 1.3; cursor: pointer; }
+.rp-preset:hover, .rp-preset:focus-visible { background: #e8f5f3; border-color: #a8dccb; }
+.rp-empty { display: flex; gap: 10px; align-items: flex-start; padding: 14px 12px; border-radius: 12px; background: #f8fafc; color: #64748b; font-size: 13px; line-height: 1.45; }
+.rp-actions { display: flex; flex-direction: column; gap: 8px; margin: 8px 0 10px; }
+.rp-btn { height: 38px; border: 1px solid #e2e8f0; border-radius: 12px; background: #fff; display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px; font-weight: 600; color: #004835; cursor: pointer; }
+.rp-btn:hover { background: #f8fafc; }
+.rp-danger { color: #dc2626; }
+.rp-sec { border: 1.5px solid #e2e8f0; border-radius: 14px; background: #fff; cursor: pointer; transition: border-color .15s, background .15s; }
+.rp-sec:hover { border-color: #cbd5e1; }
+.rp-sec.on { border-color: #a8dccb; background: #f0faf8; }
+.rp-sec.off .rp-name, .rp-sec.off .rp-thumb { opacity: .45; }
+.rp-sec.over { box-shadow: 0 -3px 0 #2f8f73; }
+.rp-sec.drag { opacity: .5; }
+.rp-sec-main { display: flex; align-items: center; gap: 8px; padding: 8px 10px; }
+.rp-grip { color: #94a3b8; cursor: grab; display: inline-flex; }
+.rp-num { width: 22px; height: 22px; border-radius: 999px; background: #eef2f7; color: #475569; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.rp-thumb { width: 34px; height: 34px; border-radius: 9px; background: #e6f6f3; color: #2f8f73; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.rp-name { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rp-input { flex: 1; min-width: 0; height: 30px; border: 1.5px solid #a8dccb; border-radius: 8px; padding: 0 8px; font-size: 14px; outline: none; }
+.rp-ico { width: 30px; height: 30px; border: 0; background: transparent; border-radius: 8px; color: #64748b; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex: none; }
+.rp-ico:hover { background: rgba(0, 72, 53, .06); }
+.rp-sec-acts { display: flex; gap: 6px; padding: 0 10px 10px; }
+.rp-mini { flex: 1; height: 30px; border: 1px solid #e2e8f0; border-radius: 9px; background: #fff; display: inline-flex; align-items: center; justify-content: center; gap: 5px; font-size: 12px; font-weight: 600; color: #004835; cursor: pointer; }
+.rp-mini:disabled { opacity: .4; cursor: not-allowed; }
+.rp-add { width: 100%; margin-top: 10px; height: 40px; border: 1.5px dashed #a8dccb; border-radius: 12px; background: #f0faf8; color: #004835; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; font-weight: 700; cursor: pointer; }
+.rp-mu { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid #e2e8f0; border-radius: 12px; background: #fff; }
+.rp-mu-ic { color: #2f8f73; flex: none; }
+.rp-sub { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; margin: -4px -4px 12px; border-bottom: 1px solid #e2e8f0; }
+.rp-subtab { height: 38px; border: 0; border-bottom: 2.5px solid transparent; background: transparent; display: inline-flex; align-items: center; justify-content: center; gap: 5px; font-size: 12.5px; font-weight: 700; color: #64748b; cursor: pointer; }
+.rp-subtab.on { color: #00664b; border-bottom-color: #a8dccb; }
+.rp-lbl { margin: 12px 0 6px; font-size: 13px; font-weight: 700; }
+.rp-ta, .rp-text { width: 100%; border: 1px solid #e2e8f0; border-radius: 12px; padding: 8px 10px; font-size: 14px; outline: none; resize: vertical; background: #fff; }
+.rp-text { height: 38px; padding: 0 10px; }
+.rp-ta:focus, .rp-text:focus { border-color: #a8dccb; }
+.rp-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 12px 0 0; font-size: 13px; font-weight: 700; }
+.rp-step { display: inline-flex; align-items: center; border: 1px solid #e2e8f0; border-radius: 10px; overflow: hidden; }
+.rp-step button { width: 32px; height: 32px; border: 0; border-left: 1px solid #e2e8f0; background: #f8fafc; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.rp-step input { width: 46px; height: 32px; border: 0; text-align: center; font-size: 13px; font-weight: 700; outline: none; }
+.rp-seg { display: inline-flex; align-items: center; gap: 2px; padding: 3px; border: 1px solid #e2e8f0; border-radius: 10px; }
+.rp-seg button { width: 30px; height: 28px; border: 0; border-radius: 7px; background: transparent; display: inline-flex; align-items: center; justify-content: center; color: #475569; cursor: pointer; }
+.rp-seg button.on { background: #e6f6f3; color: #00664b; }
+.rp-lay { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1.5px solid #e2e8f0; border-radius: 12px; background: #fff; cursor: pointer; }
+.rp-lay.on { border-color: #a8dccb; background: #f0faf8; }
+.rp-lay-ic { color: #2f8f73; flex: none; }
+.rp-img { display: grid; grid-template-columns: 96px 1fr; gap: 10px; align-items: stretch; }
+.rp-img-th { height: 84px; border-radius: 12px; background: #e2e8f0; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; color: #64748b; }
+.rp-img-th img { width: 100%; height: 100%; object-fit: cover; }
+.rp-img-b { display: flex; flex-direction: column; gap: 8px; }
+.rp-img-b .rp-btn { height: 38px; }
+.rp-tip { display: flex; align-items: flex-start; gap: 8px; margin-top: 14px; padding: 10px 10px 10px 12px; border-radius: 12px; background: #e6f6f3; font-size: 12px; line-height: 1.4; color: #004835; }
+.rp-tip-ic { color: #2f8f73; flex: none; margin-top: 2px; }
+.rp-tip > span { flex: 1; }
+.rp-sect { display: flex; align-items: center; gap: 6px; margin: 14px 0 6px; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #8794a6; }
+.rp-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.rp-btn.on { background: #e6f6f3; border-color: #a8dccb; }
+.rp-field { display: flex; align-items: center; justify-content: space-between; gap: 6px; height: 38px; padding: 0 10px; border: 1px solid #e2e8f0; border-radius: 12px; font-size: 13px; font-weight: 600; }
+.rp-field input { width: 56px; height: 28px; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0 6px; text-align: right; font-size: 13px; outline: none; }
+.rp-field input:focus { border-color: #a8dccb; }
+.rp-list { display: flex; flex-direction: column; gap: 8px; }
+.rp-sec { border: 1.5px solid #e2e8f0; border-radius: 14px; background: #fff; cursor: pointer; transition: border-color .15s, background .15s; }
+.rp-sec:hover { border-color: #cbd5e1; }
+.rp-sec.on { border-color: #a8dccb; background: #f0faf8; }
+.rp-sec.off .rp-name, .rp-sec.off .rp-thumb { opacity: .45; }
+.rp-sec.over { box-shadow: 0 -3px 0 #2f8f73; }
+.rp-sec.drag { opacity: .5; }
+.rp-sec-main { display: flex; align-items: center; gap: 8px; padding: 8px 10px; }
+.rp-grip { color: #94a3b8; cursor: grab; display: inline-flex; }
+.rp-num { width: 22px; height: 22px; border-radius: 999px; background: #eef2f7; color: #475569; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.rp-thumb { width: 34px; height: 34px; border-radius: 9px; background: #e6f6f3; color: #2f8f73; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.rp-name { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rp-input { flex: 1; min-width: 0; height: 30px; border: 1.5px solid #a8dccb; border-radius: 8px; padding: 0 8px; font-size: 14px; outline: none; }
+.rp-ico { width: 30px; height: 30px; border: 0; background: transparent; border-radius: 8px; color: #64748b; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex: none; }
+.rp-ico:hover { background: rgba(0, 72, 53, .06); }
+.rp-sec-acts { display: flex; gap: 6px; padding: 0 10px 10px; }
+.rp-mini { flex: 1; height: 30px; border: 1px solid #e2e8f0; border-radius: 9px; background: #fff; display: inline-flex; align-items: center; justify-content: center; gap: 5px; font-size: 12px; font-weight: 600; color: #004835; cursor: pointer; }
+.rp-mini:disabled { opacity: .4; cursor: not-allowed; }
+.rp-add { width: 100%; margin-top: 10px; height: 40px; border: 1.5px dashed #a8dccb; border-radius: 12px; background: #f0faf8; color: #004835; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; font-weight: 700; cursor: pointer; }
 .pe-snack { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: 8px; width: max-content; max-width: calc(100vw - 32px); padding: 0 6px 0 16px; border-radius: 12px; background: #1f2937; color: #fff; font-size: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.22); }
 .pe-snack button { min-height: 44px; padding: 0 10px; color: #67e8f9; font-weight: 700; }
 .pe-snack .pe-snack-more { color: #fca5a5; }
 .pe-dq-bg { position: fixed; inset: 0; z-index: 100050; background: rgba(15, 23, 42, .45); display: flex; align-items: center; justify-content: center; padding: 12px; }
-.pe-dq { width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 18px; background: #fff; color: #1a2e45; box-shadow: 0 20px 50px rgba(15, 23, 42, .3); }
+.pe-dq { width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 18px; background: #fff; color: #004835; box-shadow: 0 20px 50px rgba(15, 23, 42, .3); }
 .pe-dq-ttl { margin: 0 0 2px; font-size: 15px; font-weight: 800; text-align: center; }
 .pe-dq-btn { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 10px 14px; text-align: left; border-radius: 14px; border: 1px solid #e2e8f0; background: #f8fafc; font-size: 20px; }
 .pe-dq-btn span { display: flex; flex-direction: column; font-size: 14px; }

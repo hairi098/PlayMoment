@@ -5,8 +5,9 @@
 3. Deploy.
 
 ## Cara kerjanya
+
 - Tiap tamu otomatis diberi kode unik 6 karakter (disimpan di data tamu). Link personal jadi
-  `https://playmoment.id/<slug>?to=Nama&k=KODE`. Tamu lama dapat kode saat halaman Kirim dibuka.
+  `https://Playmoment.id/<slug>?to=Nama&k=KODE`. Tamu lama dapat kode saat halaman Kirim dibuka.
   Kode ikut tersimpan saat editor menyimpan; kalau link disalin lalu editor ditutup tanpa menyimpan,
   kode itu tidak dikenal server dan tercatat sebagai "tanpa kode".
 - Link yang SUDAH terkirim sebelum update (tanpa `&k=`) tetap jalan, hanya dihitung sebagai "tanpa kode".

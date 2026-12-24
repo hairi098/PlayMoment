@@ -1,4 +1,5 @@
 <script setup>
+import HistoryBar from "~/components/editor/HistoryBar.vue";
 // components/editor/GalleryToolOverlay.vue
 // Edit GALERI langsung di halaman (HP & tablet), gayanya sama dengan edit teks / tombol / foto — tanpa modal Simpan/Batal:
 //  • halaman utuh di atas; frame foto bisa digeser, diubah ukuran, diputar langsung (ketuk 2× = crop)
@@ -17,6 +18,8 @@ import PageGallery from "~/components/themes/PageGallery.vue";
 import { useAnimReplay } from "~/utils/anim-replay";
 import EditToolBar from "~/components/editor/EditToolBar.vue";
 import GalleryLayoutCards from "~/components/editor/GalleryLayoutCards.vue";
+import FlipPicker from "~/components/editor/FlipPicker.vue";
+import PhotoFilterPicker from "~/components/editor/PhotoFilterPicker.vue";
 import GalleryShapeChips from "~/components/editor/GalleryShapeChips.vue";
 import AnimPicker from "~/components/editor/AnimPicker.vue";
 import MediaPicker from "~/components/editor/MediaPicker.vue";
@@ -62,7 +65,7 @@ function toFree() {
   const e = props.el;
   if (e.preset === "free") return;
   const c = galleryCount(e.preset);
-  patch({ preset: "free", photos: padTo(e.photos, c, ""), frames: padTo(e.frames, c, ""), focus: padTo(e.focus, c, ""), zoom: padTo(e.zoom, c, 0), pos: gridToFree(e.preset) });
+  patch({ preset: "free", photos: padTo(e.photos, c, ""), frames: padTo(e.frames, c, ""), focus: padTo(e.focus, c, ""), zoom: padTo(e.zoom, c, 0), fade: padTo(e.fade, c, 0), filters: padTo(e.filters, c, null), locks: padTo(e.locks, c, false), flips: padTo(e.flips, c, false), flipsV: padTo(e.flipsV, c, false), pos: gridToFree(e.preset) });
 }
 // tambah satu frame kosong (hasil: nomor frame baru, -1 kalau penuh)
 function addFrame(anchor) {
@@ -70,7 +73,7 @@ function addFrame(anchor) {
   const e = props.el, c = (e.photos || []).length;
   if (c >= GALLERY_MAX) return -1;
   const rects = galleryFreeRects(e);
-  patch({ photos: [...padTo(e.photos, c, ""), ""], frames: [...padTo(e.frames, c, ""), ""], focus: [...padTo(e.focus, c, ""), ""], zoom: [...padTo(e.zoom, c, 0), 0], pos: [...rects, freeNextRect(rects, anchor)] });
+  patch({ photos: [...padTo(e.photos, c, ""), ""], frames: [...padTo(e.frames, c, ""), ""], focus: [...padTo(e.focus, c, ""), ""], zoom: [...padTo(e.zoom, c, 0), 0], fade: [...padTo(e.fade, c, 0), 0], filters: [...padTo(e.filters, c, null), null], locks: [...padTo(e.locks, c, false), false], flips: [...padTo(e.flips, c, false), false], flipsV: [...padTo(e.flipsV, c, false), false], pos: [...rects, freeNextRect(rects, anchor)] });
   return c;
 }
 
@@ -88,8 +91,8 @@ watch(() => props.slot0, (v) => { if (Number.isInteger(v) && v >= 0 && v < n.val
 
 // ── riwayat (Urungkan) ──
 const hist = ref([]);
-const KEYS = ["photos", "frames", "focus", "zoom", "pos", "frame", "preset"];
-const snap = (e) => JSON.stringify(Object.fromEntries(KEYS.map((k) => [k, k === "pos" ? galleryFreeRects(e) : e[k] ?? (k === "frame" ? "round" : [])])));
+const KEYS = ["photos", "frames", "focus", "zoom", "fade", "filters", "locks", "flips", "flipsV", "fx", "pos", "frame", "preset"];
+const snap = (e) => JSON.stringify(Object.fromEntries(KEYS.map((k) => [k, k === "pos" ? galleryFreeRects(e) : e[k] ?? (k === "frame" ? "round" : k === "fx" ? null : [])])));
 function push() { const s = snap(props.el); if (hist.value.at(-1) !== s) hist.value = [...hist.value.slice(-29), s]; }
 const canUndo = computed(() => hist.value.some((h) => h !== snap(props.el)));
 function undo() {
@@ -107,7 +110,7 @@ function undo() {
 // ── kejadian dari halaman (PageStage mode atur) ──
 const photo = computed(() => safeUrl(props.el.photos?.[sel.value]));
 const crop = computed(() => false); // Crop sekarang lewat modal (PhotoCropModal), bukan geser di halaman
-const arrange = computed(() => ({ id: props.el.id, sel: sel.value, crop: crop.value }));
+const arrange = computed(() => ({ id: props.el.id, sel: sel.value, crop: crop.value, actions: true }));
 // picked=false: ketuk area kosong = hanya membatalkan pilihan galeri, mode edit (halaman + bar) tetap terbuka. Keluar lewat "Selesai" / Back.
 const picked = ref(true);
 function onStageEdit(id, part) { if (id === props.el.id) picked.value = true; else emit("edit", id, part); }
@@ -139,7 +142,7 @@ function onLayout(v) {
   if (!v || v === "free") return;
   push();
   const c = galleryCount(v), e = props.el;
-  patch({ preset: "free", photos: padTo(e.photos, c, ""), frames: padTo(e.frames, c, ""), focus: padTo(e.focus, c, ""), zoom: padTo(e.zoom, c, 0), pos: gridToFree(v) });
+  patch({ preset: "free", photos: padTo(e.photos, c, ""), frames: padTo(e.frames, c, ""), focus: padTo(e.focus, c, ""), zoom: padTo(e.zoom, c, 0), fade: padTo(e.fade, c, 0), filters: padTo(e.filters, c, null), locks: padTo(e.locks, c, false), flips: padTo(e.flips, c, false), flipsV: padTo(e.flipsV, c, false), pos: gridToFree(v) });
   sel.value = 0;
 }
 
@@ -153,6 +156,34 @@ function onMany(urls) {
   patch({ photos: fillGallerySlots(padTo(props.el.photos, n.value, ""), sel.value, list, n.value) });
 }
 function clearPhoto() { push(); const a = padTo(props.el.photos, n.value, ""); a[sel.value] = ""; patch({ photos: a }); }
+
+// ── Filter per foto ──
+const slotFx = computed(() => props.el.filters?.[sel.value] || props.el.fx || undefined);
+function setFilter(fx) {
+  push();
+  const a = padTo(props.el.filters, n.value, null).map((v) => v || props.el.fx || null);
+  a[sel.value] = fx || null;
+  patch({ filters: a, fx: null });
+}
+function filterAll() { push(); patch({ fx: slotFx.value || null, filters: [] }); }
+
+// ── aksi di toolbar frame terpilih ──
+function onAct({ id, act }) {
+  if (id !== props.el.id) return;
+  if (act === "copy") return frDup();
+  if (act === "delete") return n.value > 1 ? frDel() : emit("delete");
+  push();
+  const a = padTo(props.el.locks, n.value, false);
+  a[sel.value] = !a[sel.value];
+  patch({ locks: a });
+}
+
+function flipSlot(dir) {
+  push();
+  const k = dir === "v" ? "flipsV" : "flips", a = padTo(props.el[k], n.value, false);
+  a[sel.value] = !a[sel.value];
+  patch({ [k]: a });
+}
 
 // ── Bentuk ──
 const baseFrame = computed(() => props.el.frame || "round");
@@ -197,7 +228,7 @@ function frDup() {
   const rects = galleryFreeRects(e), src = rects[i];
   const copy = { x: Math.min(src.x + 5, 100 - src.w), y: src.y + 5, w: src.w, h: src.h, ...(typeof src.rot === "number" ? { rot: src.rot } : {}) };
   const add = (a, v) => [...padTo(a, c, v), padTo(a, c, v)[i]];
-  patch({ photos: add(e.photos, ""), frames: add(e.frames, ""), focus: add(e.focus, ""), zoom: add(e.zoom, 0), pos: [...rects, copy] });
+  patch({ photos: add(e.photos, ""), frames: add(e.frames, ""), focus: add(e.focus, ""), zoom: add(e.zoom, 0), fade: add(e.fade, 0), filters: add(e.filters, null), locks: add(e.locks, false), flips: add(e.flips, false), flipsV: add(e.flipsV, false), pos: [...rects, copy] });
   sel.value = c;
 }
 function frOrder(d) {
@@ -205,7 +236,7 @@ function frOrder(d) {
   if (j < 0 || j >= c) return;
   push();
   const sw = (a, v) => { const b = padTo(a, c, v); [b[i], b[j]] = [b[j], b[i]]; return b; };
-  patch({ photos: sw(e.photos, ""), frames: sw(e.frames, ""), focus: sw(e.focus, ""), zoom: sw(e.zoom, 0), pos: sw(galleryFreeRects(e), null) });
+  patch({ photos: sw(e.photos, ""), frames: sw(e.frames, ""), focus: sw(e.focus, ""), zoom: sw(e.zoom, 0), fade: sw(e.fade, 0), filters: sw(e.filters, null), locks: sw(e.locks, false), flips: sw(e.flips, false), flipsV: sw(e.flipsV, false), pos: sw(galleryFreeRects(e), null) });
   sel.value = j;
 }
 function frTidy() {
@@ -223,7 +254,7 @@ function frTidy() {
       const ratio = galleryRatio((e.frames || [])[i] || e.frame || "round");
       const h = ratio ? (w * ratio[1]) / ratio[0] : w;
       rowH = Math.max(rowH, h);
-      pos[i] = { x: Math.round((x0 + k * (w + gap)) * 10) / 10, y: Math.round(y * 10) / 10, w, h: Math.round(h * 10) / 10 };
+      pos[i] = e.locks?.[i] ? galleryFreeRects(e)[i] : { x: Math.round((x0 + k * (w + gap)) * 10) / 10, y: Math.round(y * 10) / 10, w, h: Math.round(h * 10) / 10 };
     }
     y += rowH + gap;
   }
@@ -234,13 +265,15 @@ function frDel() {
   if (c <= 1) return;
   push();
   const cut = (a, v) => padTo(a, c, v).filter((_, k) => k !== sel.value);
-  patch({ photos: cut(e.photos, ""), frames: cut(e.frames, ""), focus: cut(e.focus, ""), zoom: cut(e.zoom, 0), pos: galleryFreeRects(e).filter((_, k) => k !== sel.value) });
+  patch({ photos: cut(e.photos, ""), frames: cut(e.frames, ""), focus: cut(e.focus, ""), zoom: cut(e.zoom, 0), fade: cut(e.fade, 0), filters: cut(e.filters, null), locks: cut(e.locks, false), flips: cut(e.flips, false), flipsV: cut(e.flipsV, false), pos: galleryFreeRects(e).filter((_, k) => k !== sel.value) });
   sel.value = 0;
 }
 
 const TOOLS = [
   { k: "layout", label: "Layout", icon: "i-lucide-layout-grid" },
   { k: "ganti", label: "Ganti", icon: "i-lucide-images" },
+  { k: "filter", label: "Filter", icon: "i-lucide-wand-sparkles" },
+  { k: "balik", label: "Balik", icon: "i-lucide-flip-horizontal" },
   { k: "bentuk", label: "Bentuk", icon: "i-lucide-shapes" },
   { k: "crop", label: "Crop", icon: "i-lucide-crop" },
   { k: "frame", label: "Frame", icon: "i-lucide-frame" },
@@ -249,7 +282,7 @@ const TOOLS = [
 
 function done() { document.activeElement?.blur?.(); emit("close"); }
 // ketuk di luar galeri (latar halaman, area kosong) = batalkan pilihan galeri saja (tetap di mode edit)
-function deselect() { document.activeElement?.blur?.(); picked.value = false; } // bar alat TETAP, hanya mode atur-frame di halaman yang berhenti
+function deselect() { done(); } // ketuk area kosong = tutup panel, toolbar, dan mode edit
 watch(tool, (v) => { if (v) picked.value = true; }); // ketuk alat di bar = galeri terpilih lagi
 useTapOutside(canvasBox, deselect, { ignore: props.designer ? ".ps-layer" : "" });
 </script>
@@ -257,10 +290,10 @@ useTapOutside(canvasBox, deselect, { ignore: props.designer ? ".ps-layer" : "" }
 <template>
   <Teleport to="body">
     <div class="go-ov" :style="ovStyle">
-      <div class="go-top" @mousedown.prevent>
-        <span class="go-name">Galeri <small v-if="n > 1">· frame {{ sel + 1 }}/{{ n }}</small></span>
+      <div class="go-top" @mousedown.prevent @click.self="done">
+        <HistoryBar back @back="done" />
+        <span class="go-sp" style="flex:1 1 auto" aria-hidden="true" />
         <span class="go-acts">
-          <button type="button" class="go-ic" aria-label="Urungkan" title="Urungkan" :disabled="!canUndo" @click="undo"><UIcon name="i-lucide-undo-2" /></button>
           <button type="button" class="go-ic danger" :aria-label="n > 1 ? 'Hapus frame ini' : 'Hapus galeri'" :title="n > 1 ? 'Hapus frame ini' : 'Hapus galeri'" @click="n > 1 ? frDel() : emit('delete')"><UIcon name="i-lucide-trash-2" /></button>
           <button type="button" class="go-done" aria-label="Selesai" @click="done"><UIcon name="i-lucide-check" /><span>Selesai</span></button>
         </span>
@@ -272,7 +305,7 @@ useTapOutside(canvasBox, deselect, { ignore: props.designer ? ".ps-layer" : "" }
         <div class="go-stagewrap" :class="{ hd: modalHead }" :style="{ width: PAGE_STAGE.width * scale + 'px', height: pageH * scale + 'px', background: modalHead?.body }">
           <div class="go-clip">
             <PageStage :page="page" :scale="scale" :height="stageHeight" :data="data" :designer="designer" editable still active :arrange="picked ? arrange : null"
-              @edit="onStageEdit" @edit-slot="onSlot" @gallery-rects="onRects" @gallery-crop="onCrop" @gallery-cropmode="onCropOpen" @measure="mT = $event" />
+              @edit="onStageEdit" @edit-slot="onSlot" @gallery-rects="onRects" @gallery-act="onAct" @gallery-crop="onCrop" @gallery-cropmode="onCropOpen" @measure="mT = $event" />
           </div>
         </div>
         </div>
@@ -299,6 +332,15 @@ useTapOutside(canvasBox, deselect, { ignore: props.designer ? ".ps-layer" : "" }
               <button v-if="photo" type="button" class="go-ghost" @click="clearPhoto"><UIcon name="i-lucide-trash-2" /> Hapus</button>
             </div>
           </template>
+
+          <!-- FILTER -->
+          <template v-else-if="tool === 'filter'">
+            <PhotoFilterPicker row :fx="slotFx" :photo="photo || ''" @update:fx="setFilter" />
+            <button type="button" class="go-ghost wide" @click="filterAll"><UIcon name="i-lucide-copy-check" /> Terapkan ke semua foto</button>
+          </template>
+
+          <!-- BALIK -->
+          <FlipPicker v-else-if="tool === 'balik'" :h="!!el.flips?.[sel]" :v="!!el.flipsV?.[sel]" @toggle="flipSlot" />
 
           <!-- BENTUK -->
           <template v-else-if="tool === 'bentuk'">
@@ -345,15 +387,15 @@ useTapOutside(canvasBox, deselect, { ignore: props.designer ? ".ps-layer" : "" }
 <style scoped>
 .go-ov { position: fixed; left: 0; right: 0; z-index: 100005; display: flex; flex-direction: column; background: #eef0f4; overscroll-behavior: contain; }
 .go-top { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; padding: 6px 14px; background: #fff; border-bottom: 1px solid #e2e8f0; }
-.go-name { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 700; color: #1a2e45; letter-spacing: .01em; }
+.go-name { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 700; color: #004835; letter-spacing: .01em; }
 .go-acts { flex: 0 0 auto; }
 .go-name small { font-weight: 500; font-size: 12px; color: #64748b; }
 .go-acts { display: inline-flex; align-items: center; gap: 6px; }
-.go-ic { width: 38px; height: 38px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; border: 0; background: #f1f5f9; color: #1a2e45; font-size: 18px; -webkit-tap-highlight-color: transparent; }
+.go-ic { width: 38px; height: 38px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; border: 0; background: #f1f5f9; color: #004835; font-size: 18px; -webkit-tap-highlight-color: transparent; }
 .go-ic:disabled { opacity: .35; }
 .go-ic.danger { color: #dc2626; }
-.go-done { height: 38px; padding: 0 16px 0 12px; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; background: #0f766e; border: 0; color: #fff; font-size: 14px; font-weight: 700; -webkit-tap-highlight-color: transparent; }
-.go-done:active { background: #115e59; }
+.go-done { height: 38px; padding: 0 16px 0 12px; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; background: #00664b; border: 0; color: #fff; font-size: 14px; font-weight: 700; -webkit-tap-highlight-color: transparent; }
+.go-done:active { background: #004835; }
 .go-done :deep(svg) { width: 18px; height: 18px; }
 .go-canvas { flex: 1 1 0; min-height: 0; display: flex; overflow: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .go-stagewrap { position: relative; flex-shrink: 0; margin: auto; border-radius: 16px; box-shadow: 0 6px 24px rgba(15, 23, 42, .18); background: #fff; }
@@ -367,7 +409,7 @@ useTapOutside(canvasBox, deselect, { ignore: props.designer ? ".ps-layer" : "" }
 .go-panel { display: flex; flex-direction: column; gap: 12px; min-height: 84px; max-height: 26dvh; overflow-y: auto; padding: 8px 2px 10px; }
 .go-hint { margin: 0; font-size: 12px; line-height: 1.45; color: #64748b; }
 .go-row { display: flex; gap: 8px; }
-.go-main { flex: 1; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 14px; border-radius: 12px; border: 0; background: #ccfbf1; color: #0f766e; font-size: 14px; font-weight: 700; }
+.go-main { flex: 1; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 14px; border-radius: 12px; border: 0; background: #ccfbf1; color: #00664b; font-size: 14px; font-weight: 700; }
 .go-main:active { background: #99f6e4; }
 .go-ghost { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 14px; border-radius: 12px; border: 1px solid #cbd5e1; background: #fff; color: #475569; font-size: 13px; font-weight: 600; }
 .go-ghost.wide { width: 100%; }
@@ -375,15 +417,15 @@ useTapOutside(canvasBox, deselect, { ignore: props.designer ? ".ps-layer" : "" }
 .go-slots { display: flex; gap: 8px; overflow-x: auto; padding: 2px; scrollbar-width: none; }
 .go-slots::-webkit-scrollbar { display: none; }
 .go-slot { flex: 0 0 auto; width: 52px; height: 52px; border-radius: 10px; overflow: hidden; border: 2px solid #e2e8f0; background: #f1f5f9; color: #94a3b8; font-size: 20px; display: inline-flex; align-items: center; justify-content: center; }
-.go-slot.on { border-color: #0f766e; box-shadow: 0 0 0 2px rgba(15, 118, 110, .2); }
+.go-slot.on { border-color: #00664b; box-shadow: 0 0 0 2px rgba(0, 102, 75, .2); }
 .go-slot img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .go-zoom { display: flex; align-items: center; gap: 10px; }
-.go-range { flex: 1; min-width: 0; height: 32px; accent-color: #0f766e; }
-.go-step { flex: none; width: 44px; height: 44px; border-radius: 10px; border: 1px solid #cbd5e1; background: #fff; font-size: 22px; line-height: 1; color: #1a2e45; }
+.go-range { flex: 1; min-width: 0; height: 32px; accent-color: #00664b; }
+.go-step { flex: none; width: 44px; height: 44px; border-radius: 10px; border: 1px solid #cbd5e1; background: #fff; font-size: 22px; line-height: 1; color: #004835; }
 .go-step:disabled { opacity: .35; }
 .go-val { flex: none; min-width: 44px; text-align: right; font-size: 13px; color: #64748b; }
 .go-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.go-grid button { min-height: 62px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border-radius: 12px; border: 1px solid #e2e8f0; background: #fff; color: #1a2e45; font-size: 11.5px; font-weight: 600; -webkit-tap-highlight-color: transparent; }
+.go-grid button { min-height: 62px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border-radius: 12px; border: 1px solid #e2e8f0; background: #fff; color: #004835; font-size: 11.5px; font-weight: 600; -webkit-tap-highlight-color: transparent; }
 .go-grid button :deep(svg) { width: 20px; height: 20px; }
 .go-grid button:active { background: #f1f5f9; }
 .go-grid button:disabled { opacity: .35; }
@@ -391,5 +433,5 @@ useTapOutside(canvasBox, deselect, { ignore: props.designer ? ".ps-layer" : "" }
 .go-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .go-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .go-lbl { font-size: 12px; font-weight: 600; color: #64748b; }
-.go-num { height: 40px; width: 100%; box-sizing: border-box; border: 1px solid #cbd5e1; border-radius: 10px; padding: 0 10px; font-size: 16px; color: #1a2e45; background: #fff; text-align: center; }
+.go-num { height: 40px; width: 100%; box-sizing: border-box; border: 1px solid #cbd5e1; border-radius: 10px; padding: 0 10px; font-size: 16px; color: #004835; background: #fff; text-align: center; }
 </style>

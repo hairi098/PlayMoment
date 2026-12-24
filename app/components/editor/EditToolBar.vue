@@ -7,16 +7,24 @@ import { ref, watch, onMounted, onBeforeUnmount, nextTick } from "vue";
 const props = defineProps({
   tools: { type: Array, default: () => [] }, // [{ k, label, icon }]
   label: { type: String, default: "Alat edit" },
-  toggle: { type: Boolean, default: false } // true = ketuk alat yang sedang aktif lagi → tidak ada alat aktif (panel menutup)
+  toggle: { type: Boolean, default: false }, // true = ketuk alat yang sedang aktif lagi → tidak ada alat aktif (panel menutup)
 });
 const tool = defineModel({ type: String, default: "" });
 
 const barEl = ref(null);
 // keyboard HP muncul → deretan alat disembunyikan dulu (muncul lagi saat keyboard ditutup)
 const kbOpen = ref(false);
-const syncKb = () => { const v = window.visualViewport; kbOpen.value = !!v && window.innerHeight - v.height > 140; };
-onMounted(() => { syncKb(); window.visualViewport?.addEventListener("resize", syncKb); });
-onBeforeUnmount(() => window.visualViewport?.removeEventListener("resize", syncKb));
+const syncKb = () => {
+  const v = window.visualViewport;
+  kbOpen.value = !!v && window.innerHeight - v.height > 140;
+};
+onMounted(() => {
+  syncKb();
+  window.visualViewport?.addEventListener("resize", syncKb);
+});
+onBeforeUnmount(() =>
+  window.visualViewport?.removeEventListener("resize", syncKb),
+);
 function revealNeighbors(smooth = true) {
   const bar = barEl.value;
   const btn = bar?.querySelector(".etb-tool.on");
@@ -29,22 +37,42 @@ function revealNeighbors(smooth = true) {
   let left = null;
   if (from < bar.scrollLeft) left = from;
   else if (to > bar.scrollLeft + bar.clientWidth) left = to - bar.clientWidth;
-  if (left !== null) bar.scrollTo({ left: Math.max(0, left), behavior: smooth ? "smooth" : "auto" });
+  if (left !== null)
+    bar.scrollTo({
+      left: Math.max(0, left),
+      behavior: smooth ? "smooth" : "auto",
+    });
 }
 function pick(k) {
   tool.value = props.toggle && tool.value === k && k !== "edit" ? "" : k;
   if (navigator.vibrate) navigator.vibrate(8);
 }
 watch(tool, () => nextTick(() => revealNeighbors(true)));
-watch(() => props.tools.map((t) => t.k).join(), () => nextTick(() => revealNeighbors(false)));
+watch(
+  () => props.tools.map((t) => t.k).join(),
+  () => nextTick(() => revealNeighbors(false)),
+);
 onMounted(() => nextTick(() => revealNeighbors(false)));
 </script>
 
 <template>
-  <div v-show="!kbOpen" ref="barEl" class="etb" role="tablist" :aria-label="label">
+  <div
+    v-show="!kbOpen"
+    ref="barEl"
+    class="etb"
+    role="tablist"
+    :aria-label="label"
+  >
     <button
-      v-for="t in tools" :key="t.k" type="button" role="tab" class="etb-tool" :data-tool="t.k"
-      :class="{ on: tool === t.k }" :aria-selected="tool === t.k" @click="pick(t.k)"
+      v-for="t in tools"
+      :key="t.k"
+      type="button"
+      role="tab"
+      class="etb-tool"
+      :data-tool="t.k"
+      :class="{ on: tool === t.k }"
+      :aria-selected="tool === t.k"
+      @click="pick(t.k)"
     >
       <UIcon :name="t.icon" class="etb-ic" />
       <span>{{ t.label }}</span>
@@ -54,20 +82,66 @@ onMounted(() => nextTick(() => revealNeighbors(false)));
 
 <style scoped>
 .etb {
-  position: relative; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
-  width: 100%; padding: 8px 4px 4px; box-sizing: border-box;
-  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent 100%);
-          mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent 100%);
+  position: relative;
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  width: 100%;
+  padding: 8px 4px 4px;
+  box-sizing: border-box;
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    #000 calc(100% - 24px),
+    transparent 100%
+  );
+  mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent 100%);
 }
-.etb::-webkit-scrollbar { display: none; }
+.etb::-webkit-scrollbar {
+  display: none;
+}
 .etb-tool {
-  flex: 1 0 auto; min-width: 66px; min-height: 44px; display: flex; flex-direction: column; align-items: center; gap: 4px;
-  padding: 8px 4px; border: 0; border-radius: 14px; background: transparent; color: #64748b; font-size: 11px; font-weight: 600;
-  cursor: pointer; -webkit-tap-highlight-color: transparent; transition: color .2s, background-color .2s, transform .2s;
+  flex: 1 0 auto;
+  min-width: 66px;
+  min-height: 44px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 4px;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    color 0.2s,
+    background-color 0.2s,
+    transform 0.2s;
 }
-.etb-tool:active { transform: scale(.94); }
-.etb-ic { width: 22px; height: 22px; transition: transform .2s; }
-.etb-tool.on { background: #ccfbf1; color: #0f766e; }
-.etb-tool.on .etb-ic { transform: translateY(-1px) scale(1.1); }
-@media (prefers-reduced-motion: reduce) { .etb-tool, .etb-ic { transition: none; } }
+.etb-tool:active {
+  transform: scale(0.94);
+}
+.etb-ic {
+  width: 22px;
+  height: 22px;
+  transition: transform 0.2s;
+}
+.etb-tool.on {
+  background: #ccfbf1;
+  color: #00664b;
+}
+.etb-tool.on .etb-ic {
+  transform: translateY(-1px) scale(1.1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .etb-tool,
+  .etb-ic {
+    transition: none;
+  }
+}
 </style>

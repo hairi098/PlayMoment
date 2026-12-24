@@ -5,7 +5,11 @@
       <div class="co-header">
         <div class="co-header-left">
           <span class="co-brand">
-            <img src="/playmoment/logo-white.png" alt="" class="co-brand-logo" />
+            <img
+              src="/Playmoment/logo-white.png"
+              alt=""
+              class="co-brand-logo"
+            />
             <span class="co-brand-name">PlayMoment</span>
           </span>
           <span class="co-header-title">Checkout</span>
@@ -650,7 +654,6 @@ const prosesCheckout = async () => {
   flex: 1;
   width: 100%;
   padding: 0 16px;
-  
 }
 .co-sub {
   font-size: 12px;
@@ -701,7 +704,7 @@ const prosesCheckout = async () => {
   border: none;
   box-shadow: 0 4px 24px rgba(0, 0, 0, 0.08);
   padding: 18px;
-  
+
   margin-bottom: 14px;
 }
 .co-card-title {
@@ -1161,7 +1164,9 @@ const prosesCheckout = async () => {
     transform 0.1s;
 }
 .btn-checkout:hover {
-  background: #7ecec4; filter: brightness(0.94); }
+  background: #7ecec4;
+  filter: brightness(0.94);
+}
 .btn-checkout:active {
   transform: scale(0.98);
 }

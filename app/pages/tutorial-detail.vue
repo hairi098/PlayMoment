@@ -2,17 +2,49 @@
   <div class="pg">
     <div class="pg-body">
       <button type="button" class="back-link" @click="navigateTo('/tutorial')">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><polyline points="15 18 9 12 15 6" /></svg>
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          width="16"
+          height="16"
+        >
+          <polyline points="15 18 9 12 15 6" />
+        </svg>
         Semua tutorial
       </button>
 
       <div v-if="!hasContent" class="topic-info-card soon-card">
         <div class="topic-meta">
           <h2 class="topic-name">Panduan ini segera hadir</h2>
-          <p class="topic-desc">Tutorial untuk topik ini sedang kami siapkan. Sambil menunggu, kamu bisa baca panduan membuat undangan atau hubungi admin lewat menu Bantuan.</p>
+          <p class="topic-desc">
+            Tutorial untuk topik ini sedang kami siapkan. Sambil menunggu, kamu
+            bisa baca panduan membuat undangan atau hubungi admin lewat menu
+            Bantuan.
+          </p>
           <div class="soon-actions">
-            <button type="button" class="soon-btn" @click="navigateTo({ path: '/tutorial-detail', query: { topik: 'membuat-undangan' } })">Buka panduan membuat undangan</button>
-            <button type="button" class="soon-btn soon-btn-ghost" @click="navigateTo('/bantuan')">Hubungi admin</button>
+            <button
+              type="button"
+              class="soon-btn"
+              @click="
+                navigateTo({
+                  path: '/tutorial-detail',
+                  query: { topik: 'membuat-undangan' },
+                })
+              "
+            >
+              Buka panduan membuat undangan
+            </button>
+            <button
+              type="button"
+              class="soon-btn soon-btn-ghost"
+              @click="navigateTo('/bantuan')"
+            >
+              Hubungi admin
+            </button>
           </div>
         </div>
       </div>
@@ -28,14 +60,36 @@
             <p class="topic-desc">{{ topic.desc }}</p>
             <div class="topic-tags">
               <span class="tag">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12">
-                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  width="12"
+                  height="12"
+                >
+                  <path
+                    d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"
+                  />
+                  <polyline points="14 2 14 8 20 8" />
                 </svg>
                 {{ topic.tutorials.length }} tutorial
               </span>
               <span class="tag">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12">
-                  <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  width="12"
+                  height="12"
+                >
+                  <circle cx="12" cy="12" r="10" />
+                  <polyline points="12 6 12 12 16 14" />
                 </svg>
                 {{ topic.duration }}
               </span>
@@ -47,10 +101,15 @@
         <div class="progress-card">
           <div class="progress-top">
             <span class="progress-label">Progress</span>
-            <span class="progress-count">{{ completedCount }} / {{ topic.tutorials.length }} selesai</span>
+            <span class="progress-count"
+              >{{ completedCount }} / {{ topic.tutorials.length }} selesai</span
+            >
           </div>
           <div class="progress-bar">
-            <div class="progress-fill" :style="{ width: progressPercent + '%' }"></div>
+            <div
+              class="progress-fill"
+              :style="{ width: progressPercent + '%' }"
+            ></div>
           </div>
         </div>
 
@@ -65,7 +124,17 @@
             <!-- Card Header -->
             <div class="card-header" @click="toggleExpand(tut.id)">
               <div class="step-num" :class="{ done: tut.done }">
-                <svg v-if="tut.done" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" width="14" height="14">
+                <svg
+                  v-if="tut.done"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="3"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  width="14"
+                  height="14"
+                >
                   <polyline points="20 6 9 17 4 12" />
                 </svg>
                 <span v-else>{{ idx + 1 }}</span>
@@ -74,9 +143,23 @@
                 <p class="card-title">{{ tut.title }}</p>
                 <p class="card-sub">{{ tut.subtitle }}</p>
               </div>
-              <span class="tag-level" :class="'level-' + tut.level">{{ tut.levelLabel }}</span>
-              <div class="card-chevron" :class="{ rotated: expandedId === tut.id }">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="16" height="16">
+              <span class="tag-level" :class="'level-' + tut.level">{{
+                tut.levelLabel
+              }}</span>
+              <div
+                class="card-chevron"
+                :class="{ rotated: expandedId === tut.id }"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  width="16"
+                  height="16"
+                >
                   <polyline points="6 9 12 15 18 9" />
                 </svg>
               </div>
@@ -85,48 +168,108 @@
             <!-- Card Body -->
             <Transition name="expand">
               <div v-if="expandedId === tut.id" class="card-body">
-
                 <!-- Steps -->
                 <div class="steps-wrap">
                   <div
                     v-for="(step, si) in tut.steps"
                     :key="si"
                     class="step-row"
-                    :class="{ active: si === tut.currentStep, done: si < tut.currentStep }"
+                    :class="{
+                      active: si === tut.currentStep,
+                      done: si < tut.currentStep,
+                    }"
                   >
                     <!-- Step connector line -->
                     <div class="step-left">
-                      <div class="step-dot" :class="{ done: si < tut.currentStep, active: si === tut.currentStep }">
-                        <svg v-if="si < tut.currentStep" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" width="10" height="10">
+                      <div
+                        class="step-dot"
+                        :class="{
+                          done: si < tut.currentStep,
+                          active: si === tut.currentStep,
+                        }"
+                      >
+                        <svg
+                          v-if="si < tut.currentStep"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="3"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          width="10"
+                          height="10"
+                        >
                           <polyline points="20 6 9 17 4 12" />
                         </svg>
                         <span v-else>{{ si + 1 }}</span>
                       </div>
-                      <div v-if="si < tut.steps.length - 1" class="step-line" :class="{ done: si < tut.currentStep }"></div>
+                      <div
+                        v-if="si < tut.steps.length - 1"
+                        class="step-line"
+                        :class="{ done: si < tut.currentStep }"
+                      ></div>
                     </div>
 
                     <!-- Step Content -->
-                    <div class="step-content" :class="{ active: si === tut.currentStep }">
+                    <div
+                      class="step-content"
+                      :class="{ active: si === tut.currentStep }"
+                    >
                       <p class="step-title">{{ step.title }}</p>
                       <p class="step-body">{{ step.body }}</p>
 
                       <!-- Screenshot placeholder — tampil di step aktif -->
-                      <div v-if="si === tut.currentStep && step.hasImage" class="screenshot-wrap">
+                      <div
+                        v-if="si === tut.currentStep && step.hasImage"
+                        class="screenshot-wrap"
+                      >
                         <div class="screenshot-placeholder">
-                          <svg viewBox="0 0 24 24" fill="none" stroke="#9ca3af" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" width="32" height="32">
-                            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
-                            <circle cx="8.5" cy="8.5" r="1.5"/>
-                            <polyline points="21 15 16 10 5 21"/>
+                          <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="#9ca3af"
+                            stroke-width="1.5"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            width="32"
+                            height="32"
+                          >
+                            <rect
+                              x="3"
+                              y="3"
+                              width="18"
+                              height="18"
+                              rx="2"
+                              ry="2"
+                            />
+                            <circle cx="8.5" cy="8.5" r="1.5" />
+                            <polyline points="21 15 16 10 5 21" />
                           </svg>
-                          <p class="screenshot-label">Screenshot: {{ step.imageCaption }}</p>
+                          <p class="screenshot-label">
+                            Screenshot: {{ step.imageCaption }}
+                          </p>
                           <!-- Ganti div ini dengan <img :src="step.imageUrl" ... /> -->
                         </div>
                       </div>
 
                       <!-- Tip box -->
-                      <div v-if="si === tut.currentStep && step.tip" class="tip-box">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14">
-                          <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+                      <div
+                        v-if="si === tut.currentStep && step.tip"
+                        class="tip-box"
+                      >
+                        <svg
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="#d97706"
+                          stroke-width="2"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          width="14"
+                          height="14"
+                        >
+                          <circle cx="12" cy="12" r="10" />
+                          <line x1="12" y1="8" x2="12" y2="12" />
+                          <line x1="12" y1="16" x2="12.01" y2="16" />
                         </svg>
                         <p>{{ step.tip }}</p>
                       </div>
@@ -141,28 +284,68 @@
                     class="btn-prev"
                     @click.stop="prevStep(tut)"
                   >
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="14" height="14">
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2.5"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      width="14"
+                      height="14"
+                    >
                       <polyline points="15 18 9 12 15 6" />
                     </svg>
                     Sebelumnya
                   </button>
                   <div class="actions-right">
                     <span v-if="tut.done" class="badge-done">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="13" height="13">
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2.5"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        width="13"
+                        height="13"
+                      >
                         <polyline points="20 6 9 17 4 12" />
                       </svg>
                       Selesai
                     </span>
-                    <button v-if="tut.done" class="btn-reset" @click.stop="resetTutorial(tut)">Ulangi</button>
-                    <button v-if="!tut.done" class="btn-next" @click.stop="nextStep(tut)">
-                      {{ tut.currentStep < tut.steps.length - 1 ? 'Langkah Berikutnya' : 'Tandai Selesai' }}
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="14" height="14">
+                    <button
+                      v-if="tut.done"
+                      class="btn-reset"
+                      @click.stop="resetTutorial(tut)"
+                    >
+                      Ulangi
+                    </button>
+                    <button
+                      v-if="!tut.done"
+                      class="btn-next"
+                      @click.stop="nextStep(tut)"
+                    >
+                      {{
+                        tut.currentStep < tut.steps.length - 1
+                          ? "Langkah Berikutnya"
+                          : "Tandai Selesai"
+                      }}
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2.5"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        width="14"
+                        height="14"
+                      >
                         <polyline points="9 18 15 12 9 6" />
                       </svg>
                     </button>
                   </div>
                 </div>
-
               </div>
             </Transition>
           </div>
@@ -176,47 +359,77 @@
               v-for="other in otherTopics"
               :key="other.id"
               class="nav-topic-card"
-              @click="navigateTo({ path: '/tutorial-detail', query: { topik: other.slug } })"
+              @click="
+                navigateTo({
+                  path: '/tutorial-detail',
+                  query: { topik: other.slug },
+                })
+              "
             >
-              <div class="nav-topic-icon" :style="{ background: other.bgColor }">
+              <div
+                class="nav-topic-icon"
+                :style="{ background: other.bgColor }"
+              >
                 <span v-html="other.svg"></span>
               </div>
               <div class="nav-topic-info">
                 <p class="nav-topic-title">{{ other.title }}</p>
                 <p class="nav-topic-count">{{ other.count }} tutorial</p>
               </div>
-              <svg viewBox="0 0 24 24" fill="none" stroke="#d1d5db" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="#d1d5db"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                width="14"
+                height="14"
+              >
                 <polyline points="9 18 15 12 9 6" />
               </svg>
             </div>
           </div>
         </div>
-
-      
       </template>
     </div>
   </div>
 </template>
 
 <script setup>
-definePageMeta({ layout: "customer", title: "Tutorial", subtitle: "Panduan langkah demi langkah" });
+definePageMeta({
+  layout: "customer",
+  title: "Tutorial",
+  subtitle: "Panduan langkah demi langkah",
+});
 import { ref, computed } from "vue";
 import { useCustomerIdentity } from "~/composables/useCustomerIdentity";
 
 // Slug topik dibaca dari /tutorial-detail?topik=<slug>
 const route = useRoute();
-const slugParam = computed(() => String(route.query.topik || "membuat-undangan"));
+const slugParam = computed(() =>
+  String(route.query.topik || "membuat-undangan"),
+);
 
 const drawerOpen = ref(false);
 const dropdownOpen = ref(false);
-const toggleDropdown = () => { dropdownOpen.value = !dropdownOpen.value; };
-const closeDropdown = () => { dropdownOpen.value = false; };
+const toggleDropdown = () => {
+  dropdownOpen.value = !dropdownOpen.value;
+};
+const closeDropdown = () => {
+  dropdownOpen.value = false;
+};
 
 const { user, logoutAndRedirect } = useCustomerIdentity();
 
 function getInitials(name) {
   if (!name) return "?";
-  return String(name).trim().split(/\s+/).slice(0, 2).map(w => w[0].toUpperCase()).join("");
+  return String(name)
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((w) => w[0].toUpperCase())
+    .join("");
 }
 
 // ===== DATA TOPIK =====
@@ -409,18 +622,48 @@ const topic = ref({
 
 // Data topik lain untuk navigasi
 const otherTopics = ref([
-  { id: 1, slug: "memulai", title: "Memulai / Onboarding", count: 4, bgColor: "#e8f7f5", svg: `<svg viewBox="0 0 24 24" fill="none" stroke="#7ecec4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><polygon points="5 3 19 12 5 21 5 3"/></svg>` },
-  { id: 3, slug: "kelola-tamu", title: "Kelola Tamu", count: 5, bgColor: "#fef3c7", svg: `<svg viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>` },
-  { id: 4, slug: "kirim-undangan", title: "Kirim Undangan", count: 4, bgColor: "#f0fdf4", svg: `<svg viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>` },
-  { id: 5, slug: "desain-kustomisasi", title: "Desain & Kustomisasi", count: 7, bgColor: "#fdf4ff", svg: `<svg viewBox="0 0 24 24" fill="none" stroke="#a855f7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>` },
+  {
+    id: 1,
+    slug: "memulai",
+    title: "Memulai / Onboarding",
+    count: 4,
+    bgColor: "#e8f7f5",
+    svg: `<svg viewBox="0 0 24 24" fill="none" stroke="#7ecec4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><polygon points="5 3 19 12 5 21 5 3"/></svg>`,
+  },
+  {
+    id: 3,
+    slug: "kelola-tamu",
+    title: "Kelola Tamu",
+    count: 5,
+    bgColor: "#fef3c7",
+    svg: `<svg viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>`,
+  },
+  {
+    id: 4,
+    slug: "kirim-undangan",
+    title: "Kirim Undangan",
+    count: 4,
+    bgColor: "#f0fdf4",
+    svg: `<svg viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>`,
+  },
+  {
+    id: 5,
+    slug: "desain-kustomisasi",
+    title: "Desain & Kustomisasi",
+    count: 7,
+    bgColor: "#fdf4ff",
+    svg: `<svg viewBox="0 0 24 24" fill="none" stroke="#a855f7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>`,
+  },
 ]);
 
 // ===== COMPUTED =====
-const completedCount = computed(() => topic.value.tutorials.filter((t) => t.done).length);
+const completedCount = computed(
+  () => topic.value.tutorials.filter((t) => t.done).length,
+);
 const progressPercent = computed(() =>
   topic.value.tutorials.length > 0
     ? Math.round((completedCount.value / topic.value.tutorials.length) * 100)
-    : 0
+    : 0,
 );
 
 // ===== EXPAND =====
@@ -450,127 +693,553 @@ const hasContent = computed(() => slugParam.value === topic.value.slug);
 </script>
 
 <style scoped>
-* { box-sizing: border-box; }
+* {
+  box-sizing: border-box;
+}
 
 /* TOPBAR */
-.btn-back { width: 34px; height: 34px; border-radius: 10px; background: #f4f8fb; border: 1.5px solid #e8f0f7; display: flex; align-items: center; justify-content: center; cursor: pointer; color: var(--pm-ink); flex-shrink: 0; transition: background 0.2s; }
-.btn-back:hover { background: #e8f7f5; border-color: #7ecec4; }
+.btn-back {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: #f4f8fb;
+  border: 1.5px solid #e8f0f7;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: var(--pm-ink);
+  flex-shrink: 0;
+  transition: background 0.2s;
+}
+.btn-back:hover {
+  background: #e8f7f5;
+  border-color: #7ecec4;
+}
 
 /* SCROLL BODY */
 
 /* TOPIC INFO CARD */
-.topic-info-card { background: #fff; border-radius: 16px; border: 1.5px solid #e8f0f7; padding: 16px; display: flex; align-items: flex-start; gap: 14px; }
-.topic-icon-wrap { width: 56px; height: 56px; border-radius: 14px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-.topic-meta { flex: 1; min-width: 0; }
-.topic-name { font-size: 15px; font-weight: 900; color: var(--pm-ink); margin: 0 0 4px; }
-.topic-desc { font-size: 12px; color: #6b7280; font-weight: 500; margin: 0 0 10px; line-height: 1.5; }
-.topic-tags { display: flex; align-items: center; gap: 12px; }
-.tag { display: flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; color: #9ca3af; }
+.topic-info-card {
+  background: #fff;
+  border-radius: 16px;
+  border: 1.5px solid #e8f0f7;
+  padding: 16px;
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+.topic-icon-wrap {
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.topic-meta {
+  flex: 1;
+  min-width: 0;
+}
+.topic-name {
+  font-size: 15px;
+  font-weight: 900;
+  color: var(--pm-ink);
+  margin: 0 0 4px;
+}
+.topic-desc {
+  font-size: 12px;
+  color: #6b7280;
+  font-weight: 500;
+  margin: 0 0 10px;
+  line-height: 1.5;
+}
+.topic-tags {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.tag {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #9ca3af;
+}
 
 /* PROGRESS */
-.progress-card { background: #fff; border-radius: 14px; border: 1.5px solid #e8f0f7; padding: 14px 16px; }
-.progress-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-.progress-label { font-size: 12px; font-weight: 800; color: var(--pm-ink); }
-.progress-count { font-size: 12px; font-weight: 700; color: #6b7280; }
-.progress-bar { height: 8px; background: #f0f4f8; border-radius: 20px; overflow: hidden; }
-.progress-fill { height: 100%; background: linear-gradient(90deg, #7ecec4, #a8ddd8); border-radius: 20px; transition: width 0.5s ease; }
+.progress-card {
+  background: #fff;
+  border-radius: 14px;
+  border: 1.5px solid #e8f0f7;
+  padding: 14px 16px;
+}
+.progress-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.progress-label {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--pm-ink);
+}
+.progress-count {
+  font-size: 12px;
+  font-weight: 700;
+  color: #6b7280;
+}
+.progress-bar {
+  height: 8px;
+  background: #f0f4f8;
+  border-radius: 20px;
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #7ecec4, #a8ddd8);
+  border-radius: 20px;
+  transition: width 0.5s ease;
+}
 
 /* TUTORIAL LIST */
-.tutorial-list { display: flex; flex-direction: column; gap: 10px; }
+.tutorial-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
 
-.tutorial-card { background: #fff; border-radius: 16px; border: 1.5px solid #e8f0f7; border-left: 4px solid #7ecec4; overflow: hidden; transition: box-shadow 0.2s; }
-.tutorial-card:hover { box-shadow: 0 4px 16px rgba(126,206,196,0.12); }
-.tutorial-card.done { border-left-color: #059669; background: #f8fffc; }
+.tutorial-card {
+  background: #fff;
+  border-radius: 16px;
+  border: 1.5px solid #e8f0f7;
+  border-left: 4px solid #7ecec4;
+  overflow: hidden;
+  transition: box-shadow 0.2s;
+}
+.tutorial-card:hover {
+  box-shadow: 0 4px 16px rgba(126, 206, 196, 0.12);
+}
+.tutorial-card.done {
+  border-left-color: #059669;
+  background: #f8fffc;
+}
 
 /* Card Header */
-.card-header { display: flex; align-items: center; gap: 12px; padding: 14px 16px; cursor: pointer; user-select: none; }
-.step-num { width: 30px; height: 30px; border-radius: 50%; background: #e8f7f5; border: 2px solid #7ecec4; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 900; color: var(--pm-ink); flex-shrink: 0; transition: all 0.2s; }
-.step-num.done { background: #059669; border-color: #059669; color: #fff; }
-.card-info { flex: 1; min-width: 0; }
-.card-title { font-size: 13px; font-weight: 800; color: var(--pm-ink); margin: 0 0 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.card-sub { font-size: 11px; color: #6b7280; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tag-level { font-size: 10px; font-weight: 800; border-radius: 20px; padding: 2px 10px; text-transform: uppercase; letter-spacing: 0.5px; flex-shrink: 0; }
-.level-easy { background: #d1fae5; color: #059669; }
-.level-medium { background: #fef3c7; color: #d97706; }
-.level-hard { background: #fee2e2; color: #e53e3e; }
-.card-chevron { color: #9ca3af; flex-shrink: 0; transition: transform 0.25s ease; }
-.card-chevron.rotated { transform: rotate(180deg); }
+.card-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  cursor: pointer;
+  user-select: none;
+}
+.step-num {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #e8f7f5;
+  border: 2px solid #7ecec4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 900;
+  color: var(--pm-ink);
+  flex-shrink: 0;
+  transition: all 0.2s;
+}
+.step-num.done {
+  background: #059669;
+  border-color: #059669;
+  color: #fff;
+}
+.card-info {
+  flex: 1;
+  min-width: 0;
+}
+.card-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--pm-ink);
+  margin: 0 0 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.card-sub {
+  font-size: 11px;
+  color: #6b7280;
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tag-level {
+  font-size: 10px;
+  font-weight: 800;
+  border-radius: 20px;
+  padding: 2px 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  flex-shrink: 0;
+}
+.level-easy {
+  background: #d1fae5;
+  color: #059669;
+}
+.level-medium {
+  background: #fef3c7;
+  color: #d97706;
+}
+.level-hard {
+  background: #fee2e2;
+  color: #e53e3e;
+}
+.card-chevron {
+  color: #9ca3af;
+  flex-shrink: 0;
+  transition: transform 0.25s ease;
+}
+.card-chevron.rotated {
+  transform: rotate(180deg);
+}
 
 /* Card Body */
-.card-body { padding: 0 16px 16px; }
+.card-body {
+  padding: 0 16px 16px;
+}
 
 /* Steps */
-.steps-wrap { display: flex; flex-direction: column; margin-bottom: 16px; }
-.step-row { display: flex; gap: 12px; }
-.step-left { display: flex; flex-direction: column; align-items: center; flex-shrink: 0; width: 26px; }
-.step-dot { width: 26px; height: 26px; border-radius: 50%; background: #f0f4f8; border: 2px solid #d1d5db; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 800; color: #9ca3af; flex-shrink: 0; transition: all 0.2s; z-index: 1; }
-.step-dot.done { background: #059669; border-color: #059669; color: #fff; }
-.step-dot.active { background: var(--pm-primary); border-color: var(--pm-ink); color: var(--pm-primary-dark); }
-.step-line { width: 2px; flex: 1; min-height: 16px; background: #e8f0f7; margin: 4px 0; border-radius: 2px; transition: background 0.3s; }
-.step-line.done { background: #7ecec4; }
+.steps-wrap {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 16px;
+}
+.step-row {
+  display: flex;
+  gap: 12px;
+}
+.step-left {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex-shrink: 0;
+  width: 26px;
+}
+.step-dot {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #f0f4f8;
+  border: 2px solid #d1d5db;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 800;
+  color: #9ca3af;
+  flex-shrink: 0;
+  transition: all 0.2s;
+  z-index: 1;
+}
+.step-dot.done {
+  background: #059669;
+  border-color: #059669;
+  color: #fff;
+}
+.step-dot.active {
+  background: var(--pm-primary);
+  border-color: var(--pm-ink);
+  color: var(--pm-primary-dark);
+}
+.step-line {
+  width: 2px;
+  flex: 1;
+  min-height: 16px;
+  background: #e8f0f7;
+  margin: 4px 0;
+  border-radius: 2px;
+  transition: background 0.3s;
+}
+.step-line.done {
+  background: #7ecec4;
+}
 
-.step-content { flex: 1; padding: 2px 0 16px; }
-.step-title { font-size: 13px; font-weight: 800; color: var(--pm-ink); margin: 0 0 4px; }
-.step-body { font-size: 12px; color: #6b7280; font-weight: 500; margin: 0; line-height: 1.6; }
+.step-content {
+  flex: 1;
+  padding: 2px 0 16px;
+}
+.step-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--pm-ink);
+  margin: 0 0 4px;
+}
+.step-body {
+  font-size: 12px;
+  color: #6b7280;
+  font-weight: 500;
+  margin: 0;
+  line-height: 1.6;
+}
 
 /* Screenshot placeholder */
-.screenshot-wrap { margin-top: 12px; }
-.screenshot-placeholder {
-  background: #f8fffe; border: 1.5px dashed #b2e0da;
-  border-radius: 12px; padding: 24px 16px;
-  display: flex; flex-direction: column; align-items: center;
-  gap: 8px; text-align: center;
+.screenshot-wrap {
+  margin-top: 12px;
 }
-.screenshot-label { font-size: 11px; font-weight: 600; color: #9ca3af; margin: 0; }
+.screenshot-placeholder {
+  background: #f8fffe;
+  border: 1.5px dashed #b2e0da;
+  border-radius: 12px;
+  padding: 24px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+}
+.screenshot-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #9ca3af;
+  margin: 0;
+}
 
 /* Tip box */
 .tip-box {
-  display: flex; align-items: flex-start; gap: 8px;
-  background: #fffbeb; border: 1.5px solid #fde68a;
-  border-radius: 10px; padding: 10px 12px; margin-top: 10px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  background: #fffbeb;
+  border: 1.5px solid #fde68a;
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-top: 10px;
 }
-.tip-box p { font-size: 11px; font-weight: 600; color: #92400e; margin: 0; line-height: 1.5; }
+.tip-box p {
+  font-size: 11px;
+  font-weight: 600;
+  color: #92400e;
+  margin: 0;
+  line-height: 1.5;
+}
 
 /* Actions */
-.card-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-.actions-right { display: flex; align-items: center; gap: 8px; margin-left: auto; }
-.btn-prev { display: flex; align-items: center; gap: 6px; padding: 9px 16px; background: #fff; border: 1.5px solid #d1d5db; border-radius: 10px; font-size: 12px; font-weight: 700; color: #6b7280; cursor: pointer; font-family: inherit; transition: border-color 0.2s; }
-.btn-prev:hover { border-color: #7ecec4; color: var(--pm-ink); }
-.btn-next { display: flex; align-items: center; gap: 7px; padding: 10px 20px; background: var(--pm-primary); border: none; border-radius: 10px; font-size: 13px; font-weight: 700; color: var(--pm-primary-dark); cursor: pointer; font-family: inherit; transition: background 0.2s; }
-.btn-next:hover { background: var(--pm-primary-dark); }
-.badge-done { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 800; color: #059669; background: #d1fae5; border-radius: 20px; padding: 6px 14px; }
-.btn-reset { padding: 8px 16px; background: #fff; border: 1.5px solid #d1d5db; border-radius: 10px; font-size: 12px; font-weight: 700; color: #6b7280; cursor: pointer; font-family: inherit; transition: border-color 0.2s; }
-.btn-reset:hover { border-color: #7ecec4; }
+.card-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.actions-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+.btn-prev {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 16px;
+  background: #fff;
+  border: 1.5px solid #d1d5db;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #6b7280;
+  cursor: pointer;
+  font-family: inherit;
+  transition: border-color 0.2s;
+}
+.btn-prev:hover {
+  border-color: #7ecec4;
+  color: var(--pm-ink);
+}
+.btn-next {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 20px;
+  background: var(--pm-primary);
+  border: none;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--pm-primary-dark);
+  cursor: pointer;
+  font-family: inherit;
+  transition: background 0.2s;
+}
+.btn-next:hover {
+  background: var(--pm-primary-dark);
+}
+.badge-done {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #059669;
+  background: #d1fae5;
+  border-radius: 20px;
+  padding: 6px 14px;
+}
+.btn-reset {
+  padding: 8px 16px;
+  background: #fff;
+  border: 1.5px solid #d1d5db;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #6b7280;
+  cursor: pointer;
+  font-family: inherit;
+  transition: border-color 0.2s;
+}
+.btn-reset:hover {
+  border-color: #7ecec4;
+}
 
 /* Expand transition */
-.expand-enter-active, .expand-leave-active { transition: opacity 0.2s, transform 0.2s; }
-.expand-enter-from, .expand-leave-to { opacity: 0; transform: translateY(-4px); }
+.expand-enter-active,
+.expand-leave-active {
+  transition:
+    opacity 0.2s,
+    transform 0.2s;
+}
+.expand-enter-from,
+.expand-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
 
 /* NAV TOPIK LAIN */
-.nav-topics-label { font-size: 11px; font-weight: 800; color: var(--pm-primary-dark); text-transform: uppercase; letter-spacing: 1px; margin: 0 0 10px; }
-.nav-topics-grid { display: flex; flex-direction: column; gap: 8px; }
-.nav-topic-card { background: #fff; border: 1.5px solid #e8f0f7; border-radius: 14px; padding: 12px 14px; display: flex; align-items: center; gap: 12px; cursor: pointer; transition: border-color 0.2s, box-shadow 0.2s; }
-.nav-topic-card:hover { border-color: #7ecec4; box-shadow: 0 2px 12px rgba(126,206,196,0.1); }
-.nav-topic-icon { width: 38px; height: 38px; border-radius: 10px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-.nav-topic-info { flex: 1; }
-.nav-topic-title { font-size: 13px; font-weight: 800; color: var(--pm-ink); margin: 0 0 1px; }
-.nav-topic-count { font-size: 11px; color: #9ca3af; font-weight: 600; margin: 0; }
+.nav-topics-label {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--pm-primary-dark);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin: 0 0 10px;
+}
+.nav-topics-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.nav-topic-card {
+  background: #fff;
+  border: 1.5px solid #e8f0f7;
+  border-radius: 14px;
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+.nav-topic-card:hover {
+  border-color: #7ecec4;
+  box-shadow: 0 2px 12px rgba(126, 206, 196, 0.1);
+}
+.nav-topic-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.nav-topic-info {
+  flex: 1;
+}
+.nav-topic-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--pm-ink);
+  margin: 0 0 1px;
+}
+.nav-topic-count {
+  font-size: 11px;
+  color: #9ca3af;
+  font-weight: 600;
+  margin: 0;
+}
 
 /* DRAWER */
 
 @media (min-width: 640px) {
-  .nav-topics-grid { display: grid; grid-template-columns: 1fr 1fr; }
+  .nav-topics-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
 }
 @media (min-width: 1024px) {
-  .nav-topics-grid { grid-template-columns: 1fr 1fr; }
+  .nav-topics-grid {
+    grid-template-columns: 1fr 1fr;
+  }
 }
 
-.back-link { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px 7px 8px; background: #fff; border: 1px solid var(--pm-line); border-radius: 10px; font-family: inherit; font-size: 13px; font-weight: 700; color: var(--pm-ink-soft); cursor: pointer; }
-.back-link:hover { background: var(--pm-bg); color: var(--pm-ink); }
-.pg-body { display: flex; flex-direction: column; gap: 14px; }
-.soon-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-.soon-btn { padding: 10px 16px; border-radius: 10px; border: 1px solid var(--pm-primary); background: var(--pm-primary); color: #fff; font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
-.soon-btn:hover { background: var(--pm-primary-dark); }
-.soon-btn-ghost { background: #fff; color: var(--pm-ink-soft); border-color: var(--pm-line); }
-.soon-btn-ghost:hover { background: var(--pm-bg); color: var(--pm-ink); }
+.back-link {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px 7px 8px;
+  background: #fff;
+  border: 1px solid var(--pm-line);
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--pm-ink-soft);
+  cursor: pointer;
+}
+.back-link:hover {
+  background: var(--pm-bg);
+  color: var(--pm-ink);
+}
+.pg-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.soon-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.soon-btn {
+  padding: 10px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--pm-primary);
+  background: var(--pm-primary);
+  color: #fff;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.soon-btn:hover {
+  background: var(--pm-primary-dark);
+}
+.soon-btn-ghost {
+  background: #fff;
+  color: var(--pm-ink-soft);
+  border-color: var(--pm-line);
+}
+.soon-btn-ghost:hover {
+  background: var(--pm-bg);
+  color: var(--pm-ink);
+}
 </style>

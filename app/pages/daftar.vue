@@ -2,16 +2,23 @@
   <div class="auth-page">
     <div class="auth-header">
       <span class="header-logo">
-        <img src="/playmoment/logo-teal.png" alt="PlayMoment Logo" class="logo-img" />
+        <img
+          src="/Playmoment/logo-teal.png"
+          alt="PlayMoment Logo"
+          class="logo-img"
+        />
         <span class="logo-text">
-          <span class="logo-play">Play</span><span class="logo-moment">Moment</span>
+          <span class="logo-Play">Play</span
+          ><span class="logo-moment">Moment</span>
         </span>
       </span>
     </div>
 
     <div class="auth-body">
       <h1 class="auth-title">Daftar<br />PlayMoment</h1>
-      <p class="auth-sub">Buat akun gratis. Undangan bisa dibuat setelah paket dikonfirmasi admin.</p>
+      <p class="auth-sub">
+        Buat akun gratis. Undangan bisa dibuat setelah paket dikonfirmasi admin.
+      </p>
 
       <p v-if="notice" class="info-note">{{ notice }}</p>
 
@@ -20,14 +27,31 @@
       <form class="auth-form" @submit.prevent="handleRegister">
         <div class="field">
           <label for="nama">Nama <span class="req">*</span></label>
-          <input id="nama" v-model="form.nama" type="text" placeholder="Nama Kamu" autocomplete="name" required />
+          <input
+            id="nama"
+            v-model="form.nama"
+            type="text"
+            placeholder="Nama Kamu"
+            autocomplete="name"
+            required
+          />
         </div>
 
         <div class="field" :class="{ 'has-error': hpTaken }">
           <label for="hp">WhatsApp Aktif <span class="req">*</span></label>
           <div class="hp-wrap">
             <span class="hp-prefix">+62</span>
-            <input id="hp" v-model="form.hp" type="tel" inputmode="numeric" placeholder="81234xxxxxx" autocomplete="tel-national" required @input="hpTaken = false" @blur="checkTaken('hp')" />
+            <input
+              id="hp"
+              v-model="form.hp"
+              type="tel"
+              inputmode="numeric"
+              placeholder="81234xxxxxx"
+              autocomplete="tel-national"
+              required
+              @input="hpTaken = false"
+              @blur="checkTaken('hp')"
+            />
           </div>
           <p v-if="hpTaken" class="field-error">
             Nomor WhatsApp ini sudah terdaftar.
@@ -37,7 +61,16 @@
 
         <div class="field" :class="{ 'has-error': emailTaken }">
           <label for="email">E-Mail Aktif <span class="req">*</span></label>
-          <input id="email" v-model="form.email" type="email" placeholder="nama@gmail.com" autocomplete="email" required @input="emailTaken = false" @blur="checkTaken('email')" />
+          <input
+            id="email"
+            v-model="form.email"
+            type="email"
+            placeholder="nama@gmail.com"
+            autocomplete="email"
+            required
+            @input="emailTaken = false"
+            @blur="checkTaken('email')"
+          />
           <p v-if="emailTaken" class="field-error">
             Email ini sudah terdaftar.
             <NuxtLink :to="loginLink">Silakan login.</NuxtLink>
@@ -47,15 +80,60 @@
         <div class="field">
           <label for="password">Password <span class="req">*</span></label>
           <div class="input-wrap">
-            <input id="password" v-model="form.password" :type="showPassword ? 'text' : 'password'" placeholder="Minimal 8 Karakter" autocomplete="new-password" minlength="8" required />
-            <button type="button" class="toggle-pw" @click="showPassword = !showPassword">
-              <svg v-if="!showPassword" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" /><circle cx="12" cy="12" r="3" /></svg>
-              <svg v-else width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" /><line x1="1" y1="1" x2="23" y2="23" /></svg>
+            <input
+              id="password"
+              v-model="form.password"
+              :type="showPassword ? 'text' : 'password'"
+              placeholder="Minimal 8 Karakter"
+              autocomplete="new-password"
+              minlength="8"
+              required
+            />
+            <button
+              type="button"
+              class="toggle-pw"
+              @click="showPassword = !showPassword"
+            >
+              <svg
+                v-if="!showPassword"
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+              <svg
+                v-else
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path
+                  d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"
+                />
+                <line x1="1" y1="1" x2="23" y2="23" />
+              </svg>
             </button>
           </div>
         </div>
 
-        <button type="submit" class="btn-submit" :class="{ loading }" :disabled="loading || emailTaken || hpTaken">
+        <button
+          type="submit"
+          class="btn-submit"
+          :class="{ loading }"
+          :disabled="loading || emailTaken || hpTaken"
+        >
           <span v-if="!loading">Daftar →</span>
           <span v-else class="spinner"></span>
         </button>
@@ -83,8 +161,11 @@ const route = useRoute();
 
 // Tujuan setelah daftar (mis. checkout paket / atur-undangan). Hanya path internal.
 const redirectTarget = computed(() => {
-  const t = typeof route.query.redirect === "string" ? route.query.redirect : "";
-  return t.startsWith("/") && !t.startsWith("//") && !t.startsWith("/admin") ? t : "";
+  const t =
+    typeof route.query.redirect === "string" ? route.query.redirect : "";
+  return t.startsWith("/") && !t.startsWith("//") && !t.startsWith("/admin")
+    ? t
+    : "";
 });
 const notice = computed(() => {
   if (route.query.reason === "pilih-paket")
@@ -95,7 +176,10 @@ const notice = computed(() => {
 });
 const loginLink = computed(() =>
   redirectTarget.value
-    ? { path: "/login", query: { redirect: redirectTarget.value, reason: route.query.reason } }
+    ? {
+        path: "/login",
+        query: { redirect: redirectTarget.value, reason: route.query.reason },
+      }
     : "/login",
 );
 
@@ -103,7 +187,8 @@ const loginLink = computed(() =>
 if (import.meta.client) {
   const user = accountStore.currentUser;
   if (user?.role === "admin") navigateTo("/admin/dashboard");
-  else if (user?.role === "customer") navigateTo(redirectTarget.value || "/dashboard");
+  else if (user?.role === "customer")
+    navigateTo(redirectTarget.value || "/dashboard");
 }
 
 // Cek lebih awal apakah email / WhatsApp sudah terdaftar
@@ -142,8 +227,7 @@ const handleRegister = async () => {
     notify.success("Akun berhasil dibuat. Selamat datang!");
     await navigateTo(redirectTarget.value || "/dashboard");
   } catch (err) {
-    errorMsg.value =
-      err?.data?.message || "Terjadi kesalahan, coba lagi.";
+    errorMsg.value = err?.data?.message || "Terjadi kesalahan, coba lagi.";
     if (!err?.data?.message) {
       notify.error("Tidak bisa terhubung ke server", {
         description: "Periksa koneksi internet lalu coba lagi.",
@@ -156,9 +240,29 @@ const handleRegister = async () => {
 </script>
 
 <style scoped>
-.hp-wrap { display: flex; align-items: stretch; border: 1px solid #d1d5db; border-radius: 12px; overflow: hidden; background: #fff; }
-.hp-prefix { display: flex; align-items: center; padding: 0 14px; background: #f3f4f6; color: #374151; font-weight: 600; border-right: 1px solid #e5e7eb; }
-.hp-wrap input { border: 0 !important; border-radius: 0 !important; flex: 1; min-width: 0; }
+.hp-wrap {
+  display: flex;
+  align-items: stretch;
+  border: 1px solid #d1d5db;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #fff;
+}
+.hp-prefix {
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
+  background: #f3f4f6;
+  color: #374151;
+  font-weight: 600;
+  border-right: 1px solid #e5e7eb;
+}
+.hp-wrap input {
+  border: 0 !important;
+  border-radius: 0 !important;
+  flex: 1;
+  min-width: 0;
+}
 
 * {
   box-sizing: border-box;
@@ -199,7 +303,7 @@ const handleRegister = async () => {
   height: 24px;
   width: auto;
 }
-.logo-play {
+.logo-Play {
   color: #1a2e45;
 }
 .logo-moment {
@@ -426,4 +530,3 @@ const handleRegister = async () => {
   font-weight: 600;
 }
 </style>
-

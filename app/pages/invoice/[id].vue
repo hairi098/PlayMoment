@@ -49,7 +49,7 @@
           <!-- Brand -->
           <div class="receipt-brand">
             <span class="brand-lockup">
-              <img src="/playmoment/logo-teal.png" alt="" class="brand-logo" />
+              <img src="/Playmoment/logo-teal.png" alt="" class="brand-logo" />
               <span class="brand-name">Play<span>Moment</span></span>
             </span>
           </div>
@@ -858,7 +858,9 @@ onUnmounted(() => {
     transform 0.1s;
 }
 .btn-sudah-bayar:hover {
-  background: #7ecec4; filter: brightness(0.94); }
+  background: #7ecec4;
+  filter: brightness(0.94);
+}
 .btn-sudah-bayar:active {
   transform: scale(0.98);
 }

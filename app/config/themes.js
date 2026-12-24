@@ -86,8 +86,8 @@ export const themeConfig = {
     label: "Elegant Rose",
 
     // ── filter metadata ───────────────────────────────────────────────────
-    style: "Elegan",          // cocok dengan daftar styles di tema.vue
-    color: "Merah Muda",      // cocok dengan daftar colors di tema.vue
+    style: "Elegan", // cocok dengan daftar styles di tema.vue
+    color: "Merah Muda", // cocok dengan daftar colors di tema.vue
 
     // ── card display ──────────────────────────────────────────────────────
     price: "199.000",
@@ -336,7 +336,9 @@ export function getThemeLabel(value) {
   const raw = String(value ?? "").trim();
   if (!raw) return "";
   const q = raw.toLowerCase();
-  const byName = Object.values(themeConfig).find((c) => c.name.toLowerCase() === q || c.label.toLowerCase() === q);
+  const byName = Object.values(themeConfig).find(
+    (c) => c.name.toLowerCase() === q || c.label.toLowerCase() === q,
+  );
   if (byName) return byName.label;
   const key = resolveThemeKey(q.replace(/\s+/g, "-"));
   return themeConfig[key]?.label || raw;
@@ -345,9 +347,13 @@ export function getThemeLabel(value) {
 // Slug dari URL (mis. "soft-romance", "tema2", "Tema-2") → kunci tema di themeConfig ("tema-2").
 // Kalau tidak dikenal, dikembalikan apa adanya (huruf kecil) supaya halaman bisa menampilkan "tema tidak ditemukan".
 export function resolveThemeKey(slug) {
-  const v = String(slug || "").trim().toLowerCase();
+  const v = String(slug || "")
+    .trim()
+    .toLowerCase();
   if (themeConfig[v]) return v;
-  const byUrl = Object.entries(themeConfig).find(([, c]) => (c.urlSlug || "").toLowerCase() === v);
+  const byUrl = Object.entries(themeConfig).find(
+    ([, c]) => (c.urlSlug || "").toLowerCase() === v,
+  );
   if (byUrl) return byUrl[0];
   const m = /^tema-?(\d+)$/.exec(v);
   return m ? `tema-${m[1]}` : v;

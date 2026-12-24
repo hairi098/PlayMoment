@@ -1,4 +1,5 @@
 <script setup>
+import HistoryBar from "~/components/editor/HistoryBar.vue";
 // components/editor/tools/ElementEditShell.vue
 // KERANGKA BERSAMA layar edit elemen (foto / tombol / countdown / peta / RSVP): halaman asli UTUH di atas, bingkai + Duplikat · Hapus · ✥ Geser,
 // judul + tombol "Selesai" di atas, dan tempat bar alat di bawah (slot "sheet"). Isi alat & aturan tiap jenis ada di editornya masing-masing
@@ -84,7 +85,7 @@ watch([ch, mT], () => { if (props.typing) revealSoon(); });
 watch(() => props.el, () => { picked.value = true; }); // pindah ke elemen lain → terpilih lagi
 function onStageEdit(id, part) { if (id === props.el.id) picked.value = true; emit("edit", id, part); }
 
-function deselect() { emit("deselect"); picked.value = false; } // bar alat TETAP, hanya bingkai elemen yang hilang
+function deselect() { emit("deselect"); picked.value = false; emit("done"); } // ketuk area kosong = tutup panel, toolbar, dan mode edit
 useTapOutside(canvasBox, deselect, { ignore: props.designer ? ".ps-layer" : "" });
 
 // ── geser elemen: ditulis ke data sekali saat jari dilepas (lihat ElementHandles) ──
@@ -109,8 +110,9 @@ const handleTick = computed(() => {
 <template>
   <Teleport to="body">
     <div class="eo-ov" :style="ovStyle" @gesturestart.prevent @gesturechange.prevent>
-      <div class="eo-top" @mousedown.prevent>
-        <span class="eo-name">{{ name }}</span>
+      <div class="eo-top" @mousedown.prevent @click.self="deselect">
+        <HistoryBar back @back="emit('done')" />
+        <span class="eo-sp" style="flex:1 1 auto" aria-hidden="true" />
         <span class="eo-acts">
           <button v-if="layoutAction" type="button" class="eo-bg eo-lay" :class="{ 'has-bg': bgAction }" aria-label="Pilih layout" @click="layoutAction()"><UIcon name="i-lucide-layout-template" /><span>Layout</span></button>
           <button v-if="bgAction" type="button" class="eo-bg" aria-label="Ganti background" @click="bgAction()"><UIcon name="i-lucide-image" /><span>Background</span></button>
@@ -139,7 +141,7 @@ const handleTick = computed(() => {
 <style scoped>
 .eo-ov { touch-action: pan-x pan-y; position: fixed; left: 0; right: 0; z-index: 100005; display: flex; flex-direction: column; background: #eef0f4; overscroll-behavior: contain; }
 .eo-top { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; min-height: 48px; padding: 6px 14px; background: #fff; border-bottom: 1px solid #e2e8f0; }
-.eo-name { font-size: 15px; font-weight: 700; color: #1a2e45; letter-spacing: .01em; }
+.eo-name { font-size: 15px; font-weight: 700; color: #004835; letter-spacing: .01em; }
 .eo-canvas { touch-action: none; flex: 1 1 0; min-height: 0; display: flex; overflow: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .eo-stagewrap { touch-action: none; position: relative; flex-shrink: 0; margin: auto; border-radius: 16px; box-shadow: 0 6px 24px rgba(15, 23, 42, .18); background: #fff; }
 .eo-clip { position: absolute; inset: 0; border-radius: 16px; overflow: hidden; }
@@ -150,9 +152,9 @@ const handleTick = computed(() => {
 .eo-stagewrap.hd .eo-clip { border-radius: 0 0 16px 16px; }
 /* bar alat = kartu mengambang, lengkung di SEMUA sudut (atas & bawah), tidak menempel ke tepi layar */
 .eo-sheet { flex: 0 0 auto; position: relative; background: #fff; border: 0; border-radius: 24px; box-shadow: 0 4px 22px rgba(15, 23, 42, .14); margin: 0 8px calc(8px + env(safe-area-inset-bottom, 0px)); padding: 10px 12px; max-height: 46%; overflow-x: hidden; overflow-y: auto; }
-.eo-done { flex: 0 0 auto; height: 38px; padding: 0 16px 0 12px; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; background: #0f766e; border: 0; color: #fff; font-size: 14px; font-weight: 700; -webkit-tap-highlight-color: transparent; }
+.eo-done { flex: 0 0 auto; height: 38px; padding: 0 16px 0 12px; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; background: #00664b; border: 0; color: #fff; font-size: 14px; font-weight: 700; -webkit-tap-highlight-color: transparent; }
 .eo-acts { display: inline-flex; align-items: center; gap: 8px; }
-.eo-bg { height: 38px; padding: 0 14px 0 10px; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; background: #fff; border: 1px solid #cbd5e1; color: #1a2e45; font-size: 13px; font-weight: 700; -webkit-tap-highlight-color: transparent; }
+.eo-bg { height: 38px; padding: 0 14px 0 10px; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; background: #fff; border: 1px solid #cbd5e1; color: #004835; font-size: 13px; font-weight: 700; -webkit-tap-highlight-color: transparent; }
 .eo-bg :deep(svg), .eo-bg :deep(.iconify), .eo-bg :deep([class*="i-lucide"]) { width: 17px; height: 17px; flex: 0 0 17px; font-size: 17px; display: inline-block; } /* ikon selalu tampil, tidak ikut menyusut */
 /* responsif: nama menyusut (satu baris, …) — tombol tidak pernah tergencet; layar sempit → Layout/Background jadi ikon saja */
 .eo-top { gap: 8px; }
@@ -161,6 +163,6 @@ const handleTick = computed(() => {
 .eo-acts { flex: 0 0 auto; }
 .eo-bg { flex: 0 0 auto; min-width: 38px; justify-content: center; }
 @media (max-width: 480px) { .eo-bg { padding: 0; width: 38px; } .eo-bg span { display: none; } .eo-top { padding: 6px 10px; } .eo-acts { gap: 6px; }  }
-.eo-done:active { background: #115e59; }
+.eo-done:active { background: #004835; }
 .eo-done :deep(svg) { width: 18px; height: 18px; }
 </style>

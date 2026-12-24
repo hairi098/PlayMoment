@@ -36,14 +36,17 @@
   --pm-danger: #dc2626;
   --pm-warn: #d97706;
   --pm-radius: 14px;
-  --pm-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 16px rgba(15, 23, 42, 0.04);
+  --pm-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 16px rgba(15, 23, 42, 0.04);
   --pm-sidebar-w: 260px;
   --pm-topbar-h: 64px;
   --pm-topbar-total: calc(var(--pm-topbar-h) + env(safe-area-inset-top, 0px));
 }
 
 /* Topbar bersama panel admin & user: satu definisi supaya tampil & berperilaku sama (selalu sticky). */
-html { scroll-padding-top: calc(var(--pm-topbar-total) + 12px); }
+html {
+  scroll-padding-top: calc(var(--pm-topbar-total) + 12px);
+}
 .pm-topbar-shared {
   position: sticky;
   top: 0;
@@ -59,5 +62,15 @@ html { scroll-padding-top: calc(var(--pm-topbar-total) + 12px); }
   backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--pm-line);
 }
-@media (min-width: 640px) { .pm-topbar-shared { padding-left: 24px; padding-right: 24px; } }
-@media (min-width: 1024px) { .pm-topbar-shared { padding-left: 32px; padding-right: 32px; } }
+@media (min-width: 640px) {
+  .pm-topbar-shared {
+    padding-left: 24px;
+    padding-right: 24px;
+  }
+}
+@media (min-width: 1024px) {
+  .pm-topbar-shared {
+    padding-left: 32px;
+    padding-right: 32px;
+  }
+}

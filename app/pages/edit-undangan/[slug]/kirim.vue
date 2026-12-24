@@ -7,8 +7,19 @@
         aria-label="Kembali"
         @click="goBack"
       >
-        <svg width="22" height="22" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-          <path stroke-linecap="round" stroke-linejoin="round" d="m15 19-7-7 7-7" />
+        <svg
+          width="22"
+          height="22"
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+          stroke-width="2"
+        >
+          <path
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            d="m15 19-7-7 7-7"
+          />
         </svg>
       </button>
       <h1 class="kirim-title">Kirim Undangan</h1>
@@ -16,7 +27,14 @@
     </header>
 
     <div class="kirim-body">
-      <KirimOverview :k="kirimApi" :title="store.undangan.judulPengaturan || store.undangan.judul || 'Undangan Digital'" />
+      <KirimOverview
+        :k="kirimApi"
+        :title="
+          store.undangan.judulPengaturan ||
+          store.undangan.judul ||
+          'Undangan Digital'
+        "
+      />
       <div class="kirim-gap" />
 
       <!-- Daftar tamu + alat kirim (komponen bersama dengan modal Kirim di editor) -->
@@ -31,12 +49,30 @@
 
     <!-- Modal: Tambah Tamu -->
     <Transition name="modal">
-      <div v-if="tamuModalOpen" class="kirim-modal-overlay" @click.self="closeTamuModal">
+      <div
+        v-if="tamuModalOpen"
+        class="kirim-modal-overlay"
+        @click.self="closeTamuModal"
+      >
         <div class="kirim-modal-box">
           <div class="kirim-modal-header">
-            <h2 class="kirim-modal-title">{{ editingTamuId ? 'Edit Tamu' : 'Tambah Tamu' }}</h2>
-            <button type="button" class="kirim-modal-close" aria-label="Tutup" @click="closeTamuModal">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18">
+            <h2 class="kirim-modal-title">
+              {{ editingTamuId ? "Edit Tamu" : "Tambah Tamu" }}
+            </h2>
+            <button
+              type="button"
+              class="kirim-modal-close"
+              aria-label="Tutup"
+              @click="closeTamuModal"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                width="18"
+                height="18"
+              >
                 <line x1="18" y1="6" x2="6" y2="18" />
                 <line x1="6" y1="6" x2="18" y2="18" />
               </svg>
@@ -44,7 +80,8 @@
           </div>
           <div class="kirim-modal-body">
             <p class="kirim-modal-desc">
-              Isi data tamu seperti form RSVP. Kehadiran dan jumlah tamu akan diisi tamu saat membuka undangan.
+              Isi data tamu seperti form RSVP. Kehadiran dan jumlah tamu akan
+              diisi tamu saat membuka undangan.
             </p>
             <div
               v-for="field in tamuFormFields"
@@ -73,12 +110,17 @@
               />
             </div>
             <p v-if="!tamuFormFields.length" class="kirim-modal-desc">
-              Tidak ada kolom tamu aktif. Aktifkan kolom di pengaturan RSVP (kecuali kehadiran & jumlah).
+              Tidak ada kolom tamu aktif. Aktifkan kolom di pengaturan RSVP
+              (kecuali kehadiran & jumlah).
             </p>
           </div>
           <div class="kirim-modal-footer">
-            <button type="button" class="btn-cancel" @click="closeTamuModal">Batal</button>
-            <button type="button" class="btn-primary" @click="submitTamuForm">Simpan Tamu</button>
+            <button type="button" class="btn-cancel" @click="closeTamuModal">
+              Batal
+            </button>
+            <button type="button" class="btn-primary" @click="submitTamuForm">
+              Simpan Tamu
+            </button>
           </div>
         </div>
       </div>
@@ -86,28 +128,63 @@
 
     <!-- Modal: Edit Template Pesan -->
     <Transition name="modal">
-      <div v-if="templateModalOpen" class="kirim-modal-overlay" @click.self="closeTemplateModal">
+      <div
+        v-if="templateModalOpen"
+        class="kirim-modal-overlay"
+        @click.self="closeTemplateModal"
+      >
         <div class="kirim-modal-box kirim-modal-wide">
           <div class="kirim-modal-header">
             <h2 class="kirim-modal-title">Edit Template Pesan</h2>
-            <button type="button" class="kirim-modal-close" @click="closeTemplateModal">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18">
-                <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+            <button
+              type="button"
+              class="kirim-modal-close"
+              @click="closeTemplateModal"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                width="18"
+                height="18"
+              >
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
               </svg>
             </button>
           </div>
           <div class="kirim-modal-body">
             <p class="kirim-hint">
-              Gunakan <code>{nama_tamu}</code> dan <code>{link_undangan}</code> sebagai placeholder.
+              Gunakan <code>{nama_tamu}</code> dan
+              <code>{link_undangan}</code> sebagai placeholder.
             </p>
-            <textarea v-model="templatePesan" class="kirim-textarea" rows="12" />
+            <textarea
+              v-model="templatePesan"
+              class="kirim-textarea"
+              rows="12"
+            />
             <p class="kirim-modal-label">Preview pesan</p>
             <div class="kirim-pesan-preview" v-html="templatePreview" />
           </div>
           <div class="kirim-modal-footer">
-            <button type="button" class="btn-outline" @click="resetTemplate">Reset Default</button>
-            <button type="button" class="btn-cancel" @click="closeTemplateModal">Batal</button>
-            <button type="button" class="btn-primary" @click="saveTemplateModal">Simpan</button>
+            <button type="button" class="btn-outline" @click="resetTemplate">
+              Reset Default
+            </button>
+            <button
+              type="button"
+              class="btn-cancel"
+              @click="closeTemplateModal"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              class="btn-primary"
+              @click="saveTemplateModal"
+            >
+              Simpan
+            </button>
           </div>
         </div>
       </div>
@@ -115,20 +192,45 @@
 
     <!-- Modal: Preview Detail Tamu -->
     <Transition name="modal">
-      <div v-if="previewTamu" class="kirim-modal-overlay" @click.self="previewTamu = null">
+      <div
+        v-if="previewTamu"
+        class="kirim-modal-overlay"
+        @click.self="previewTamu = null"
+      >
         <div class="kirim-modal-box">
           <div class="kirim-modal-header">
             <h2 class="kirim-modal-title">Detail Tamu</h2>
-            <button type="button" class="kirim-modal-close" @click="previewTamu = null">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18">
-                <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+            <button
+              type="button"
+              class="kirim-modal-close"
+              @click="previewTamu = null"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                width="18"
+                height="18"
+              >
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
               </svg>
             </button>
           </div>
           <div class="kirim-modal-body">
             <!-- Status badge -->
             <div class="preview-status-row">
-              <span class="kirim-tamu-status" :class="statusClass(previewTamu)" style="font-size:13px;padding:5px 14px;border-radius:20px;font-weight:700">
+              <span
+                class="kirim-tamu-status"
+                :class="statusClass(previewTamu)"
+                style="
+                  font-size: 13px;
+                  padding: 5px 14px;
+                  border-radius: 20px;
+                  font-weight: 700;
+                "
+              >
                 {{ statusLabel(previewTamu) }}
               </span>
             </div>
@@ -136,27 +238,51 @@
             <div class="preview-info-list">
               <div class="preview-info-row">
                 <span class="preview-info-label">Nama</span>
-                <span class="preview-info-val">{{ previewTamu.nama || '-' }}</span>
+                <span class="preview-info-val">{{
+                  previewTamu.nama || "-"
+                }}</span>
               </div>
               <div class="preview-info-row">
                 <span class="preview-info-label">No WhatsApp</span>
-                <span class="preview-info-val">{{ previewTamu.whatsapp || '-' }}</span>
+                <span class="preview-info-val">{{
+                  previewTamu.whatsapp || "-"
+                }}</span>
               </div>
               <div class="preview-info-row">
                 <span class="preview-info-label">Jumlah Hadir</span>
-                <span class="preview-info-val">{{ previewTamu.jumlah ? previewTamu.jumlah + ' orang' : '-' }}</span>
+                <span class="preview-info-val">{{
+                  previewTamu.jumlah ? previewTamu.jumlah + " orang" : "-"
+                }}</span>
               </div>
-              <div v-if="previewTamu.ucapan" class="preview-info-row preview-info-ucapan">
+              <div
+                v-if="previewTamu.ucapan"
+                class="preview-info-row preview-info-ucapan"
+              >
                 <span class="preview-info-label">Ucapan & Do'a</span>
                 <p class="preview-ucapan-text">{{ previewTamu.ucapan }}</p>
               </div>
             </div>
           </div>
           <div class="kirim-modal-footer">
-            <button type="button" class="btn-outline" style="flex:1" @click="kirimKeSatu(previewTamu); previewTamu = null">
+            <button
+              type="button"
+              class="btn-outline"
+              style="flex: 1"
+              @click="
+                kirimKeSatu(previewTamu);
+                previewTamu = null;
+              "
+            >
               Kirim
             </button>
-            <button type="button" class="btn-primary" style="flex:1" @click="previewTamu = null">Tutup</button>
+            <button
+              type="button"
+              class="btn-primary"
+              style="flex: 1"
+              @click="previewTamu = null"
+            >
+              Tutup
+            </button>
           </div>
         </div>
       </div>
@@ -164,13 +290,29 @@
 
     <!-- Modal: Impor Excel / CSV -->
     <Transition name="modal">
-      <div v-if="importModalOpen" class="kirim-modal-overlay" @click.self="importModalOpen = false">
+      <div
+        v-if="importModalOpen"
+        class="kirim-modal-overlay"
+        @click.self="importModalOpen = false"
+      >
         <div class="kirim-modal-box">
           <div class="kirim-modal-header">
             <h2 class="kirim-modal-title">Impor From Excel</h2>
-            <button type="button" class="kirim-modal-close" @click="importModalOpen = false">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18">
-                <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+            <button
+              type="button"
+              class="kirim-modal-close"
+              @click="importModalOpen = false"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                width="18"
+                height="18"
+              >
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
               </svg>
             </button>
           </div>
@@ -179,38 +321,86 @@
               <li>Import data tamu sekaligus menggunakan file Excel</li>
               <li>Ukuran file maksimal 500kb</li>
               <li>
-                Format file harus sesuai: kolom <strong>nama</strong> dan <strong>whatsapp</strong>. Download sample klik
-                <a href="/sample-tamu.csv" download class="impor-link">disini</a>
+                Format file harus sesuai: kolom <strong>nama</strong> dan
+                <strong>whatsapp</strong>. Download sample klik
+                <a href="/sample-tamu.csv" download class="impor-link"
+                  >disini</a
+                >
               </li>
               <li>Semakin banyak data, maka proses import akan semakin lama</li>
-              <li>Mohon untuk tidak melakukan refresh halaman saat proses import berlangsung</li>
+              <li>
+                Mohon untuk tidak melakukan refresh halaman saat proses import
+                berlangsung
+              </li>
               <li>
                 Butuh bantuan? silakan hubungi
-                <a href="https://wa.me/6281234567890" target="_blank" class="impor-link-wa">Tim Support</a>
+                <a
+                  href="https://wa.me/6281234567890"
+                  target="_blank"
+                  class="impor-link-wa"
+                  >Tim Support</a
+                >
               </li>
             </ul>
 
             <!-- File input custom -->
-            <label class="impor-upload-area" :class="{ 'has-file': importFileName }">
+            <label
+              class="impor-upload-area"
+              :class="{ 'has-file': importFileName }"
+            >
               <input
                 ref="importInput"
                 type="file"
                 accept=".csv,.txt,.xlsx,.xls"
-                style="display:none"
+                style="display: none"
                 @change="onImportFileChange"
               />
-              <svg v-if="!importFileName" width="24" height="24" fill="none" viewBox="0 0 24 24" stroke="#7ecec4" stroke-width="2">
-                <path stroke-linecap="round" d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-                <polyline points="17 8 12 3 7 8"/>
-                <line x1="12" y1="3" x2="12" y2="15"/>
+              <svg
+                v-if="!importFileName"
+                width="24"
+                height="24"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="#7ecec4"
+                stroke-width="2"
+              >
+                <path
+                  stroke-linecap="round"
+                  d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"
+                />
+                <polyline points="17 8 12 3 7 8" />
+                <line x1="12" y1="3" x2="12" y2="15" />
               </svg>
-              <span v-if="importFileName" class="impor-upload-name">📄 {{ importFileName }}</span>
-              <span v-else class="impor-upload-text">Klik untuk pilih file (.xlsx atau .csv)</span>
+              <span v-if="importFileName" class="impor-upload-name"
+                >📄 {{ importFileName }}</span
+              >
+              <span v-else class="impor-upload-text"
+                >Klik untuk pilih file (.xlsx atau .csv)</span
+              >
             </label>
           </div>
           <div class="kirim-modal-footer">
-            <button type="button" class="btn-cancel" style="flex:1" @click="importModalOpen = false">Close</button>
-            <button type="button" class="btn-primary" style="flex:1;background:#7ecec4;color:#1a2e45;font-weight:800" @click="submitImport">Import</button>
+            <button
+              type="button"
+              class="btn-cancel"
+              style="flex: 1"
+              @click="importModalOpen = false"
+            >
+              Close
+            </button>
+            <button
+              type="button"
+              class="btn-primary"
+              style="
+                flex: 1;
+                background: #7ecec4;
+                color: #1a2e45;
+                font-weight: 800;
+              "
+              @click="submitImport"
+            >
+              Import
+            </button>
           </div>
         </div>
       </div>
@@ -418,14 +608,14 @@ watch(
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  color: #1a2e45;
+  color: #004835;
 }
 
 .kirim-title {
   flex: 1;
   font-size: 17px;
   font-weight: 800;
-  color: #1a2e45;
+  color: #004835;
   margin: 0;
   text-align: center;
 }
@@ -460,7 +650,7 @@ watch(
 .kirim-note-title {
   font-size: 13px;
   font-weight: 800;
-  color: #1a2e45;
+  color: #004835;
   margin: 0 0 8px;
 }
 
@@ -491,7 +681,7 @@ watch(
 .kirim-card-title {
   font-size: 14px;
   font-weight: 800;
-  color: #1a2e45;
+  color: #004835;
   margin: 0 0 10px;
 }
 
@@ -502,7 +692,7 @@ watch(
 .kirim-link-url {
   display: block;
   font-size: 12px;
-  color: #1a2e45;
+  color: #004835;
   font-weight: 600;
   word-break: break-all;
   margin-bottom: 10px;
@@ -542,20 +732,20 @@ watch(
 }
 
 .btn-primary {
-  background: #7ecec4;
-  color: #1a2e45;
+  background: #a8dccb;
+  color: #004835;
   flex: 1;
 }
 
 .btn-outline {
   background: #fff;
-  border: 1.5px solid #7ecec4;
-  color: #1a2e45;
+  border: 1.5px solid #a8dccb;
+  color: #004835;
   flex: 1;
 }
 
 .btn-dark {
-  background: #1a2e45;
+  background: #004835;
   color: #fff;
 }
 
@@ -572,7 +762,7 @@ watch(
 
 .btn-text {
   background: none;
-  color: #1a2e45;
+  color: #004835;
   padding: 4px 8px;
 }
 
@@ -792,7 +982,7 @@ watch(
 .kirim-tamu-nama {
   font-size: 13px;
   font-weight: 600;
-  color: #1a2e45;
+  color: #004835;
 }
 
 .kirim-tamu-wa {
@@ -833,12 +1023,20 @@ watch(
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  color: #1a2e45;
+  color: #004835;
 }
 
-.btn-icon.edit { color: #1a2e45; }
-.btn-icon.preview { color: #6366f1; border-color: #e0e7ff; background: #f5f3ff; }
-.btn-icon.preview:hover { background: #ede9fe; }
+.btn-icon.edit {
+  color: #004835;
+}
+.btn-icon.preview {
+  color: #6366f1;
+  border-color: #e0e7ff;
+  background: #f5f3ff;
+}
+.btn-icon.preview:hover {
+  background: #ede9fe;
+}
 
 .btn-icon.danger {
   color: #dc2626;
@@ -864,8 +1062,13 @@ watch(
   padding: 12px 16px;
   border-bottom: 1px solid #f3f4f6;
 }
-.preview-info-row:last-child { border-bottom: none; }
-.preview-info-ucapan { flex-direction: column; gap: 6px; }
+.preview-info-row:last-child {
+  border-bottom: none;
+}
+.preview-info-ucapan {
+  flex-direction: column;
+  gap: 6px;
+}
 .preview-info-label {
   font-size: 11px;
   font-weight: 700;
@@ -878,7 +1081,7 @@ watch(
 .preview-info-val {
   font-size: 14px;
   font-weight: 600;
-  color: #1a2e45;
+  color: #004835;
 }
 .preview-ucapan-text {
   font-size: 14px;
@@ -912,7 +1115,7 @@ watch(
   border-radius: 10px;
   font-size: 13px;
   font-weight: 700;
-  color: #1a2e45;
+  color: #004835;
   cursor: pointer;
   font-family: inherit;
   transition: background 0.15s;
@@ -930,7 +1133,7 @@ watch(
   bottom: 24px;
   left: 50%;
   transform: translateX(-50%);
-  background: #1a2e45;
+  background: #004835;
   color: #fff;
   padding: 12px 20px;
   border-radius: 12px;
@@ -942,7 +1145,9 @@ watch(
 
 .toast-enter-active,
 .toast-leave-active {
-  transition: opacity 0.25s, transform 0.25s;
+  transition:
+    opacity 0.25s,
+    transform 0.25s;
 }
 
 .toast-enter-from,
@@ -954,7 +1159,7 @@ watch(
 .kirim-modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(26, 46, 69, 0.45);
+  background: rgba(0, 72, 53, 0.45);
   z-index: 200;
   display: flex;
   align-items: center;
@@ -990,7 +1195,7 @@ watch(
   margin: 0;
   font-size: 16px;
   font-weight: 800;
-  color: #1a2e45;
+  color: #004835;
 }
 
 .kirim-modal-close {
@@ -1022,7 +1227,7 @@ watch(
 .kirim-modal-label {
   font-size: 12px;
   font-weight: 700;
-  color: #1a2e45;
+  color: #004835;
   margin: 12px 0 8px;
 }
 
@@ -1036,7 +1241,7 @@ watch(
 .kirim-form-field label {
   font-size: 12px;
   font-weight: 700;
-  color: #1a2e45;
+  color: #004835;
 }
 
 .kirim-required {
@@ -1125,17 +1330,21 @@ watch(
   display: list-item !important;
 }
 .impor-link {
-  color: #7ecec4;
+  color: #a8dccb;
   font-weight: 700;
   text-decoration: none;
 }
-.impor-link:hover { text-decoration: underline; }
+.impor-link:hover {
+  text-decoration: underline;
+}
 .impor-link-wa {
-  color: #1a2e45;
+  color: #004835;
   font-weight: 700;
   text-decoration: none;
 }
-.impor-link-wa:hover { text-decoration: underline; }
+.impor-link-wa:hover {
+  text-decoration: underline;
+}
 .impor-file-input {
   display: block;
   width: 100%;
@@ -1150,7 +1359,7 @@ watch(
   box-sizing: border-box;
 }
 .impor-file-input:hover {
-  border-color: #7ecec4;
+  border-color: #a8dccb;
   background: #f0faf9;
 }
 .impor-upload-area {
@@ -1165,15 +1374,17 @@ watch(
   border-radius: 12px;
   background: #f8fafc;
   cursor: pointer;
-  transition: border-color 0.2s, background 0.2s;
+  transition:
+    border-color 0.2s,
+    background 0.2s;
   box-sizing: border-box;
 }
 .impor-upload-area:hover {
-  border-color: #7ecec4;
+  border-color: #a8dccb;
   background: #f0faf9;
 }
 .impor-upload-area.has-file {
-  border-color: #7ecec4;
+  border-color: #a8dccb;
   background: #f0faf9;
 }
 .impor-upload-text {
@@ -1183,14 +1394,18 @@ watch(
 }
 .impor-upload-name {
   font-size: 13px;
-  color: #1a2e45;
+  color: #004835;
   font-weight: 700;
 }
 
 /* ── Skeleton Daftar Tamu ── */
 @keyframes ks-shimmer {
-  0%   { background-position: -400px 0; }
-  100% { background-position: 400px 0; }
+  0% {
+    background-position: -400px 0;
+  }
+  100% {
+    background-position: 400px 0;
+  }
 }
 .kirim-tamu-skeleton {
   display: flex;
@@ -1227,8 +1442,12 @@ watch(
   background-size: 800px 100%;
   animation: ks-shimmer 1.4s infinite;
 }
-.ks-line.w60 { width: 60%; }
-.ks-line.w40 { width: 40%; }
+.ks-line.w60 {
+  width: 60%;
+}
+.ks-line.w40 {
+  width: 40%;
+}
 .ks-status {
   width: 80px;
   height: 11px;
@@ -1247,36 +1466,157 @@ watch(
 }
 
 /* ══ Penyegaran tampilan: bersih & konsisten dengan modal Kirim di editor ══ */
-.kirim-page { background: #f4f7f9; }
-.kirim-topbar { border-bottom: 1px solid #e2e8f0; }
-.kirim-back { background: #f1f5f9; }
-.kirim-back:active { background: #e2e8f0; }
-.kirim-title { font-size: 16px; }
-.kirim-subtitle { color: #64748b; }
-.kirim-note-box { border: 0; background: #f1f8f7; border-radius: 12px; padding: 12px 14px; }
-.kirim-note-title { color: #0f766e; font-size: 12.5px; margin-bottom: 6px; }
-.kirim-note-list { color: #475569; font-size: 12px; }
-.kirim-section-card { border-color: #e2e8f0; padding: 16px; }
-.kirim-card-title { font-size: 14px; }
-.kirim-link-url { padding: 10px 12px; margin-bottom: 12px; border: 1px solid #e2e8f0; border-radius: 10px; background: #f8fafc; color: #0f766e; word-break: normal; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: none; }
-.kirim-input { height: 40px; padding: 0 12px; border: 1px solid #cbd5e1; outline: none; font-family: inherit; color: #1a2e45; }
-.kirim-input:focus, .kirim-select:focus { border-color: #7ecec4; box-shadow: 0 0 0 3px rgba(126, 206, 196, .25); }
-.kirim-select { border: 1px solid #cbd5e1; border-radius: 10px; font-family: inherit; color: #1a2e45; }
-.btn-outline, .btn-primary, .btn-dark, .btn-danger { min-height: 40px; padding: 0 16px; border-radius: 10px; font-size: 13px; font-weight: 700; font-family: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.btn-outline { background: #fff; border: 1px solid #cbd5e1; color: #1a2e45; }
-.btn-outline:active { background: #f1f5f9; }
-.btn-primary { background: #0f766e; border: 1px solid #0f766e; color: #fff; }
-.btn-primary:active { background: #115e59; }
-.btn-danger { background: #fff; border: 1px solid #fecaca; color: #dc2626; }
-.btn-danger:active { background: #fef2f2; }
-.btn-outline:disabled, .btn-primary:disabled, .btn-dark:disabled, .btn-danger:disabled { opacity: .45; cursor: not-allowed; }
-.kirim-link-actions .btn-outline, .kirim-link-actions .btn-primary, .kirim-tamu-actions .btn-outline, .kirim-tamu-actions .btn-primary { flex: 1; }
-.kirim-stats-row { gap: 0; border: 1px solid #e2e8f0; border-radius: 14px; background: #fff; overflow: hidden; margin-bottom: 12px; }
-.kirim-stat-card { border: 0; border-radius: 0; background: transparent; box-shadow: none; }
-.kirim-stat-card + .kirim-stat-card { border-left: 1px solid #edf2f7; }
-.kirim-stat-val { font-weight: 800; }
-.kirim-tamu-item { border-bottom-color: #f1f5f9; }
-.kirim-tamu-nama { color: #1a2e45; font-weight: 700; }
+.kirim-page {
+  background: #f4f7f9;
+}
+.kirim-topbar {
+  border-bottom: 1px solid #e2e8f0;
+}
+.kirim-back {
+  background: #f1f5f9;
+}
+.kirim-back:active {
+  background: #e2e8f0;
+}
+.kirim-title {
+  font-size: 16px;
+}
+.kirim-subtitle {
+  color: #64748b;
+}
+.kirim-note-box {
+  border: 0;
+  background: #f1f8f7;
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+.kirim-note-title {
+  color: #00664b;
+  font-size: 12.5px;
+  margin-bottom: 6px;
+}
+.kirim-note-list {
+  color: #475569;
+  font-size: 12px;
+}
+.kirim-section-card {
+  border-color: #e2e8f0;
+  padding: 16px;
+}
+.kirim-card-title {
+  font-size: 14px;
+}
+.kirim-link-url {
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #f8fafc;
+  color: #00664b;
+  word-break: normal;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.kirim-input {
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid #cbd5e1;
+  outline: none;
+  font-family: inherit;
+  color: #004835;
+}
+.kirim-input:focus,
+.kirim-select:focus {
+  border-color: #a8dccb;
+  box-shadow: 0 0 0 3px rgba(168, 220, 203, 0.25);
+}
+.kirim-select {
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  font-family: inherit;
+  color: #004835;
+}
+.btn-outline,
+.btn-primary,
+.btn-dark,
+.btn-danger {
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.btn-outline {
+  background: #fff;
+  border: 1px solid #cbd5e1;
+  color: #004835;
+}
+.btn-outline:active {
+  background: #f1f5f9;
+}
+.btn-primary {
+  background: #00664b;
+  border: 1px solid #00664b;
+  color: #fff;
+}
+.btn-primary:active {
+  background: #004835;
+}
+.btn-danger {
+  background: #fff;
+  border: 1px solid #fecaca;
+  color: #dc2626;
+}
+.btn-danger:active {
+  background: #fef2f2;
+}
+.btn-outline:disabled,
+.btn-primary:disabled,
+.btn-dark:disabled,
+.btn-danger:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.kirim-link-actions .btn-outline,
+.kirim-link-actions .btn-primary,
+.kirim-tamu-actions .btn-outline,
+.kirim-tamu-actions .btn-primary {
+  flex: 1;
+}
+.kirim-stats-row {
+  gap: 0;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  background: #fff;
+  overflow: hidden;
+  margin-bottom: 12px;
+}
+.kirim-stat-card {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.kirim-stat-card + .kirim-stat-card {
+  border-left: 1px solid #edf2f7;
+}
+.kirim-stat-val {
+  font-weight: 800;
+}
+.kirim-tamu-item {
+  border-bottom-color: #f1f5f9;
+}
+.kirim-tamu-nama {
+  color: #004835;
+  font-weight: 700;
+}
 
-.kirim-gap { height: 12px; }
+.kirim-gap {
+  height: 12px;
+}
 </style>

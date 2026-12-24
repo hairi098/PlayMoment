@@ -1,0 +1,25 @@
+/* Jendela editor (font, warna, efek teks, tujuan tombol): bukan kotak di tengah layar.
+   Layar lebar = jendela samping kiri setinggi layar; HP/tablet = lembar bawah selebar layar. Berlaku dari mana pun dibukanya. */
+.efb-side-ov { background: transparent !important; backdrop-filter: none !important; }
+.efb-side-modal { position: fixed !important; top: auto !important; left: 0 !important; right: 0 !important; bottom: 0 !important; width: 100% !important; max-width: none !important; height: 70dvh !important; max-height: none !important; margin: 0 !important; translate: none !important; transform: none !important; border-radius: 16px 16px 0 0 !important; overflow-y: auto; }
+
+@media (min-width: 1024px) {
+  .efb-side-modal { top: 62px !important; left: 96px !important; bottom: 12px !important; right: auto !important; width: var(--pm-w, 340px) !important; height: auto !important; border-radius: 16px !important; border: 1px solid #e3e8ee; box-shadow: 0 8px 28px rgba(15, 23, 42, .12) !important; }
+  body:has(.efb-side-modal) .efb-wrap { left: calc(104px + var(--pm-w, 340px)); }
+  body:has(.efb-side-modal) .efb-wrap .efb { max-width: calc(100% - 24px); }
+  body:has(.efb-side-modal) .ep-root .ep-work { left: calc(104px + var(--pm-w, 340px)) !important; }
+}
+
+/* Jendela Font dibuat lebih lebar */
+.efb-side-modal.efb-fontwin { height: 85dvh !important; overflow: hidden; }
+@media (min-width: 1024px) {
+  .efb-side-modal.efb-fontwin { height: auto !important; width: 420px !important; }
+  body:has(.efb-fontwin) .efb-wrap { left: 524px !important; }
+  body:has(.efb-fontwin) .ep-root .ep-work { left: 524px !important; }
+}
+
+/* header semua jendela ini disamakan dengan jendela samping toolbar (Filter, Edit tombol, …): ringkas */
+.efb-side-modal > :first-child { min-height: 0 !important; padding: 12px 16px !important; }
+.efb-side-modal > :first-child h2 { font-size: 14px !important; line-height: 32px !important; font-weight: 700 !important; color: #004835 !important; }
+.efb-side-modal > :first-child p { font-size: 12px !important; }
+.efb-side-modal > :first-child button { top: 12px !important; right: 10px !important; width: 32px; height: 32px; padding: 0 !important; justify-content: center; }

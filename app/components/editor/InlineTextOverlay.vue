@@ -1,4 +1,5 @@
 <script setup>
+import HistoryBar from "~/components/editor/HistoryBar.vue";
 // components/editor/InlineTextOverlay.vue
 // Edit teks langsung ala Canva (dipakai editor Tema 1 & Tema 2):
 //  • halaman asli ditampilkan di atas keyboard (diperbesar sampai terbaca; kalau lebih tinggi dari ruang yang ada, bisa digeser & otomatis
@@ -118,7 +119,7 @@ function onMove({ id, dx, dy }) {
   if (t) { t.dx = dx; t.dy = dy; }
 }
 // ketuk di luar teks (latar halaman, area kosong) = batalkan pilihan teks saja (keyboard ditutup), tetap di mode edit
-function outside() { if (typing.value) tool.value = ""; closeKeyboard(); document.activeElement?.blur?.(); picked.value = false; } // bar alat TETAP
+function outside() { if (typing.value) tool.value = ""; closeKeyboard(); document.activeElement?.blur?.(); picked.value = false; emit("close"); } // tutup semuanya
 useTapOutside(canvasBox, outside, { ignore: props.designer ? ".ps-layer" : "" });
 const handleTick = computed(() => `${props.el.text}|${props.el.size}|${props.el.font}|${props.el.bold}|${tool.value}|${scale.value}`);
 </script>
@@ -126,8 +127,9 @@ const handleTick = computed(() => `${props.el.text}|${props.el.size}|${props.el.
 <template>
   <Teleport to="body">
     <div class="tx-ov" :style="ovStyle" @input.capture="revealSoon" @gesturestart.prevent @gesturechange.prevent>
-      <div class="tx-top" @mousedown.prevent>
-        <span class="tx-name">{{ isGuest ? "Nama Tamu" : "Teks" }}<small v-if="isGuest" class="tx-sub">otomatis diganti nama tamu</small></span>
+      <div class="tx-top" @mousedown.prevent @click.self="outside">
+        <HistoryBar back @back="done" />
+        <span class="tx-sp" style="flex:1 1 auto" aria-hidden="true" />
         <span class="tx-acts">
           <button v-if="layoutAction" type="button" class="tx-bg tx-lay" :class="{ 'has-bg': bgAction }" aria-label="Pilih layout" @click="layoutAction()"><UIcon name="i-lucide-layout-template" /><span>Layout</span></button>
           <button v-if="bgAction" type="button" class="tx-bg" aria-label="Ganti background" @click="bgAction()"><UIcon name="i-lucide-image" /><span>Background</span></button>
@@ -156,7 +158,7 @@ const handleTick = computed(() => `${props.el.text}|${props.el.size}|${props.el.
 .tx-sub { display: block; font-size: 11px; font-weight: 500; color: #64748b; letter-spacing: 0; }
 .tx-ov { touch-action: pan-x pan-y; position: fixed; left: 0; right: 0; z-index: 100005; display: flex; flex-direction: column; background: #eef0f4; overscroll-behavior: contain; }
 .tx-top { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; min-height: 48px; padding: 6px 14px; background: #fff; border-bottom: 1px solid #e2e8f0; }
-.tx-name { font-size: 15px; font-weight: 700; color: #1a2e45; letter-spacing: .01em; }
+.tx-name { font-size: 15px; font-weight: 700; color: #004835; letter-spacing: .01em; }
 .tx-canvas { touch-action: none; flex: 1 1 0; min-height: 0; display: flex; overflow: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .tx-stagewrap { position: relative; flex-shrink: 0; margin: auto; border-radius: 16px; box-shadow: 0 6px 24px rgba(15, 23, 42, .18); background: #fff; }
 .tx-clip { position: absolute; inset: 0; border-radius: 16px; overflow: hidden; }
@@ -167,9 +169,9 @@ const handleTick = computed(() => `${props.el.text}|${props.el.size}|${props.el.
 .tx-stagewrap.hd .tx-clip { border-radius: 0 0 16px 16px; }
 /* bar alat = kartu mengambang, lengkung di semua sudut, tanpa garis pemisah */
 .tx-sheet { flex: 0 0 auto; background: #fff; border: 0; border-radius: 24px; box-shadow: 0 4px 22px rgba(15, 23, 42, .14); margin: 0 8px calc(8px + env(safe-area-inset-bottom, 0px)); padding: 10px 12px; max-height: 42dvh; overflow-x: hidden; overflow-y: auto; }
-.tx-done { flex: 0 0 auto; height: 38px; padding: 0 16px 0 12px; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; background: #0f766e; border: 0; color: #fff; font-size: 14px; font-weight: 700; -webkit-tap-highlight-color: transparent; }
+.tx-done { flex: 0 0 auto; height: 38px; padding: 0 16px 0 12px; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; background: #00664b; border: 0; color: #fff; font-size: 14px; font-weight: 700; -webkit-tap-highlight-color: transparent; }
 .tx-acts { display: inline-flex; align-items: center; gap: 8px; }
-.tx-bg { height: 38px; padding: 0 14px 0 10px; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; background: #fff; border: 1px solid #cbd5e1; color: #1a2e45; font-size: 13px; font-weight: 700; -webkit-tap-highlight-color: transparent; }
+.tx-bg { height: 38px; padding: 0 14px 0 10px; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; background: #fff; border: 1px solid #cbd5e1; color: #004835; font-size: 13px; font-weight: 700; -webkit-tap-highlight-color: transparent; }
 .tx-bg :deep(svg), .tx-bg :deep(.iconify), .tx-bg :deep([class*="i-lucide"]) { width: 17px; height: 17px; flex: 0 0 17px; font-size: 17px; display: inline-block; } /* ikon selalu tampil, tidak ikut menyusut */
 /* responsif: nama menyusut (satu baris, …) — tombol tidak pernah tergencet; layar sempit → Layout/Background jadi ikon saja */
 .tx-top { gap: 8px; }
@@ -178,6 +180,6 @@ const handleTick = computed(() => `${props.el.text}|${props.el.size}|${props.el.
 .tx-acts { flex: 0 0 auto; }
 .tx-bg { flex: 0 0 auto; min-width: 38px; justify-content: center; }
 @media (max-width: 480px) { .tx-bg { padding: 0; width: 38px; } .tx-bg span { display: none; } .tx-top { padding: 6px 10px; } .tx-acts { gap: 6px; } .tx-sub { display: none; } }
-.tx-done:active { background: #115e59; }
+.tx-done:active { background: #004835; }
 .tx-done :deep(svg) { width: 18px; height: 18px; }
 </style>

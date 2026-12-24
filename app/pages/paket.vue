@@ -46,8 +46,11 @@
                 :key="j"
                 :class="{ 'feat-disabled': feat.disabled }"
               >
-                <span class="feat-mark" :class="feat.disabled ? 'feat-mark-no' : 'feat-mark-yes'">
-                  {{ feat.disabled ? '×' : '✓' }}
+                <span
+                  class="feat-mark"
+                  :class="feat.disabled ? 'feat-mark-no' : 'feat-mark-yes'"
+                >
+                  {{ feat.disabled ? "×" : "✓" }}
                 </span>
                 <span>{{ feat.label }}</span>
               </li>
@@ -292,7 +295,11 @@ const faqs = [
   right: -60px;
   width: 300px;
   height: 300px;
-  background: radial-gradient(circle, rgba(126, 206, 196, 0.15) 0%, transparent 70%);
+  background: radial-gradient(
+    circle,
+    rgba(126, 206, 196, 0.15) 0%,
+    transparent 70%
+  );
   border-radius: 50%;
 }
 .hero-banner::after {
@@ -302,7 +309,11 @@ const faqs = [
   left: -40px;
   width: 260px;
   height: 260px;
-  background: radial-gradient(circle, rgba(126, 206, 196, 0.1) 0%, transparent 70%);
+  background: radial-gradient(
+    circle,
+    rgba(126, 206, 196, 0.1) 0%,
+    transparent 70%
+  );
   border-radius: 50%;
 }
 .hero-banner-inner {
@@ -360,7 +371,9 @@ const faqs = [
   border: 2px solid #e2e8f0;
   border-radius: 16px;
   padding: 32px 28px 28px;
-  transition: transform 0.25s, box-shadow 0.25s;
+  transition:
+    transform 0.25s,
+    box-shadow 0.25s;
 }
 .pricing-card:hover {
   transform: translateY(-4px);
@@ -469,12 +482,16 @@ const faqs = [
   font-size: 15px;
   font-weight: 700;
   cursor: pointer;
-  transition: background 0.2s, transform 0.2s;
+  transition:
+    background 0.2s,
+    transform 0.2s;
   letter-spacing: 0.2px;
 }
 .btn-pilih:hover {
   background: #7ecec4;
-  transform: translateY(-1px); filter: brightness(0.94); }
+  transform: translateY(-1px);
+  filter: brightness(0.94);
+}
 
 .guarantee-note {
   text-align: center;
@@ -744,12 +761,16 @@ const faqs = [
   font-size: 15px;
   font-weight: 800;
   cursor: pointer;
-  transition: background 0.2s, transform 0.2s;
+  transition:
+    background 0.2s,
+    transform 0.2s;
   white-space: nowrap;
 }
 .btn-cta-white:hover {
   background: #7ecec4;
-  transform: translateY(-2px); filter: brightness(0.94); }
+  transform: translateY(-2px);
+  filter: brightness(0.94);
+}
 .btn-cta-outline {
   display: inline-flex;
   align-items: center;
@@ -762,7 +783,9 @@ const faqs = [
   font-size: 14px;
   font-weight: 600;
   text-decoration: none;
-  transition: border-color 0.2s, color 0.2s;
+  transition:
+    border-color 0.2s,
+    color 0.2s;
 }
 .btn-cta-outline:hover {
   border-color: #7ecec4;

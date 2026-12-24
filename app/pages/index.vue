@@ -294,8 +294,11 @@
                 :key="j"
                 :class="{ 'feat-off': feat.disabled }"
               >
-                <span class="feat-mark" :class="feat.disabled ? 'mark-no' : 'mark-yes'">
-                  {{ feat.disabled ? '×' : '✓' }}
+                <span
+                  class="feat-mark"
+                  :class="feat.disabled ? 'mark-no' : 'mark-yes'"
+                >
+                  {{ feat.disabled ? "×" : "✓" }}
                 </span>
                 {{ feat.label }}
               </li>
@@ -481,7 +484,11 @@
 <script setup>
 import { ref } from "vue";
 import { getAllThemes } from "~/config/themes";
-import { getMarketingPakets, formatRupiahNumber, buildCheckoutQuery } from "~/config/paket";
+import {
+  getMarketingPakets,
+  formatRupiahNumber,
+  buildCheckoutQuery,
+} from "~/config/paket";
 import { useAuth } from "~/composables/useAuth";
 import { useAccountStore } from "~/stores/useAccountStore";
 
@@ -1319,7 +1326,9 @@ const openFaq = ref(null);
   padding: 32px 28px 28px;
   position: relative;
   border: 2px solid #e2e8f0;
-  transition: transform 0.25s, box-shadow 0.25s;
+  transition:
+    transform 0.25s,
+    box-shadow 0.25s;
 }
 .pricing-card:hover {
   transform: translateY(-4px);
@@ -1404,8 +1413,12 @@ const openFaq = ref(null);
   flex-shrink: 0;
   width: 16px;
 }
-.mark-yes { color: #7ecec4; }
-.mark-no  { color: #cbd5e0; }
+.mark-yes {
+  color: #7ecec4;
+}
+.mark-no {
+  color: #cbd5e0;
+}
 
 .btn-pilih-pkg {
   width: 100%;
@@ -1418,11 +1431,15 @@ const openFaq = ref(null);
   font-size: 15px;
   font-weight: 700;
   cursor: pointer;
-  transition: background 0.2s, transform 0.2s;
+  transition:
+    background 0.2s,
+    transform 0.2s;
 }
 .btn-pilih-pkg:hover {
   background: #7ecec4;
-  transform: translateY(-1px); filter: brightness(0.94); }
+  transform: translateY(-1px);
+  filter: brightness(0.94);
+}
 
 .pricing-note {
   text-align: center;
@@ -2014,7 +2031,9 @@ const openFaq = ref(null);
 }
 .cta-btn-primary:hover {
   background: #7ecec4;
-  transform: translateY(-2px); filter: brightness(0.94); }
+  transform: translateY(-2px);
+  filter: brightness(0.94);
+}
 
 .cta-btn-outline {
   display: inline-flex;

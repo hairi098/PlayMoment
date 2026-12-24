@@ -18,7 +18,7 @@ export const TOUR_TOPICS = [
       { title: "Selamat datang! 👋", text: "Kami pandu singkat cara membuat undanganmu. Cukup ikuti langkahnya — bisa dilewati kapan saja, dan dibuka lagi lewat menu Tutorial." },
       { target: '[data-tour="shortcuts"]', title: "Menu pintasan", text: "Di sini ada Pengaturan, Musik, RSVP, Preview, dan Kirim — semua alat penting undanganmu ada dalam satu tempat." },
       { only: "page", target: ".pe-item", title: "Undangan = kumpulan halaman", text: "Setiap baris adalah satu halaman undangan (Opening, Mempelai, Acara, dst.). Tamu akan menggesernya satu per satu." },
-      { only: "page", target: ".pe-item .pe-edit", title: "Klik Edit untuk membuka halaman", text: "Ketuk tombol Edit untuk membuka halaman itu. Halaman lain otomatis menutup supaya layar tetap rapi." },
+      { only: "page", target: ".pe-item .pe-edit", title: "Klik Edit untuk membuka halaman", text: "Ketuk tombol Edit untuk membuka halaman itu. Kanvas langsung menuju halaman itu supaya layar tetap rapi." },
       { only: "page", ensure: "open-first-page", target: ".pe-stage-wrap", title: "Ketuk objek untuk mengubahnya", text: "Ini tampilan halamanmu. Ketuk teks, foto, atau tombol di dalamnya untuk mengganti isinya — nama, tanggal, foto, dan lainnya." },
       { only: "scroll", target: '[data-tour="sections"], .ep-acc-head', title: "Edit isi undangan", text: "Ketuk objek di tampilan undangan (atau barisnya di daftar). Isinya terbuka persis seperti yang dilihat tamu — ketuk teks atau foto di dalamnya untuk mengubah." },
       { only: "scroll", target: ".ep-acc-head .ep-toggle", title: "Tampilkan / sembunyikan", text: "Matikan saklar ini kalau bagian tersebut tidak ingin ditampilkan ke tamu." },

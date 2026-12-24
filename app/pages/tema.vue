@@ -427,12 +427,7 @@
               <div class="illus-phone illus-phone-1">
                 <div class="illus-screen">
                   <div class="illus-bar"></div>
-                  <div
-                    class="illus-img"
-                    style="
-                      background: #7ecec4;
-                    "
-                  ></div>
+                  <div class="illus-img" style="background: #7ecec4"></div>
                   <div class="illus-lines">
                     <div class="illus-line w80"></div>
                     <div class="illus-line w55"></div>
@@ -636,7 +631,7 @@ const handleGunakan = (t) => {
   if (isLoggedIn.value) {
     router.push({
       path: "/atur-undangan",
-      query: { tema: t.urlSlug || t.slug }
+      query: { tema: t.urlSlug || t.slug },
     });
     return;
   }
@@ -644,7 +639,7 @@ const handleGunakan = (t) => {
   // Belum login → arahkan ke login, setelah login balik ke atur-undangan
   requireCustomerForSelect({
     path: "/atur-undangan",
-    query: { tema: t.urlSlug || t.slug }
+    query: { tema: t.urlSlug || t.slug },
   });
 };
 
@@ -858,7 +853,9 @@ const handleDaftar = () => alert("Daftar & Coba Gratis!");
 }
 .btn-primary-hero:hover {
   background: #7ecec4;
-  transform: translateY(-2px); filter: brightness(0.94); }
+  transform: translateY(-2px);
+  filter: brightness(0.94);
+}
 
 .btn-outline-hero {
   display: inline-flex;
@@ -1032,7 +1029,9 @@ const handleDaftar = () => alert("Daftar & Coba Gratis!");
   transition: background 0.15s;
 }
 .search-btn:hover {
-  background: #7ecec4; filter: brightness(0.94); }
+  background: #7ecec4;
+  filter: brightness(0.94);
+}
 
 /* ===========================
    ACTIVE FILTERS PILLS
@@ -1622,7 +1621,9 @@ const handleDaftar = () => alert("Daftar & Coba Gratis!");
 }
 .btn-apply-filter:hover {
   background: #7ecec4;
-  transform: translateY(-1px); filter: brightness(0.94); }
+  transform: translateY(-1px);
+  filter: brightness(0.94);
+}
 
 .apply-count {
   font-size: 13px;

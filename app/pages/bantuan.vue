@@ -1,59 +1,11 @@
 <template>
   <div class="pg">
-<!-- ===== SIDEBAR (desktop only) ===== -->
+    <!-- ===== SIDEBAR (desktop only) ===== -->
     <div class="pg-body">
-        <!-- ===== HERO CARD ===== -->
-        <div class="hero-card">
-          <div class="hero-icon-wrap">
-            <svg viewBox="0 0 24 24" fill="#16a34a" width="36" height="36">
-              <path
-                d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"
-              />
-              <path
-                d="M12.004 2C6.477 2 2.004 6.473 2.004 12c0 1.989.579 3.842 1.580 5.404L2 22l4.733-1.557C8.158 21.412 10.038 22 12.004 22 17.531 22 22 17.527 22 12c0-5.52-4.469-10-9.996-10z"
-              />
-            </svg>
-          </div>
-          <div class="hero-text">
-            <p class="hero-title">Butuh bantuan?</p>
-            <p class="hero-sub">Admin kami siap membantu Anda setiap saat</p>
-          </div>
-        </div>
-
-        <!-- ===== TOPIC BUTTONS ===== -->
-        <div class="topic-section">
-          <p class="topic-label">Pilih topik bantuan</p>
-          <div class="topic-grid">
-            <button
-              v-for="(topic, i) in topics"
-              :key="i"
-              class="topic-btn"
-              @click="openWA(topic.message)"
-            >
-              <div class="topic-icon" :style="{ background: topic.bg }">
-                <span v-html="topic.svg"></span>
-              </div>
-              <span class="topic-name">{{ topic.label }}</span>
-              <svg
-                class="topic-arrow"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="#9ca3af"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                width="14"
-                height="14"
-              >
-                <polyline points="9 18 15 12 9 6" />
-              </svg>
-            </button>
-          </div>
-        </div>
-
-        <!-- ===== CTA UTAMA ===== -->
-        <a :href="waLink()" target="_blank" class="btn-wa-main">
-          <svg viewBox="0 0 24 24" fill="currentColor" width="22" height="22">
+      <!-- ===== HERO CARD ===== -->
+      <div class="hero-card">
+        <div class="hero-icon-wrap">
+          <svg viewBox="0 0 24 24" fill="#16a34a" width="36" height="36">
             <path
               d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"
             />
@@ -61,56 +13,107 @@
               d="M12.004 2C6.477 2 2.004 6.473 2.004 12c0 1.989.579 3.842 1.580 5.404L2 22l4.733-1.557C8.158 21.412 10.038 22 12.004 22 17.531 22 22 17.527 22 12c0-5.52-4.469-10-9.996-10z"
             />
           </svg>
-          Chat dengan Admin WhatsApp
-        </a>
-
-        <!-- ===== INFO JAM OPERASIONAL ===== -->
-        <div class="info-card">
-          <div class="info-row">
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="#7ecec4"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              width="16"
-              height="16"
-            >
-              <circle cx="12" cy="12" r="10" />
-              <polyline points="12 6 12 12 16 14" />
-            </svg>
-            <p class="info-text">
-              Jam operasional:
-              <strong>Senin – Minggu, 08.00 – 21.00 WIB</strong>
-            </p>
-          </div>
-          <div class="info-row">
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="#7ecec4"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              width="16"
-              height="16"
-            >
-              <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
-              <polyline points="22 4 12 14.01 9 11.01" />
-            </svg>
-            <p class="info-text">
-              Rata-rata respon dalam <strong>kurang dari 1 jam</strong>
-            </p>
-          </div>
         </div>
-      
+        <div class="hero-text">
+          <p class="hero-title">Butuh bantuan?</p>
+          <p class="hero-sub">Admin kami siap membantu Anda setiap saat</p>
+        </div>
+      </div>
+
+      <!-- ===== TOPIC BUTTONS ===== -->
+      <div class="topic-section">
+        <p class="topic-label">Pilih topik bantuan</p>
+        <div class="topic-grid">
+          <button
+            v-for="(topic, i) in topics"
+            :key="i"
+            class="topic-btn"
+            @click="openWA(topic.message)"
+          >
+            <div class="topic-icon" :style="{ background: topic.bg }">
+              <span v-html="topic.svg"></span>
+            </div>
+            <span class="topic-name">{{ topic.label }}</span>
+            <svg
+              class="topic-arrow"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="#9ca3af"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              width="14"
+              height="14"
+            >
+              <polyline points="9 18 15 12 9 6" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- ===== CTA UTAMA ===== -->
+      <a :href="waLink()" target="_blank" class="btn-wa-main">
+        <svg viewBox="0 0 24 24" fill="currentColor" width="22" height="22">
+          <path
+            d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"
+          />
+          <path
+            d="M12.004 2C6.477 2 2.004 6.473 2.004 12c0 1.989.579 3.842 1.580 5.404L2 22l4.733-1.557C8.158 21.412 10.038 22 12.004 22 17.531 22 22 17.527 22 12c0-5.52-4.469-10-9.996-10z"
+          />
+        </svg>
+        Chat dengan Admin WhatsApp
+      </a>
+
+      <!-- ===== INFO JAM OPERASIONAL ===== -->
+      <div class="info-card">
+        <div class="info-row">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="#7ecec4"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            width="16"
+            height="16"
+          >
+            <circle cx="12" cy="12" r="10" />
+            <polyline points="12 6 12 12 16 14" />
+          </svg>
+          <p class="info-text">
+            Jam operasional:
+            <strong>Senin – Minggu, 08.00 – 21.00 WIB</strong>
+          </p>
+        </div>
+        <div class="info-row">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="#7ecec4"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            width="16"
+            height="16"
+          >
+            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+            <polyline points="22 4 12 14.01 9 11.01" />
+          </svg>
+          <p class="info-text">
+            Rata-rata respon dalam <strong>kurang dari 1 jam</strong>
+          </p>
+        </div>
+      </div>
     </div>
   </div>
 </template>
 
 <script setup>
-definePageMeta({ layout: "customer", title: "Bantuan", subtitle: "Hubungi admin jika Anda butuh bantuan" });
+definePageMeta({
+  layout: "customer",
+  title: "Bantuan",
+  subtitle: "Hubungi admin jika Anda butuh bantuan",
+});
 import { ref } from "vue";
 import { useCustomerIdentity } from "~/composables/useCustomerIdentity";
 
@@ -143,7 +146,12 @@ const { user, logoutAndRedirect } = useCustomerIdentity();
 
 function getInitials(name) {
   if (!name) return "?";
-  return String(name).trim().split(/\s+/).slice(0, 2).map(w => w[0].toUpperCase()).join("");
+  return String(name)
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((w) => w[0].toUpperCase())
+    .join("");
 }
 
 // ===== WA HELPERS =====
@@ -273,7 +281,10 @@ const topics = [
   cursor: pointer;
   font-family: inherit;
   text-align: left;
-  transition: box-shadow 0.18s, transform 0.18s, border-color 0.18s;
+  transition:
+    box-shadow 0.18s,
+    transform 0.18s,
+    border-color 0.18s;
   width: 100%;
   box-sizing: border-box;
   /* tap-friendly */
@@ -323,7 +334,10 @@ const topics = [
   font-weight: 800;
   font-family: inherit;
   box-shadow: 0 4px 16px rgba(22, 163, 74, 0.3);
-  transition: background 0.2s, transform 0.18s, box-shadow 0.18s;
+  transition:
+    background 0.2s,
+    transform 0.18s,
+    box-shadow 0.18s;
   margin-bottom: 14px;
   box-sizing: border-box;
   /* comfortable tap height */
@@ -466,8 +480,24 @@ const topics = [
 }
 
 /* Jarak antar blok konten (dulu di .scroll-body) */
-.pg-body { box-sizing: border-box; width: 100%; margin: 0 auto; }
-@media (min-width: 640px) { .pg-body { max-width: 720px; } }
-@media (min-width: 1024px) { .pg-body { max-width: 800px; } }
-@media (min-width: 1280px) { .pg-body { max-width: 900px; } }
+.pg-body {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0 auto;
+}
+@media (min-width: 640px) {
+  .pg-body {
+    max-width: 720px;
+  }
+}
+@media (min-width: 1024px) {
+  .pg-body {
+    max-width: 800px;
+  }
+}
+@media (min-width: 1280px) {
+  .pg-body {
+    max-width: 900px;
+  }
+}
 </style>

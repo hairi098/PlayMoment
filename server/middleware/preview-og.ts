@@ -47,7 +47,8 @@ export default defineEventHandler(async (event) => {
   if (!inv) return;
 
   const editorData = typeof inv.editor_data === "object" ? inv.editor_data : {};
-  const undangan = typeof editorData?.undangan === "object" ? editorData.undangan : {};
+  const undangan =
+    typeof editorData?.undangan === "object" ? editorData.undangan : {};
 
   const title =
     undangan?.judulPengaturan || inv.judul || "Undangan Digital - PlayMoment";
@@ -64,7 +65,7 @@ export default defineEventHandler(async (event) => {
     inv.foto ||
     "";
 
-  const siteUrl = process.env.NUXT_PUBLIC_SITE_URL || "https://playmoment.id";
+  const siteUrl = process.env.NUXT_PUBLIC_SITE_URL || "https://Playmoment.id";
   const pageUrl = `${siteUrl}/preview/${slug}`;
 
   const html = `<!DOCTYPE html>

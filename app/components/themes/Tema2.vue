@@ -2,7 +2,7 @@
 import { ref, computed, onMounted, onUnmounted, watch, nextTick } from "vue";
 import { useUndanganStore } from "@/stores/useUndanganStore";
 import { useAccountStore } from "@/stores/useAccountStore";
-import { playEffect, playTyping, soundPick } from "~/utils/sound-presets";
+import { PlayEffect, PlayTyping, soundPick } from "~/utils/sound-presets";
 // createError adalah auto-import Nuxt 3, tidak perlu import manual
 
 const store = useUndanganStore();
@@ -19,27 +19,27 @@ function createAudioContext() {
 }
 
 // Suara klik → pop pendek seperti gelembung meletup
-function playClickSound() {
+function PlayClickSound() {
   if (!store.soundEffectAktif) return;
-  playEffect(createAudioContext(), soundPick(store, "effect"), "click");
+  PlayEffect(createAudioContext(), soundPick(store, "effect"), "click");
 }
 
 // Suara hover → pop kecil ringan
-function playHoverSound() {
+function PlayHoverSound() {
   if (!store.soundEffectAktif) return;
-  playEffect(createAudioContext(), soundPick(store, "effect"), "hover");
+  PlayEffect(createAudioContext(), soundPick(store, "effect"), "hover");
 }
 
 // Suara buka undangan → 3 pop naik berurutan (ala game level up)
-function playOpenSound() {
+function PlayOpenSound() {
   if (!store.soundEffectAktif) return;
-  playEffect(createAudioContext(), soundPick(store, "effect"), "open");
+  PlayEffect(createAudioContext(), soundPick(store, "effect"), "open");
 }
 
 // Suara ketik → tick ringan saat input karakter
-function playTypingSound() {
+function PlayTypingSound() {
   if (!store.soundTypingAktif) return;
-  playTyping(createAudioContext(), soundPick(store, "typing"));
+  PlayTyping(createAudioContext(), soundPick(store, "typing"));
 }
 
 const isOpen = ref(false);
@@ -78,23 +78,23 @@ watch(
     bgAudio = new Audio(url);
     bgAudio.loop = true;
     bgAudio.volume = 0.5;
-    if (musicIsOn.value) bgAudio.play().catch(() => {});
+    if (musicIsOn.value) bgAudio.Play().catch(() => {});
   },
   { immediate: true },
 );
 
 watch(musicIsOn, (on) => {
   if (!bgAudio) return;
-  if (on) bgAudio.play().catch(() => {});
+  if (on) bgAudio.Play().catch(() => {});
   else bgAudio.pause();
 });
 
 const openInvitation = () => {
-  playOpenSound();
+  PlayOpenSound();
   if (bgAudio && musicIsOn.value) {
     bgAudio
-      .play()
-      .catch((err) => console.log("Failed to play background music:", err));
+      .Play()
+      .catch((err) => console.log("Failed to Play background music:", err));
   }
   // Request fullscreen
   const el = document.documentElement;
@@ -125,10 +125,10 @@ const modalContact = ref(false);
 // ── Info kontak & sosial PlayMoment (footer menu panel) ──
 // Ganti value di sini kalau nomor/username berubah
 const platformInfo = {
-  instagram: "@playmoment.id",
-  instagramUrl: "https://instagram.com/playmoment.id",
-  website: "playmoment.id",
-  websiteUrl: "https://playmoment.id",
+  instagram: "@Playmoment.id",
+  instagramUrl: "https://instagram.com/Playmoment.id",
+  website: "Playmoment.id",
+  websiteUrl: "https://Playmoment.id",
   whatsapp: "6281234567890",
   phoneDisplay: "+62 812 3456 7890",
 };
@@ -635,7 +635,8 @@ onMounted(async () => {
         whatsapp: t.whatsapp || null,
         jumlah: t.jumlah ? String(t.jumlah) : null,
         comment: t.ucapan || t.comment || null,
-        attendance: t.hadir === true ? "Hadir" : t.hadir === false ? "Tidak Hadir" : "",
+        attendance:
+          t.hadir === true ? "Hadir" : t.hadir === false ? "Tidak Hadir" : "",
       }));
   }
   startUcapanRotate();
@@ -725,7 +726,7 @@ const onAfterOpen = () => {
 };
 
 const handleRsvp = async () => {
-  playClickSound();
+  PlayClickSound();
   try {
     const isHadir =
       newGuest.value.attendance === "Hadir" ||
@@ -746,7 +747,8 @@ const handleRsvp = async () => {
           whatsapp: t.whatsapp || null,
           jumlah: t.jumlah ? String(t.jumlah) : null,
           comment: t.ucapan || t.comment || null,
-          attendance: t.hadir === true ? "Hadir" : t.hadir === false ? "Tidak Hadir" : "",
+          attendance:
+            t.hadir === true ? "Hadir" : t.hadir === false ? "Tidak Hadir" : "",
         }));
       resetNewGuest();
       rsvpSubmitted.value = true;
@@ -760,7 +762,7 @@ const handleRsvp = async () => {
 const copiedIndex = ref<number | null>(null);
 
 const copyToClipboard = (text: string, index: number) => {
-  playClickSound();
+  PlayClickSound();
   navigator.clipboard.writeText(text);
   copiedIndex.value = index;
   setTimeout(() => {
@@ -781,7 +783,7 @@ function assetSectionKey(key: string): string {
 
 // ── Scroll ke section terkait (dulu: buka modal) ──
 const clickAsset = (key: string) => {
-  playClickSound();
+  PlayClickSound();
   const sectionKey = assetSectionKey(key);
   const el = document.getElementById(`sec-${sectionKey}`);
   el?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -789,7 +791,7 @@ const clickAsset = (key: string) => {
 
 // Helper: tutup modal dengan suara
 function closeModal(setter: () => void) {
-  playClickSound();
+  PlayClickSound();
   setter();
 }
 
@@ -798,7 +800,9 @@ function closeModal(setter: () => void) {
 // Default: true (tampil) jika belum pernah diset
 // Untuk type visibility-only: langsung baca sectionContents[s][k]
 function isVisible(sectionKey: string, fieldKey: string): boolean {
-  return (store.sectionStates as any)?.[sectionKey]?.fields?.[fieldKey] !== false;
+  return (
+    (store.sectionStates as any)?.[sectionKey]?.fields?.[fieldKey] !== false
+  );
 }
 </script>
 
@@ -823,18 +827,36 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
             '--btn-color': store.customColors.tombol || 'transparent',
             '--btn-border': store.customColors.border || 'transparent',
           }"
-          @mouseenter="playHoverSound()"
+          @mouseenter="PlayHoverSound()"
           @click="
             musicIsOn = !musicIsOn;
-            playClickSound();
+            PlayClickSound();
           "
           :title="musicIsOn ? 'Matikan Musik' : 'Nyalakan Musik'"
         >
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="white"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
             <path d="M9 18V5l12-2v13" />
             <circle cx="6" cy="18" r="3" />
             <circle cx="18" cy="16" r="3" />
-            <line v-if="!musicIsOn" x1="3" y1="3" x2="21" y2="21" stroke="white" stroke-width="2.5" stroke-linecap="round" />
+            <line
+              v-if="!musicIsOn"
+              x1="3"
+              y1="3"
+              x2="21"
+              y2="21"
+              stroke="white"
+              stroke-width="2.5"
+              stroke-linecap="round"
+            />
           </svg>
         </button>
         <button
@@ -844,16 +866,22 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
             '--btn-color': store.customColors.tombol || 'transparent',
             '--btn-border': store.customColors.border || 'transparent',
           }"
-          @mouseenter="playHoverSound()"
+          @mouseenter="PlayHoverSound()"
           @click="
-            playClickSound();
-            document.getElementById('sec-contact')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            PlayClickSound();
+            document
+              .getElementById('sec-contact')
+              ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
           "
           title="Hubungi Kami"
         >
           <svg width="20" height="20" viewBox="0 0 24 24" fill="white">
-            <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z" />
-            <path d="M12 0C5.373 0 0 5.373 0 12c0 2.122.553 4.113 1.522 5.842L.057 23.882l6.175-1.621A11.943 11.943 0 0 0 12 24c6.627 0 12-5.373 12-12S18.627 0 12 0zm0 21.894a9.881 9.881 0 0 1-5.031-1.378l-.361-.215-3.736.98.998-3.648-.235-.374A9.847 9.847 0 0 1 2.105 12C2.105 6.526 6.526 2.105 12 2.105c5.473 0 9.894 4.421 9.894 9.895 0 5.473-4.421 9.894-9.894 9.894z" />
+            <path
+              d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"
+            />
+            <path
+              d="M12 0C5.373 0 0 5.373 0 12c0 2.122.553 4.113 1.522 5.842L.057 23.882l6.175-1.621A11.943 11.943 0 0 0 12 24c6.627 0 12-5.373 12-12S18.627 0 12 0zm0 21.894a9.881 9.881 0 0 1-5.031-1.378l-.361-.215-3.736.98.998-3.648-.235-.374A9.847 9.847 0 0 1 2.105 12C2.105 6.526 6.526 2.105 12 2.105c5.473 0 9.894 4.421 9.894 9.895 0 5.473-4.421 9.894-9.894 9.894z"
+            />
           </svg>
         </button>
       </div>
@@ -867,12 +895,20 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
         }"
         @click="
           showMenuPanel = !showMenuPanel;
-          playClickSound();
+          PlayClickSound();
         "
-        @mouseenter="playHoverSound()"
+        @mouseenter="PlayHoverSound()"
         title="Menu"
       >
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round">
+        <svg
+          width="22"
+          height="22"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="white"
+          stroke-width="2.5"
+          stroke-linecap="round"
+        >
           <line x1="3" y1="6" x2="21" y2="6" />
           <line x1="3" y1="12" x2="21" y2="12" />
           <line x1="3" y1="18" x2="21" y2="18" />
@@ -883,38 +919,76 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
       <Transition name="ucapan-fade">
         <div v-if="showWelcomeBubble && showUcapan" class="ucapan-wrap">
           <div class="ucapan-row">
-            <div class="ucapan-avatar" :style="{ background: store.customColors.tombol || 'transparent' }">🎉</div>
+            <div
+              class="ucapan-avatar"
+              :style="{
+                background: store.customColors.tombol || 'transparent',
+              }"
+            >
+              🎉
+            </div>
             <div class="ucapan-bubble ucapan-bubble--welcome">
-              <div class="ucapan-nama" :style="{ color: store.customColors.efek || 'transparent' }">Selamat Datang!</div>
-              <div class="ucapan-text">Terima kasih sudah membuka undangan kami. Semoga bisa hadir ya! 💕</div>
+              <div
+                class="ucapan-nama"
+                :style="{ color: store.customColors.efek || 'transparent' }"
+              >
+                Selamat Datang!
+              </div>
+              <div class="ucapan-text">
+                Terima kasih sudah membuka undangan kami. Semoga bisa hadir ya!
+                💕
+              </div>
             </div>
           </div>
         </div>
       </Transition>
 
       <!-- ══ UCAPAN / CHAT BUBBLE (auto-rotate 1 bubble) ══ -->
-      <div v-if="!showWelcomeBubble && showUcapan && guests.length === 0" class="ucapan-empty-card">
-        <p class="ucapan-empty-text">Silahkan konfirmasi kehadiran dan berikan ucapan terbaik untuk kami.</p>
+      <div
+        v-if="!showWelcomeBubble && showUcapan && guests.length === 0"
+        class="ucapan-empty-card"
+      >
+        <p class="ucapan-empty-text">
+          Silahkan konfirmasi kehadiran dan berikan ucapan terbaik untuk kami.
+        </p>
         <button
           class="ucapan-empty-btn"
-          :style="{ background: store.customColors.tombol || 'transparent', borderColor: store.customColors.border || 'transparent' }"
+          :style="{
+            background: store.customColors.tombol || 'transparent',
+            borderColor: store.customColors.border || 'transparent',
+          }"
           @click="
-            document.getElementById('sec-rsvp')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            playClickSound();
+            document
+              .getElementById('sec-rsvp')
+              ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            PlayClickSound();
           "
-          @mouseenter="playHoverSound()"
+          @mouseenter="PlayHoverSound()"
         >
           Konfirmasi Kehadiran
         </button>
       </div>
-      <div v-else-if="!showWelcomeBubble && showUcapan && visibleUcapan" class="ucapan-wrap">
+      <div
+        v-else-if="!showWelcomeBubble && showUcapan && visibleUcapan"
+        class="ucapan-wrap"
+      >
         <Transition name="ucapan-fade" mode="out-in">
           <div :key="ucapanPage" class="ucapan-row">
-            <div class="ucapan-avatar" :style="{ background: store.customColors.tombol || 'transparent' }">
+            <div
+              class="ucapan-avatar"
+              :style="{
+                background: store.customColors.tombol || 'transparent',
+              }"
+            >
               {{ (visibleUcapan.name || "?").trim().charAt(0).toUpperCase() }}
             </div>
             <div class="ucapan-bubble">
-              <div class="ucapan-nama" :style="{ color: store.customColors.efek || 'transparent' }">{{ visibleUcapan.name }}</div>
+              <div
+                class="ucapan-nama"
+                :style="{ color: store.customColors.efek || 'transparent' }"
+              >
+                {{ visibleUcapan.name }}
+              </div>
               <div class="ucapan-text">{{ visibleUcapan.comment }}</div>
             </div>
           </div>
@@ -925,41 +999,68 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
       <div class="ucapan-btns">
         <button
           class="ucapan-icon-btn"
-          :style="{ background: store.customColors.tombol || 'transparent', borderColor: store.customColors.border || 'transparent' }"
+          :style="{
+            background: store.customColors.tombol || 'transparent',
+            borderColor: store.customColors.border || 'transparent',
+          }"
           @click="
-            document.getElementById('sec-rsvp')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            playClickSound();
+            document
+              .getElementById('sec-rsvp')
+              ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            PlayClickSound();
           "
-          @mouseenter="playHoverSound()"
+          @mouseenter="PlayHoverSound()"
           title="Tambah ucapan"
         >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round">
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="white"
+            stroke-width="2.5"
+            stroke-linecap="round"
+          >
             <path d="M12 5v14M5 12h14" />
           </svg>
         </button>
         <button
           class="ucapan-icon-btn"
-          :style="{ background: store.customColors.tombol || 'transparent', borderColor: store.customColors.border || 'transparent' }"
+          :style="{
+            background: store.customColors.tombol || 'transparent',
+            borderColor: store.customColors.border || 'transparent',
+          }"
           @click="
             showUcapan = !showUcapan;
-            playClickSound();
+            PlayClickSound();
           "
-          @mouseenter="playHoverSound()"
+          @mouseenter="PlayHoverSound()"
           title="Sembunyikan/tampilkan ucapan"
         >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round">
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="white"
+            stroke-width="2.5"
+            stroke-linecap="round"
+          >
             <path v-if="showUcapan" d="m18 15-6-6-6 6" />
             <path v-else d="m6 9 6 6 6-6" />
           </svg>
         </button>
         <button
           class="ucapan-pill-btn"
-          :style="{ background: store.customColors.tombol || 'transparent', borderColor: store.customColors.border || 'transparent' }"
+          :style="{
+            background: store.customColors.tombol || 'transparent',
+            borderColor: store.customColors.border || 'transparent',
+          }"
           @click="
             showUcapan = !showUcapan;
-            playClickSound();
+            PlayClickSound();
           "
-          @mouseenter="playHoverSound()"
+          @mouseenter="PlayHoverSound()"
         >
           {{ showUcapan ? "Sembunyikan Ucapan" : "Lihat Ucapan" }}
         </button>
@@ -968,29 +1069,63 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
       <!-- ══ WELCOME MODAL (auto muncul saat undangan dibuka) ══ -->
       <Transition name="welcome-pop">
         <div v-if="showWelcomeModal" class="welcome-backdrop">
-          <div class="welcome-box" :style="{ '--c-tombol': store.customColors.tombol || 'transparent', '--c-efek': store.customColors.efek || 'transparent' }">
+          <div
+            class="welcome-box"
+            :style="{
+              '--c-tombol': store.customColors.tombol || 'transparent',
+              '--c-efek': store.customColors.efek || 'transparent',
+            }"
+          >
             <div class="welcome-deco-top">
               <span class="welcome-deco-line"></span>
               <span class="welcome-deco-star">✦</span>
               <span class="welcome-deco-line"></span>
             </div>
-            <div class="welcome-icon" :style="{ background: `linear-gradient(135deg, ${store.customColors.tombol || 'transparent'}, ${store.customColors.efek || 'transparent'})` }">
-              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M20 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z" />
+            <div
+              class="welcome-icon"
+              :style="{
+                background: `linear-gradient(135deg, ${store.customColors.tombol || 'transparent'}, ${store.customColors.efek || 'transparent'})`,
+              }"
+            >
+              <svg
+                width="28"
+                height="28"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="white"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path
+                  d="M20 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"
+                />
                 <polyline points="22,6 12,13 2,6" />
               </svg>
             </div>
             <div class="welcome-label">Undangan Pernikahan</div>
             <div class="welcome-greeting">Selamat Datang</div>
-            <div class="welcome-name" :style="{ color: store.customColors.tombol || 'transparent' }">{{ openingData.namaTamu }}</div>
-            <div class="welcome-divider"><span></span><span class="welcome-diamond">◆</span><span></span></div>
-            <p class="welcome-pesan">Kami dengan penuh kebahagiaan mengundang Anda untuk turut merayakan hari istimewa kami. 🙏</p>
+            <div
+              class="welcome-name"
+              :style="{ color: store.customColors.tombol || 'transparent' }"
+            >
+              {{ openingData.namaTamu }}
+            </div>
+            <div class="welcome-divider">
+              <span></span><span class="welcome-diamond">◆</span><span></span>
+            </div>
+            <p class="welcome-pesan">
+              Kami dengan penuh kebahagiaan mengundang Anda untuk turut
+              merayakan hari istimewa kami. 🙏
+            </p>
             <button
               class="welcome-btn"
-              :style="{ background: `linear-gradient(135deg, ${store.customColors.tombol || 'transparent'}, ${store.customColors.efek || 'transparent'})` }"
+              :style="{
+                background: `linear-gradient(135deg, ${store.customColors.tombol || 'transparent'}, ${store.customColors.efek || 'transparent'})`,
+              }"
               @click="
                 showWelcomeModal = false;
-                playClickSound();
+                PlayClickSound();
               "
             >
               Lihat Undangan ✨
@@ -1001,57 +1136,151 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
 
       <!-- ══ MENU PANEL (quick nav ke section) ══ -->
       <Transition name="menu-slide">
-        <div v-if="showMenuPanel" class="menu-backdrop" @click="showMenuPanel = false">
-          <div class="menu-panel" @click.stop :style="{ '--c-tombol': store.customColors.tombol || 'transparent', '--c-efek': store.customColors.efek || 'transparent', '--c-popup': store.customColors.popup || 'transparent' }">
-            <div class="menu-panel-header" :style="{ background: store.customColors.popup || 'transparent' }">
+        <div
+          v-if="showMenuPanel"
+          class="menu-backdrop"
+          @click="showMenuPanel = false"
+        >
+          <div
+            class="menu-panel"
+            @click.stop
+            :style="{
+              '--c-tombol': store.customColors.tombol || 'transparent',
+              '--c-efek': store.customColors.efek || 'transparent',
+              '--c-popup': store.customColors.popup || 'transparent',
+            }"
+          >
+            <div
+              class="menu-panel-header"
+              :style="{ background: store.customColors.popup || 'transparent' }"
+            >
               <span class="menu-panel-title">Selamat Datang 👋</span>
-              <button class="menu-panel-close" @click="showMenuPanel = false; playClickSound();">✕</button>
+              <button
+                class="menu-panel-close"
+                @click="
+                  showMenuPanel = false;
+                  PlayClickSound();
+                "
+              >
+                ✕
+              </button>
             </div>
-            <div class="menu-panel-sub" :style="{ background: store.customColors.popup || 'transparent' }">
+            <div
+              class="menu-panel-sub"
+              :style="{ background: store.customColors.popup || 'transparent' }"
+            >
               <span>Pilih menu untuk melompat ke bagian undangan</span>
             </div>
             <div class="menu-panel-body">
               <template v-for="asset in template.assets" :key="asset.key">
                 <button
-                  v-if="store.sectionStates[assetSectionKey(asset.key)]?.active !== false"
+                  v-if="
+                    store.sectionStates[assetSectionKey(asset.key)]?.active !==
+                    false
+                  "
                   class="menu-card"
-                  @click="clickAsset(asset.key); showMenuPanel = false;"
+                  @click="
+                    clickAsset(asset.key);
+                    showMenuPanel = false;
+                  "
                 >
-                  <div class="menu-card-img-wrap" :style="{ background: `linear-gradient(135deg, color-mix(in srgb, ${store.customColors.tombol || 'transparent'} 15%, white), color-mix(in srgb, ${store.customColors.efek || 'transparent'} 10%, white))` }">
-                    <img :src="asset.Image_url" :alt="asset.key" class="menu-card-img" />
+                  <div
+                    class="menu-card-img-wrap"
+                    :style="{
+                      background: `linear-gradient(135deg, color-mix(in srgb, ${store.customColors.tombol || 'transparent'} 15%, white), color-mix(in srgb, ${store.customColors.efek || 'transparent'} 10%, white))`,
+                    }"
+                  >
+                    <img
+                      :src="asset.Image_url"
+                      :alt="asset.key"
+                      class="menu-card-img"
+                    />
                   </div>
                   <div class="menu-card-info">
                     <div class="menu-card-title">
-                      {{ asset.key === 'quotes' ? 'Quotes'
-                       : asset.key === 'profile' ? ((store.sectionContents as any).mempelai?.judulModal || 'Profil Mempelai')
-                       : asset.key === 'gift' ? ((store.sectionContents as any).gift?.judul || 'Amplop Digital')
-                       : asset.key === 'gallery' ? ((store.sectionContents as any).galeri?.judul || 'Gallery Foto')
-                       : asset.key === 'rsvp' ? ((store.sectionContents as any).rsvp?.judul || 'RSVP & Ucapan')
-                       : asset.key === 'event' ? ((store.sectionContents as any).acara?.judulAkad || 'Data Acara')
-                       : asset.key === 'lovestory' ? ((store.sectionContents as any).lovestory?.judul || 'Love Story')
-                       : asset.key === 'dresscode' ? ((store.sectionContents as any).dresscode?.judul || 'Dresscode')
-                       : asset.key === 'maps' ? ((store.sectionContents as any).maps?.judul || 'Lokasi Acara')
-                       : asset.key === 'rundown' ? ((store.sectionContents as any).rundown?.judul || 'Rundown Acara')
-                       : asset.key === 'contact' ? ((store.sectionContents as any).contact?.judul || 'Informasi Kontak')
-                       : asset.key }}
+                      {{
+                        asset.key === "quotes"
+                          ? "Quotes"
+                          : asset.key === "profile"
+                            ? (store.sectionContents as any).mempelai
+                                ?.judulModal || "Profil Mempelai"
+                            : asset.key === "gift"
+                              ? (store.sectionContents as any).gift?.judul ||
+                                "Amplop Digital"
+                              : asset.key === "gallery"
+                                ? (store.sectionContents as any).galeri
+                                    ?.judul || "Gallery Foto"
+                                : asset.key === "rsvp"
+                                  ? (store.sectionContents as any).rsvp
+                                      ?.judul || "RSVP & Ucapan"
+                                  : asset.key === "event"
+                                    ? (store.sectionContents as any).acara
+                                        ?.judulAkad || "Data Acara"
+                                    : asset.key === "lovestory"
+                                      ? (store.sectionContents as any).lovestory
+                                          ?.judul || "Love Story"
+                                      : asset.key === "dresscode"
+                                        ? (store.sectionContents as any)
+                                            .dresscode?.judul || "Dresscode"
+                                        : asset.key === "maps"
+                                          ? (store.sectionContents as any).maps
+                                              ?.judul || "Lokasi Acara"
+                                          : asset.key === "rundown"
+                                            ? (store.sectionContents as any)
+                                                .rundown?.judul ||
+                                              "Rundown Acara"
+                                            : asset.key === "contact"
+                                              ? (store.sectionContents as any)
+                                                  .contact?.judul ||
+                                                "Informasi Kontak"
+                                              : asset.key
+                      }}
                     </div>
                     <div class="menu-card-desc">
-                      {{ asset.key === 'profile' ? ((store.sectionContents as any).mempelai?.desc || '')
-                       : asset.key === 'gift' ? ((store.sectionContents as any).gift?.desc || '')
-                       : asset.key === 'gallery' ? ((store.sectionContents as any).galeri?.subJudul || '')
-                       : asset.key === 'rsvp' ? ((store.sectionContents as any).rsvp?.desc || '')
-                       : asset.key === 'event' ? ((store.sectionContents as any).acara?.desc || '')
-                       : asset.key === 'lovestory' ? ((store.sectionContents as any).lovestory?.desc || '')
-                       : asset.key === 'dresscode' ? ((store.sectionContents as any).dresscode?.description || '')
-                       : asset.key === 'maps' ? ((store.sectionContents as any).maps?.desc || '')
-                       : asset.key === 'rundown' ? ((store.sectionContents as any).rundown?.desc || '')
-                       : asset.key === 'contact' ? ((store.sectionContents as any).contact?.labelContact || '')
-                       : '' }}
+                      {{
+                        asset.key === "profile"
+                          ? (store.sectionContents as any).mempelai?.desc || ""
+                          : asset.key === "gift"
+                            ? (store.sectionContents as any).gift?.desc || ""
+                            : asset.key === "gallery"
+                              ? (store.sectionContents as any).galeri
+                                  ?.subJudul || ""
+                              : asset.key === "rsvp"
+                                ? (store.sectionContents as any).rsvp?.desc ||
+                                  ""
+                                : asset.key === "event"
+                                  ? (store.sectionContents as any).acara
+                                      ?.desc || ""
+                                  : asset.key === "lovestory"
+                                    ? (store.sectionContents as any).lovestory
+                                        ?.desc || ""
+                                    : asset.key === "dresscode"
+                                      ? (store.sectionContents as any).dresscode
+                                          ?.description || ""
+                                      : asset.key === "maps"
+                                        ? (store.sectionContents as any).maps
+                                            ?.desc || ""
+                                        : asset.key === "rundown"
+                                          ? (store.sectionContents as any)
+                                              .rundown?.desc || ""
+                                          : asset.key === "contact"
+                                            ? (store.sectionContents as any)
+                                                .contact?.labelContact || ""
+                                            : ""
+                      }}
                     </div>
                   </div>
-                  <svg class="menu-card-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none"
+                  <svg
+                    class="menu-card-arrow"
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
                     :stroke="store.customColors.tombol || 'transparent'"
-                    stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    stroke-width="2.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
                     <path d="m9 18 6-6-6-6" />
                   </svg>
                 </button>
@@ -1065,7 +1294,6 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
       <!-- ══ KONTEN UNDANGAN — SCROLL NORMAL, SEMUA SECTION ══ -->
       <!-- ══════════════════════════════════════════════════════ -->
       <div class="scroll-invitation">
-
         <!-- ══ WELCOME / OPENING (muncul setelah undangan diklik buka) ══ -->
         <section
           v-if="store.sectionStates.welcome?.active !== false"
@@ -1075,14 +1303,31 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
           <div class="mp-new-welcome-wrap">
             <div class="mp-new-welcome-box">
               <div class="mp-new-welcome-deco">
-                <span></span><span class="mp-new-welcome-diamond">◆</span><span></span>
+                <span></span><span class="mp-new-welcome-diamond">◆</span
+                ><span></span>
               </div>
-              <div class="mp-new-welcome-label" v-if="isVisible('welcome', 'welcomeLabel')">{{ welcomeData.label }}</div>
-              <div class="mp-new-welcome-judul" :style="{ color: store.customColors.tombol || 'transparent' }" v-if="isVisible('welcome', 'welcomeJudul')">
+              <div
+                class="mp-new-welcome-label"
+                v-if="isVisible('welcome', 'welcomeLabel')"
+              >
+                {{ welcomeData.label }}
+              </div>
+              <div
+                class="mp-new-welcome-judul"
+                :style="{ color: store.customColors.tombol || 'transparent' }"
+                v-if="isVisible('welcome', 'welcomeJudul')"
+              >
                 {{ welcomeData.judul }}
               </div>
-              <div class="mp-new-welcome-tamu" v-if="openingData.namaTamu">{{ openingData.namaTamu }}</div>
-              <p class="mp-new-welcome-pesan" v-if="isVisible('welcome', 'welcomePesan')">{{ welcomeData.pesan }}</p>
+              <div class="mp-new-welcome-tamu" v-if="openingData.namaTamu">
+                {{ openingData.namaTamu }}
+              </div>
+              <p
+                class="mp-new-welcome-pesan"
+                v-if="isVisible('welcome', 'welcomePesan')"
+              >
+                {{ welcomeData.pesan }}
+              </p>
             </div>
           </div>
         </section>
@@ -1093,13 +1338,25 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
           id="sec-quotes"
           class="inv-section"
         >
-          <div class="mp-new-quotes-wrap" style="margin:0;">
+          <div class="mp-new-quotes-wrap" style="margin: 0">
             <div class="mp-new-quotes-box">
-              <p class="mp-new-quotes-text" v-if="isVisible('quotes', 'quotesText')">
-                "{{ quotesData.text || "Dan di antara tanda-tanda (kebesaran)-Nya ialah Dia menciptakan pasangan-pasangan untukmu dari jenismu sendiri" }}
-                {{ quotesData.text2 || "agar kamu merasa tenteram kepadanya, dan Dia menjadikan di antaramu rasa kasih dan sayang." }}"
+              <p
+                class="mp-new-quotes-text"
+                v-if="isVisible('quotes', 'quotesText')"
+              >
+                "{{
+                  quotesData.text ||
+                  "Dan di antara tanda-tanda (kebesaran)-Nya ialah Dia menciptakan pasangan-pasangan untukmu dari jenismu sendiri"
+                }}
+                {{
+                  quotesData.text2 ||
+                  "agar kamu merasa tenteram kepadanya, dan Dia menjadikan di antaramu rasa kasih dan sayang."
+                }}"
               </p>
-              <p class="mp-new-quotes-source" v-if="isVisible('quotes', 'quotesSource')">
+              <p
+                class="mp-new-quotes-source"
+                v-if="isVisible('quotes', 'quotesSource')"
+              >
                 — {{ quotesData.source || "QS. Ar-Rum: 21" }}
               </p>
             </div>
@@ -1113,49 +1370,121 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
           class="inv-section"
         >
           <div class="inv-card">
-            <div class="modal-custom-header" :style="{ background: store.customColors.popup || 'transparent' }">
-              <span class="modal-custom-header-title">{{ (store.sectionContents as any).mempelai?.judulModal || "Profil Mempelai" }}</span>
+            <div
+              class="modal-custom-header"
+              :style="{ background: store.customColors.popup || 'transparent' }"
+            >
+              <span class="modal-custom-header-title">{{
+                (store.sectionContents as any).mempelai?.judulModal ||
+                "Profil Mempelai"
+              }}</span>
             </div>
             <div class="modal-body-inner mp-new-body">
-              <p class="mp-new-intro" v-if="isVisible('mempelai', 'mempelaiDesc')">
-                {{ (store.sectionContents as any).mempelai?.desc || "Dua pribadi yang berbeda, tapi saling melengkapi dalam satu cerita" }}
+              <p
+                class="mp-new-intro"
+                v-if="isVisible('mempelai', 'mempelaiDesc')"
+              >
+                {{
+                  (store.sectionContents as any).mempelai?.desc ||
+                  "Dua pribadi yang berbeda, tapi saling melengkapi dalam satu cerita"
+                }}
               </p>
 
               <div class="mp-new-card mp-new-card--bride">
-                <div class="mp-new-card-photo-wrap" v-if="isVisible('mempelai', 'fotoBride')">
-                  <img :src="profiles[0].image_url" alt="The Bride" class="mp-new-card-photo" />
+                <div
+                  class="mp-new-card-photo-wrap"
+                  v-if="isVisible('mempelai', 'fotoBride')"
+                >
+                  <img
+                    :src="profiles[0].image_url"
+                    alt="The Bride"
+                    class="mp-new-card-photo"
+                  />
                 </div>
                 <div class="mp-new-card-info">
-                  <h4 class="mp-new-card-label" v-if="isVisible('mempelai', 'brideLabelSub')">{{ profiles[0].label }}</h4>
-                  <h2 class="mp-new-card-name" v-if="isVisible('mempelai', 'nama1')">{{ profiles[0].namaLengkap || profiles[0].name }}</h2>
-                  <p class="mp-new-card-bio" v-if="isVisible('mempelai', 'brideOrangTua')">{{ profiles[0].bio || "Putri dari Bapak ... dan Ibu ..." }}</p>
+                  <h4
+                    class="mp-new-card-label"
+                    v-if="isVisible('mempelai', 'brideLabelSub')"
+                  >
+                    {{ profiles[0].label }}
+                  </h4>
+                  <h2
+                    class="mp-new-card-name"
+                    v-if="isVisible('mempelai', 'nama1')"
+                  >
+                    {{ profiles[0].namaLengkap || profiles[0].name }}
+                  </h2>
+                  <p
+                    class="mp-new-card-bio"
+                    v-if="isVisible('mempelai', 'brideOrangTua')"
+                  >
+                    {{ profiles[0].bio || "Putri dari Bapak ... dan Ibu ..." }}
+                  </p>
                   <a
                     v-if="isVisible('mempelai', 'instagramBride')"
-                    :href="profiles[0].igLink || `https://instagram.com/${profiles[0].instagram.replace('@', '')}`"
-                    target="_blank" rel="noopener noreferrer"
+                    :href="
+                      profiles[0].igLink ||
+                      `https://instagram.com/${profiles[0].instagram.replace('@', '')}`
+                    "
+                    target="_blank"
+                    rel="noopener noreferrer"
                     class="mp-new-card-ig mp-new-card-ig--bride"
-                    @click="playClickSound()"
-                    :style="{ borderColor: 'var(--c-border)', color: 'var(--c-border)' }"
-                    >{{ profiles[0].instagram }}</a>
+                    @click="PlayClickSound()"
+                    :style="{
+                      borderColor: 'var(--c-border)',
+                      color: 'var(--c-border)',
+                    }"
+                    >{{ profiles[0].instagram }}</a
+                  >
                 </div>
               </div>
 
               <div class="mp-new-card mp-new-card--groom">
-                <div class="mp-new-card-photo-wrap" v-if="isVisible('mempelai', 'fotoGroom')">
-                  <img :src="profiles[1].image_url" alt="The Groom" class="mp-new-card-photo" />
+                <div
+                  class="mp-new-card-photo-wrap"
+                  v-if="isVisible('mempelai', 'fotoGroom')"
+                >
+                  <img
+                    :src="profiles[1].image_url"
+                    alt="The Groom"
+                    class="mp-new-card-photo"
+                  />
                 </div>
                 <div class="mp-new-card-info">
-                  <h4 class="mp-new-card-label" v-if="isVisible('mempelai', 'groomLabelSub')">{{ profiles[1].label }}</h4>
-                  <h2 class="mp-new-card-name" v-if="isVisible('mempelai', 'nama2')">{{ profiles[1].namaLengkap || profiles[1].name }}</h2>
-                  <p class="mp-new-card-bio" v-if="isVisible('mempelai', 'groomOrangTua')">{{ profiles[1].bio || "Putra dari Bapak ... dan Ibu ..." }}</p>
+                  <h4
+                    class="mp-new-card-label"
+                    v-if="isVisible('mempelai', 'groomLabelSub')"
+                  >
+                    {{ profiles[1].label }}
+                  </h4>
+                  <h2
+                    class="mp-new-card-name"
+                    v-if="isVisible('mempelai', 'nama2')"
+                  >
+                    {{ profiles[1].namaLengkap || profiles[1].name }}
+                  </h2>
+                  <p
+                    class="mp-new-card-bio"
+                    v-if="isVisible('mempelai', 'groomOrangTua')"
+                  >
+                    {{ profiles[1].bio || "Putra dari Bapak ... dan Ibu ..." }}
+                  </p>
                   <a
                     v-if="isVisible('mempelai', 'instagramGroom')"
-                    :href="profiles[1].igLink || `https://instagram.com/${profiles[1].instagram.replace('@', '')}`"
-                    target="_blank" rel="noopener noreferrer"
+                    :href="
+                      profiles[1].igLink ||
+                      `https://instagram.com/${profiles[1].instagram.replace('@', '')}`
+                    "
+                    target="_blank"
+                    rel="noopener noreferrer"
                     class="mp-new-card-ig mp-new-card-ig--groom"
-                    @click="playClickSound()"
-                    :style="{ borderColor: 'var(--c-border)', color: 'var(--c-border)' }"
-                    >{{ profiles[1].instagram }}</a>
+                    @click="PlayClickSound()"
+                    :style="{
+                      borderColor: 'var(--c-border)',
+                      color: 'var(--c-border)',
+                    }"
+                    >{{ profiles[1].instagram }}</a
+                  >
                 </div>
               </div>
             </div>
@@ -1169,55 +1498,116 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
           class="inv-section"
         >
           <div class="inv-card">
-            <div class="modal-custom-header" :style="{ background: store.customColors.popup || 'transparent' }">
+            <div
+              class="modal-custom-header"
+              :style="{ background: store.customColors.popup || 'transparent' }"
+            >
               <span class="modal-custom-header-title">Acara</span>
             </div>
             <div class="modal-body-inner">
-              <p class="text-sm text-gray-500 text-center italic mb-3" v-if="isVisible('acara', 'acaraDesc')">
-                {{ (store.sectionContents as any).acara?.desc || "Merupakan suatu kehormatan dan kebahagiaan bagi kami apabila Bapak/Ibu/Saudara/i berkenan hadir." }}
+              <p
+                class="text-sm text-gray-500 text-center italic mb-3"
+                v-if="isVisible('acara', 'acaraDesc')"
+              >
+                {{
+                  (store.sectionContents as any).acara?.desc ||
+                  "Merupakan suatu kehormatan dan kebahagiaan bagi kami apabila Bapak/Ibu/Saudara/i berkenan hadir."
+                }}
               </p>
 
-              <div v-if="showCountdown" class="countdown-wrap mb-4" :style="{ background: (store.sectionContents as any).acara?.countdownBg || 'var(--c-popup, #1a2e45)' }">
+              <div
+                v-if="showCountdown"
+                class="countdown-wrap mb-4"
+                :style="{
+                  background:
+                    (store.sectionContents as any).acara?.countdownBg ||
+                    'var(--c-popup, #1a2e45)',
+                }"
+              >
                 <div class="countdown-grid">
                   <div class="countdown-cell">
-                    <span class="countdown-num">{{ String(countdownTime.days).padStart(2, "0") }}</span>
+                    <span class="countdown-num">{{
+                      String(countdownTime.days).padStart(2, "0")
+                    }}</span>
                     <span class="countdown-lbl">Hari</span>
                   </div>
                   <div class="countdown-sep">:</div>
                   <div class="countdown-cell">
-                    <span class="countdown-num">{{ String(countdownTime.hours).padStart(2, "0") }}</span>
+                    <span class="countdown-num">{{
+                      String(countdownTime.hours).padStart(2, "0")
+                    }}</span>
                     <span class="countdown-lbl">Jam</span>
                   </div>
                   <div class="countdown-sep">:</div>
                   <div class="countdown-cell">
-                    <span class="countdown-num">{{ String(countdownTime.minutes).padStart(2, "0") }}</span>
+                    <span class="countdown-num">{{
+                      String(countdownTime.minutes).padStart(2, "0")
+                    }}</span>
                     <span class="countdown-lbl">Menit</span>
                   </div>
                   <div class="countdown-sep">:</div>
                   <div class="countdown-cell">
-                    <span class="countdown-num">{{ String(countdownTime.seconds).padStart(2, "0") }}</span>
+                    <span class="countdown-num">{{
+                      String(countdownTime.seconds).padStart(2, "0")
+                    }}</span>
                     <span class="countdown-lbl">Detik</span>
                   </div>
                 </div>
               </div>
 
               <div class="space-y-3">
-                <div v-for="(event, i) in events" :key="i" class="relative bg-white text-black rounded-xl p-5 shadow-md border border-gray-100">
+                <div
+                  v-for="(event, i) in events"
+                  :key="i"
+                  class="relative bg-white text-black rounded-xl p-5 shadow-md border border-gray-100"
+                >
                   <div class="text-center mb-3">
-                    <h3 class="text-lg font-semibold tracking-wide modal-section-item-title">{{ event.name }}</h3>
+                    <h3
+                      class="text-lg font-semibold tracking-wide modal-section-item-title"
+                    >
+                      {{ event.name }}
+                    </h3>
                     <div class="w-12 h-0.5 bg-gray-300 mx-auto mt-2"></div>
                   </div>
                   <div class="space-y-2 text-sm text-gray-700">
-                    <div class="flex items-center justify-center gap-2" v-if="i === 0 ? isVisible('acara', 'tanggalAkad') : isVisible('acara', 'tanggalResepsi')">
+                    <div
+                      class="flex items-center justify-center gap-2"
+                      v-if="
+                        i === 0
+                          ? isVisible('acara', 'tanggalAkad')
+                          : isVisible('acara', 'tanggalResepsi')
+                      "
+                    >
                       <span>📅</span> {{ event.date }}
                     </div>
-                    <div class="flex items-center justify-center gap-2" v-if="i === 0 ? isVisible('acara', 'waktuAkad') : isVisible('acara', 'waktuResepsi')">
+                    <div
+                      class="flex items-center justify-center gap-2"
+                      v-if="
+                        i === 0
+                          ? isVisible('acara', 'waktuAkad')
+                          : isVisible('acara', 'waktuResepsi')
+                      "
+                    >
                       <span>🕐</span> {{ event.time }}
                     </div>
-                    <div class="flex items-center justify-center gap-2 font-medium" v-if="i === 0 ? isVisible('acara', 'lokasiAkad') : isVisible('acara', 'lokasiResepsi')">
+                    <div
+                      class="flex items-center justify-center gap-2 font-medium"
+                      v-if="
+                        i === 0
+                          ? isVisible('acara', 'lokasiAkad')
+                          : isVisible('acara', 'lokasiResepsi')
+                      "
+                    >
                       <span>📍</span> {{ event.location }}
                     </div>
-                    <div class="text-center text-sm text-gray-500 px-4" v-if="i === 0 ? isVisible('acara', 'alamatAkad') : isVisible('acara', 'alamatResepsi')">
+                    <div
+                      class="text-center text-sm text-gray-500 px-4"
+                      v-if="
+                        i === 0
+                          ? isVisible('acara', 'alamatAkad')
+                          : isVisible('acara', 'alamatResepsi')
+                      "
+                    >
                       {{ event.address }}
                     </div>
                   </div>
@@ -1226,9 +1616,11 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                     :target="event.mapsLink ? '_blank' : '_self'"
                     rel="noopener noreferrer"
                     class="modal-custom-btn mt-3 block w-full text-center"
-                    @click="playClickSound()"
-                    @mouseenter="playHoverSound()"
-                    :style="{ background: store.customColors.tombol || 'transparent' }"
+                    @click="PlayClickSound()"
+                    @mouseenter="PlayHoverSound()"
+                    :style="{
+                      background: store.customColors.tombol || 'transparent',
+                    }"
                   >
                     {{ event.mapsText }}
                   </a>
@@ -1245,28 +1637,58 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
           class="inv-section"
         >
           <div class="inv-card">
-            <div class="modal-custom-header" :style="{ background: store.customColors.popup || 'transparent' }">
-              <span class="modal-custom-header-title">{{ mapLocation.judul }}</span>
+            <div
+              class="modal-custom-header"
+              :style="{ background: store.customColors.popup || 'transparent' }"
+            >
+              <span class="modal-custom-header-title">{{
+                mapLocation.judul
+              }}</span>
             </div>
             <div class="modal-body-inner">
               <div class="bg-white text-black rounded-lg p-4">
-                <p v-if="mapLocation.desc" class="text-sm text-gray-500 mb-3 text-center">{{ mapLocation.desc }}</p>
-                <div class="maps-iframe-wrapper" :style="{ borderColor: 'var(--c-border)' }">
+                <p
+                  v-if="mapLocation.desc"
+                  class="text-sm text-gray-500 mb-3 text-center"
+                >
+                  {{ mapLocation.desc }}
+                </p>
+                <div
+                  class="maps-iframe-wrapper"
+                  :style="{ borderColor: 'var(--c-border)' }"
+                >
                   <ClientOnly>
-                    <iframe :src="mapLocation.embed_url" class="w-full h-full" loading="lazy" />
+                    <iframe
+                      :src="mapLocation.embed_url"
+                      class="w-full h-full"
+                      loading="lazy"
+                    />
                   </ClientOnly>
                 </div>
                 <div class="maps-info-center">
-                  <h3 class="maps-venue-name" v-if="isVisible('maps', 'lokasiResepsi')">{{ mapLocation.venue }}</h3>
-                  <p class="maps-venue-address" v-if="isVisible('maps', 'alamatResepsi')">{{ mapLocation.address }}</p>
+                  <h3
+                    class="maps-venue-name"
+                    v-if="isVisible('maps', 'lokasiResepsi')"
+                  >
+                    {{ mapLocation.venue }}
+                  </h3>
+                  <p
+                    class="maps-venue-address"
+                    v-if="isVisible('maps', 'alamatResepsi')"
+                  >
+                    {{ mapLocation.address }}
+                  </p>
                 </div>
                 <a
                   :href="mapLocation.google_maps_url"
-                  target="_blank" rel="noopener noreferrer"
+                  target="_blank"
+                  rel="noopener noreferrer"
                   class="modal-custom-btn block w-full text-center"
-                  @click="playClickSound()"
-                  @mouseenter="playHoverSound()"
-                  :style="{ background: store.customColors.tombol || 'transparent' }"
+                  @click="PlayClickSound()"
+                  @mouseenter="PlayHoverSound()"
+                  :style="{
+                    background: store.customColors.tombol || 'transparent',
+                  }"
                 >
                   {{ mapLocation.btnText }}
                 </a>
@@ -1282,26 +1704,47 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
           class="inv-section"
         >
           <div class="inv-card">
-            <div class="modal-custom-header" :style="{ background: store.customColors.popup || 'transparent' }">
-              <span class="modal-custom-header-title">{{ rundownData.judul }}</span>
+            <div
+              class="modal-custom-header"
+              :style="{ background: store.customColors.popup || 'transparent' }"
+            >
+              <span class="modal-custom-header-title">{{
+                rundownData.judul
+              }}</span>
             </div>
             <div class="modal-body-inner">
               <div class="modal-rundown-wrap">
-                <p v-if="rundownData.desc" class="modal-rundown-desc">{{ rundownData.desc }}</p>
+                <p v-if="rundownData.desc" class="modal-rundown-desc">
+                  {{ rundownData.desc }}
+                </p>
                 <div class="modal-timeline">
-                  <div v-for="(item, i) in rundownData.items" :key="i" class="modal-timeline-item">
+                  <div
+                    v-for="(item, i) in rundownData.items"
+                    :key="i"
+                    class="modal-timeline-item"
+                  >
                     <div class="modal-timeline-left">
                       <div class="modal-timeline-time">{{ item.waktu }}</div>
                     </div>
                     <div class="modal-timeline-connector">
                       <div class="modal-timeline-dot"></div>
-                      <div v-if="i < rundownData.items.length - 1" class="modal-timeline-line"></div>
+                      <div
+                        v-if="i < rundownData.items.length - 1"
+                        class="modal-timeline-line"
+                      ></div>
                     </div>
                     <div class="modal-timeline-right">
-                      <div class="modal-timeline-activity">{{ item.kegiatan }}</div>
+                      <div class="modal-timeline-activity">
+                        {{ item.kegiatan }}
+                      </div>
                     </div>
                   </div>
-                  <div v-if="!rundownData.items.length" class="modal-empty-state">Belum ada rundown yang ditambahkan.</div>
+                  <div
+                    v-if="!rundownData.items.length"
+                    class="modal-empty-state"
+                  >
+                    Belum ada rundown yang ditambahkan.
+                  </div>
                 </div>
               </div>
             </div>
@@ -1315,48 +1758,140 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
           class="inv-section"
         >
           <div class="inv-card">
-            <div class="modal-custom-header" :style="{ background: store.customColors.popup || 'transparent' }">
-              <span class="modal-custom-header-title">{{ (store.sectionContents as any).galeri?.judul || "Gallery" }}</span>
+            <div
+              class="modal-custom-header"
+              :style="{ background: store.customColors.popup || 'transparent' }"
+            >
+              <span class="modal-custom-header-title">{{
+                (store.sectionContents as any).galeri?.judul || "Gallery"
+              }}</span>
             </div>
             <div class="modal-body-inner">
               <div class="text-center mb-4">
-                <h3 v-if="isVisible('galeri', 'galeriJudul')" class="text-base font-bold mb-1 modal-section-item-title">
-                  {{ (store.sectionContents as any).galeri?.judul || "Galeri Foto" }}
+                <h3
+                  v-if="isVisible('galeri', 'galeriJudul')"
+                  class="text-base font-bold mb-1 modal-section-item-title"
+                >
+                  {{
+                    (store.sectionContents as any).galeri?.judul ||
+                    "Galeri Foto"
+                  }}
                 </h3>
-                <p v-if="isVisible('galeri', 'galeriSubJudul')" class="text-xs text-gray-500 italic">
-                  {{ (store.sectionContents as any).galeri?.subJudul || "Momen indah yang kami abadikan bersama" }}
+                <p
+                  v-if="isVisible('galeri', 'galeriSubJudul')"
+                  class="text-xs text-gray-500 italic"
+                >
+                  {{
+                    (store.sectionContents as any).galeri?.subJudul ||
+                    "Momen indah yang kami abadikan bersama"
+                  }}
                 </p>
               </div>
 
               <div v-if="galeriLayout === '1col'" class="flex flex-col gap-2">
-                <img v-for="(img, i) in galleries" :src="img.image_url" alt="foto galeri" class="rounded-md w-full object-cover" style="max-height: 260px" :key="i" />
+                <img
+                  v-for="(img, i) in galleries"
+                  :src="img.image_url"
+                  alt="foto galeri"
+                  class="rounded-md w-full object-cover"
+                  style="max-height: 260px"
+                  :key="i"
+                />
               </div>
-              <div v-else-if="galeriLayout === '2col'" class="grid grid-cols-2 gap-2">
-                <img v-for="(img, i) in galleries" :src="img.image_url" alt="foto galeri" class="rounded-md w-full object-cover aspect-square" :key="i" />
+              <div
+                v-else-if="galeriLayout === '2col'"
+                class="grid grid-cols-2 gap-2"
+              >
+                <img
+                  v-for="(img, i) in galleries"
+                  :src="img.image_url"
+                  alt="foto galeri"
+                  class="rounded-md w-full object-cover aspect-square"
+                  :key="i"
+                />
               </div>
-              <div v-else-if="galeriLayout === 'masonry'" class="columns-2 gap-2 space-y-2">
-                <img v-for="(img, i) in galleries" :src="img.image_url" alt="foto galeri" class="rounded-md w-full break-inside-avoid" :key="i" />
+              <div
+                v-else-if="galeriLayout === 'masonry'"
+                class="columns-2 gap-2 space-y-2"
+              >
+                <img
+                  v-for="(img, i) in galleries"
+                  :src="img.image_url"
+                  alt="foto galeri"
+                  class="rounded-md w-full break-inside-avoid"
+                  :key="i"
+                />
               </div>
-              <div v-else-if="galeriLayout === '3col'" class="grid grid-cols-3 gap-1">
-                <img v-for="(img, i) in galleries" :src="img.image_url" alt="foto galeri" class="rounded-md w-full object-cover aspect-square" :key="i" />
+              <div
+                v-else-if="galeriLayout === '3col'"
+                class="grid grid-cols-3 gap-1"
+              >
+                <img
+                  v-for="(img, i) in galleries"
+                  :src="img.image_url"
+                  alt="foto galeri"
+                  class="rounded-md w-full object-cover aspect-square"
+                  :key="i"
+                />
               </div>
-              <div v-else-if="galeriLayout === 'hero'" class="flex flex-col gap-2">
-                <img :src="galleries[0]?.image_url" alt="foto galeri hero" class="rounded-md w-full object-cover" style="height: 220px" />
+              <div
+                v-else-if="galeriLayout === 'hero'"
+                class="flex flex-col gap-2"
+              >
+                <img
+                  :src="galleries[0]?.image_url"
+                  alt="foto galeri hero"
+                  class="rounded-md w-full object-cover"
+                  style="height: 220px"
+                />
                 <div class="grid grid-cols-2 gap-2">
-                  <img v-for="(img, i) in galleries.slice(1, 7)" :src="img.image_url" alt="foto galeri" class="rounded-md w-full object-cover aspect-square" :key="i" />
+                  <img
+                    v-for="(img, i) in galleries.slice(1, 7)"
+                    :src="img.image_url"
+                    alt="foto galeri"
+                    class="rounded-md w-full object-cover aspect-square"
+                    :key="i"
+                  />
                 </div>
               </div>
-              <div v-else-if="galeriLayout === '5foto'" class="flex flex-col gap-2">
+              <div
+                v-else-if="galeriLayout === '5foto'"
+                class="flex flex-col gap-2"
+              >
                 <div class="grid grid-cols-2 gap-2">
-                  <img v-for="(img, i) in galleries.slice(0, 2)" :src="img.image_url" :key="'5a' + i" alt="foto galeri" class="rounded-md w-full object-cover aspect-square" />
+                  <img
+                    v-for="(img, i) in galleries.slice(0, 2)"
+                    :src="img.image_url"
+                    :key="'5a' + i"
+                    alt="foto galeri"
+                    class="rounded-md w-full object-cover aspect-square"
+                  />
                 </div>
                 <div class="grid grid-cols-2 gap-2">
-                  <img v-for="(img, i) in galleries.slice(2, 4)" :src="img.image_url" :key="'5b' + i" alt="foto galeri" class="rounded-md w-full object-cover aspect-square" />
+                  <img
+                    v-for="(img, i) in galleries.slice(2, 4)"
+                    :src="img.image_url"
+                    :key="'5b' + i"
+                    alt="foto galeri"
+                    class="rounded-md w-full object-cover aspect-square"
+                  />
                 </div>
-                <img v-if="galleries[4]" :src="galleries[4].image_url" alt="foto galeri" class="rounded-md w-full object-cover" style="max-height: 220px" />
+                <img
+                  v-if="galleries[4]"
+                  :src="galleries[4].image_url"
+                  alt="foto galeri"
+                  class="rounded-md w-full object-cover"
+                  style="max-height: 220px"
+                />
               </div>
               <div v-else class="columns-2 gap-2 space-y-2">
-                <img v-for="(img, i) in galleries" :src="img.image_url" alt="foto galeri" class="rounded-md w-full break-inside-avoid" :key="i" />
+                <img
+                  v-for="(img, i) in galleries"
+                  :src="img.image_url"
+                  alt="foto galeri"
+                  class="rounded-md w-full break-inside-avoid"
+                  :key="i"
+                />
               </div>
             </div>
           </div>
@@ -1369,20 +1904,48 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
           class="inv-section"
         >
           <div class="inv-card">
-            <div class="modal-custom-header" :style="{ background: store.customColors.popup || 'transparent' }">
-              <span class="modal-custom-header-title">{{ (store.sectionContents as any).dresscode?.judul || "Dress Code" }}</span>
+            <div
+              class="modal-custom-header"
+              :style="{ background: store.customColors.popup || 'transparent' }"
+            >
+              <span class="modal-custom-header-title">{{
+                (store.sectionContents as any).dresscode?.judul || "Dress Code"
+              }}</span>
             </div>
             <div class="modal-body-inner">
               <div class="bg-white text-black rounded-lg p-5">
-                <img v-if="isVisible('dresscode', 'dresscodeImage')" :src="dresscode.image_url" alt="dresscode" class="w-full h-48 object-cover rounded-md mb-4" />
-                <h3 class="text-xl font-semibold mb-3" v-if="isVisible('dresscode', 'dresscodeTema')">{{ dresscode.theme }}</h3>
-                <div class="mb-4" v-if="isVisible('dresscode', 'dresscodeColors')">
+                <img
+                  v-if="isVisible('dresscode', 'dresscodeImage')"
+                  :src="dresscode.image_url"
+                  alt="dresscode"
+                  class="w-full h-48 object-cover rounded-md mb-4"
+                />
+                <h3
+                  class="text-xl font-semibold mb-3"
+                  v-if="isVisible('dresscode', 'dresscodeTema')"
+                >
+                  {{ dresscode.theme }}
+                </h3>
+                <div
+                  class="mb-4"
+                  v-if="isVisible('dresscode', 'dresscodeColors')"
+                >
                   <div class="font-medium mb-2">Warna yang Disarankan:</div>
                   <div class="flex flex-wrap gap-2">
-                    <span v-for="(color, i) in dresscode.colors" :key="i" class="px-3 py-1 bg-gray-100 rounded-full text-sm">{{ color }}</span>
+                    <span
+                      v-for="(color, i) in dresscode.colors"
+                      :key="i"
+                      class="px-3 py-1 bg-gray-100 rounded-full text-sm"
+                      >{{ color }}</span
+                    >
                   </div>
                 </div>
-                <p class="text-sm text-gray-600 leading-relaxed" v-if="isVisible('dresscode', 'dresscodeDesc')">{{ dresscode.description }}</p>
+                <p
+                  class="text-sm text-gray-600 leading-relaxed"
+                  v-if="isVisible('dresscode', 'dresscodeDesc')"
+                >
+                  {{ dresscode.description }}
+                </p>
               </div>
             </div>
           </div>
@@ -1395,18 +1958,38 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
           class="inv-section"
         >
           <div class="inv-card">
-            <div class="modal-custom-header" :style="{ background: store.customColors.popup || 'transparent' }">
-              <span class="modal-custom-header-title">{{ (store.sectionContents as any).lovestory?.judul || "Love Story" }}</span>
+            <div
+              class="modal-custom-header"
+              :style="{ background: store.customColors.popup || 'transparent' }"
+            >
+              <span class="modal-custom-header-title">{{
+                (store.sectionContents as any).lovestory?.judul || "Love Story"
+              }}</span>
             </div>
             <div class="modal-body-inner">
               <p class="text-sm text-gray-500 mb-4 text-center italic">
-                {{ (store.sectionContents as any).lovestory?.desc || "Perjalanan cinta kami yang indah menuju hari bahagia." }}
+                {{
+                  (store.sectionContents as any).lovestory?.desc ||
+                  "Perjalanan cinta kami yang indah menuju hari bahagia."
+                }}
               </p>
 
-              <div v-if="loveStoryLayout === 'foto-atas'" class="modal-story-timeline">
-                <div v-for="(story, i) in LoveStorys" :key="i" class="modal-story-item">
+              <div
+                v-if="loveStoryLayout === 'foto-atas'"
+                class="modal-story-timeline"
+              >
+                <div
+                  v-for="(story, i) in LoveStorys"
+                  :key="i"
+                  class="modal-story-item"
+                >
                   <div class="modal-story-date-badge">{{ story.date }}</div>
-                  <img v-if="story.image_url" :src="story.image_url" alt="foto love story" class="modal-story-img" />
+                  <img
+                    v-if="story.image_url"
+                    :src="story.image_url"
+                    alt="foto love story"
+                    class="modal-story-img"
+                  />
                   <div class="modal-story-content">
                     <div class="modal-story-title">{{ story.title }}</div>
                     <div class="modal-story-desc">{{ story.description }}</div>
@@ -1414,20 +1997,44 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                 </div>
               </div>
 
-              <div v-else-if="loveStoryLayout === 'foto-kanan'" class="modal-story-timeline">
-                <div v-for="(story, i) in LoveStorys" :key="i" class="modal-story-item modal-story-item--row">
+              <div
+                v-else-if="loveStoryLayout === 'foto-kanan'"
+                class="modal-story-timeline"
+              >
+                <div
+                  v-for="(story, i) in LoveStorys"
+                  :key="i"
+                  class="modal-story-item modal-story-item--row"
+                >
                   <div class="modal-story-content modal-story-content--flex">
                     <div class="modal-story-date-inline">{{ story.date }}</div>
                     <div class="modal-story-title">{{ story.title }}</div>
                     <div class="modal-story-desc">{{ story.description }}</div>
                   </div>
-                  <img v-if="story.image_url" :src="story.image_url" alt="foto love story" class="modal-story-img modal-story-img--side" />
+                  <img
+                    v-if="story.image_url"
+                    :src="story.image_url"
+                    alt="foto love story"
+                    class="modal-story-img modal-story-img--side"
+                  />
                 </div>
               </div>
 
-              <div v-else-if="loveStoryLayout === 'foto-kiri'" class="modal-story-timeline">
-                <div v-for="(story, i) in LoveStorys" :key="i" class="modal-story-item modal-story-item--row">
-                  <img v-if="story.image_url" :src="story.image_url" alt="foto love story" class="modal-story-img modal-story-img--side" />
+              <div
+                v-else-if="loveStoryLayout === 'foto-kiri'"
+                class="modal-story-timeline"
+              >
+                <div
+                  v-for="(story, i) in LoveStorys"
+                  :key="i"
+                  class="modal-story-item modal-story-item--row"
+                >
+                  <img
+                    v-if="story.image_url"
+                    :src="story.image_url"
+                    alt="foto love story"
+                    class="modal-story-img modal-story-img--side"
+                  />
                   <div class="modal-story-content modal-story-content--flex">
                     <div class="modal-story-date-inline">{{ story.date }}</div>
                     <div class="modal-story-title">{{ story.title }}</div>
@@ -1436,8 +2043,15 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                 </div>
               </div>
 
-              <div v-else-if="loveStoryLayout === 'teks-klasik'" class="modal-story-timeline">
-                <div v-for="(story, i) in LoveStorys" :key="i" class="modal-story-item modal-story-item--text">
+              <div
+                v-else-if="loveStoryLayout === 'teks-klasik'"
+                class="modal-story-timeline"
+              >
+                <div
+                  v-for="(story, i) in LoveStorys"
+                  :key="i"
+                  class="modal-story-item modal-story-item--text"
+                >
                   <div class="modal-story-text-header">
                     <div class="modal-story-title">{{ story.title }}</div>
                     <span class="modal-story-date-chip">{{ story.date }}</span>
@@ -1446,21 +2060,64 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
                 </div>
               </div>
 
-              <div v-else-if="loveStoryLayout === 'teks-quote'" class="modal-story-timeline">
-                <div v-for="(story, i) in LoveStorys" :key="i" class="modal-story-item modal-story-item--quote">
-                  <div class="modal-story-quote-mark" :style="{ color: store.customColors.tombol || 'transparent' }">"</div>
-                  <div class="modal-story-title modal-story-title--quote">{{ story.title }}</div>
-                  <div class="modal-story-desc modal-story-desc--quote">{{ story.description }}</div>
+              <div
+                v-else-if="loveStoryLayout === 'teks-quote'"
+                class="modal-story-timeline"
+              >
+                <div
+                  v-for="(story, i) in LoveStorys"
+                  :key="i"
+                  class="modal-story-item modal-story-item--quote"
+                >
+                  <div
+                    class="modal-story-quote-mark"
+                    :style="{
+                      color: store.customColors.tombol || 'transparent',
+                    }"
+                  >
+                    "
+                  </div>
+                  <div class="modal-story-title modal-story-title--quote">
+                    {{ story.title }}
+                  </div>
+                  <div class="modal-story-desc modal-story-desc--quote">
+                    {{ story.description }}
+                  </div>
                   <div class="modal-story-quote-footer">— {{ story.date }}</div>
                 </div>
               </div>
 
-              <div v-else-if="loveStoryLayout === 'teks-timeline'" class="modal-story-vtimeline">
-                <div v-for="(story, i) in LoveStorys" :key="i" class="modal-story-vt-item">
-                  <div class="modal-story-vt-dot" :style="{ background: store.customColors.tombol || 'transparent' }"></div>
-                  <div v-if="i < LoveStorys.length - 1" class="modal-story-vt-line" :style="{ background: store.customColors.tombol || 'transparent' }"></div>
+              <div
+                v-else-if="loveStoryLayout === 'teks-timeline'"
+                class="modal-story-vtimeline"
+              >
+                <div
+                  v-for="(story, i) in LoveStorys"
+                  :key="i"
+                  class="modal-story-vt-item"
+                >
+                  <div
+                    class="modal-story-vt-dot"
+                    :style="{
+                      background: store.customColors.tombol || 'transparent',
+                    }"
+                  ></div>
+                  <div
+                    v-if="i < LoveStorys.length - 1"
+                    class="modal-story-vt-line"
+                    :style="{
+                      background: store.customColors.tombol || 'transparent',
+                    }"
+                  ></div>
                   <div class="modal-story-vt-content">
-                    <div class="modal-story-vt-date" :style="{ color: store.customColors.tombol || 'transparent' }">{{ story.date }}</div>
+                    <div
+                      class="modal-story-vt-date"
+                      :style="{
+                        color: store.customColors.tombol || 'transparent',
+                      }"
+                    >
+                      {{ story.date }}
+                    </div>
                     <div class="modal-story-title">{{ story.title }}</div>
                     <div class="modal-story-desc">{{ story.description }}</div>
                   </div>
@@ -1468,9 +2125,18 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
               </div>
 
               <div v-else class="modal-story-timeline">
-                <div v-for="(story, i) in LoveStorys" :key="i" class="modal-story-item">
+                <div
+                  v-for="(story, i) in LoveStorys"
+                  :key="i"
+                  class="modal-story-item"
+                >
                   <div class="modal-story-date-badge">{{ story.date }}</div>
-                  <img v-if="story.image_url" :src="story.image_url" alt="foto love story" class="modal-story-img" />
+                  <img
+                    v-if="story.image_url"
+                    :src="story.image_url"
+                    alt="foto love story"
+                    class="modal-story-img"
+                  />
                   <div class="modal-story-content">
                     <div class="modal-story-title">{{ story.title }}</div>
                     <div class="modal-story-desc">{{ story.description }}</div>
@@ -1488,47 +2154,98 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
           class="inv-section"
         >
           <div class="inv-card">
-            <div class="modal-custom-header" :style="{ background: store.customColors.popup || 'transparent' }">
-              <span class="modal-custom-header-title">{{ (store.sectionContents as any).gift?.judul || "Amplop Digital" }}</span>
+            <div
+              class="modal-custom-header"
+              :style="{ background: store.customColors.popup || 'transparent' }"
+            >
+              <span class="modal-custom-header-title">{{
+                (store.sectionContents as any).gift?.judul || "Amplop Digital"
+              }}</span>
             </div>
             <div class="modal-body-inner">
-              <p class="text-sm text-gray-500 mb-4 leading-relaxed" v-if="isVisible('gift', 'giftDesc')">
-                {{ (store.sectionContents as any).gift?.desc || "Doa restu Anda merupakan karunia yang sangat berarti bagi kami. Namun jika ingin memberikan tanda kasih, Anda dapat melalui rekening berikut." }}
+              <p
+                class="text-sm text-gray-500 mb-4 leading-relaxed"
+                v-if="isVisible('gift', 'giftDesc')"
+              >
+                {{
+                  (store.sectionContents as any).gift?.desc ||
+                  "Doa restu Anda merupakan karunia yang sangat berarti bagi kami. Namun jika ingin memberikan tanda kasih, Anda dapat melalui rekening berikut."
+                }}
               </p>
               <div class="space-y-4">
                 <div v-for="(gift, i) in gifts" :key="i" class="gift-card">
                   <div class="gift-bank-card">
                     <div class="gift-bank-top">
                       <div class="gift-bank-chip">
-                        <div class="gift-chip-line gift-chip-line--h gift-chip-line--top"></div>
-                        <div class="gift-chip-line gift-chip-line--h gift-chip-line--bottom"></div>
-                        <div class="gift-chip-line gift-chip-line--h gift-chip-line--mid-left"></div>
-                        <div class="gift-chip-line gift-chip-line--h gift-chip-line--mid-right"></div>
-                        <div class="gift-chip-line gift-chip-line--v gift-chip-line--left"></div>
-                        <div class="gift-chip-line gift-chip-line--v gift-chip-line--right"></div>
+                        <div
+                          class="gift-chip-line gift-chip-line--h gift-chip-line--top"
+                        ></div>
+                        <div
+                          class="gift-chip-line gift-chip-line--h gift-chip-line--bottom"
+                        ></div>
+                        <div
+                          class="gift-chip-line gift-chip-line--h gift-chip-line--mid-left"
+                        ></div>
+                        <div
+                          class="gift-chip-line gift-chip-line--h gift-chip-line--mid-right"
+                        ></div>
+                        <div
+                          class="gift-chip-line gift-chip-line--v gift-chip-line--left"
+                        ></div>
+                        <div
+                          class="gift-chip-line gift-chip-line--v gift-chip-line--right"
+                        ></div>
                       </div>
-                      <img v-if="gift.image_url && isVisible('gift', 'logoBank')" :src="gift.image_url" alt="logo bank" class="gift-bank-logo" />
+                      <img
+                        v-if="gift.image_url && isVisible('gift', 'logoBank')"
+                        :src="gift.image_url"
+                        alt="logo bank"
+                        class="gift-bank-logo"
+                      />
                     </div>
-                    <div class="gift-bank-name" v-if="isVisible('gift', 'namaBankRekening')">{{ gift.bank }}</div>
-                    <div class="gift-bank-number" v-if="isVisible('gift', 'nomorRekening')">{{ gift.account_number }}</div>
+                    <div
+                      class="gift-bank-name"
+                      v-if="isVisible('gift', 'namaBankRekening')"
+                    >
+                      {{ gift.bank }}
+                    </div>
+                    <div
+                      class="gift-bank-number"
+                      v-if="isVisible('gift', 'nomorRekening')"
+                    >
+                      {{ gift.account_number }}
+                    </div>
                     <button
                       v-if="isVisible('gift', 'nomorRekening')"
                       class="gift-btn-salin"
-                      :style="{ background: store.customColors.tombol || 'transparent' }"
+                      :style="{
+                        background: store.customColors.tombol || 'transparent',
+                      }"
                       @click="copyToClipboard(gift.account_number, i)"
-                      @mouseenter="playHoverSound()"
+                      @mouseenter="PlayHoverSound()"
                     >
                       {{ copiedIndex === i ? "✓ Disalin" : "Salin Rekening" }}
                     </button>
-                    <div class="gift-bank-holder" v-if="isVisible('gift', 'namaRekening')">Atas Nama {{ gift.account_name }}</div>
+                    <div
+                      class="gift-bank-holder"
+                      v-if="isVisible('gift', 'namaRekening')"
+                    >
+                      Atas Nama {{ gift.account_name }}
+                    </div>
                   </div>
                   <a
-                    :href="gift.waMe ? 'https://wa.me/' + gift.waMe.replace(/\D/g, '') : '#'"
+                    :href="
+                      gift.waMe
+                        ? 'https://wa.me/' + gift.waMe.replace(/\D/g, '')
+                        : '#'
+                    "
                     :target="gift.waMe ? '_blank' : '_self'"
                     class="gift-btn-konfirmasi"
-                    @click="playClickSound()"
-                    @mouseenter="playHoverSound()"
-                    :style="{ background: store.customColors.tombol || 'transparent' }"
+                    @click="PlayClickSound()"
+                    @mouseenter="PlayHoverSound()"
+                    :style="{
+                      background: store.customColors.tombol || 'transparent',
+                    }"
                   >
                     {{ gift.konfirmasiText }}
                   </a>
@@ -1545,72 +2262,191 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
           class="inv-section"
         >
           <div class="inv-card">
-            <div class="modal-custom-header" :style="{ background: store.customColors.popup || 'transparent' }">
-              <span class="modal-custom-header-title">{{ rsvpConfig.judul }}</span>
+            <div
+              class="modal-custom-header"
+              :style="{ background: store.customColors.popup || 'transparent' }"
+            >
+              <span class="modal-custom-header-title">{{
+                rsvpConfig.judul
+              }}</span>
             </div>
             <div class="modal-body-inner">
-              <div v-if="rsvpConfig.desc || rsvpConfig.batas" class="mb-4 text-sm text-gray-500">
+              <div
+                v-if="rsvpConfig.desc || rsvpConfig.batas"
+                class="mb-4 text-sm text-gray-500"
+              >
                 <p v-if="rsvpConfig.desc">{{ rsvpConfig.desc }}</p>
-                <p v-if="rsvpConfig.batas" class="mt-1">Batas konfirmasi: <strong>{{ rsvpConfig.batas }}</strong></p>
+                <p v-if="rsvpConfig.batas" class="mt-1">
+                  Batas konfirmasi: <strong>{{ rsvpConfig.batas }}</strong>
+                </p>
               </div>
 
-              <div v-if="rsvpSubmitted" class="mb-4 bg-green-50 border border-green-200 rounded-lg p-3 text-center text-green-700 text-sm font-medium">
+              <div
+                v-if="rsvpSubmitted"
+                class="mb-4 bg-green-50 border border-green-200 rounded-lg p-3 text-center text-green-700 text-sm font-medium"
+              >
                 {{ rsvpConfig.btnTextAfter }}
               </div>
 
               <form @submit.prevent="handleRsvp" class="space-y-4">
-                <UFormField v-if="rsvpConfig.showNama" :label="rsvpConfig.labelNama" class="w-full">
-                  <UInput v-model="newGuest.name" :required="rsvpConfig.requiredNama" :readonly="rsvpConfig.readOnlyNama" class="w-full" :placeholder="rsvpConfig.placeholderNama" @input="playTypingSound()" @mouseenter="playHoverSound()" />
+                <UFormField
+                  v-if="rsvpConfig.showNama"
+                  :label="rsvpConfig.labelNama"
+                  class="w-full"
+                >
+                  <UInput
+                    v-model="newGuest.name"
+                    :required="rsvpConfig.requiredNama"
+                    :readonly="rsvpConfig.readOnlyNama"
+                    class="w-full"
+                    :placeholder="rsvpConfig.placeholderNama"
+                    @input="PlayTypingSound()"
+                    @mouseenter="PlayHoverSound()"
+                  />
                 </UFormField>
 
-                <UFormField v-if="rsvpConfig.showGrup" :label="rsvpConfig.labelGrup" class="w-full">
-                  <UInput v-model="newGuest.grup" :required="rsvpConfig.requiredGrup" :readonly="rsvpConfig.readOnlyGrup" class="w-full" :placeholder="rsvpConfig.placeholderGrup" @input="playTypingSound()" @mouseenter="playHoverSound()" />
+                <UFormField
+                  v-if="rsvpConfig.showGrup"
+                  :label="rsvpConfig.labelGrup"
+                  class="w-full"
+                >
+                  <UInput
+                    v-model="newGuest.grup"
+                    :required="rsvpConfig.requiredGrup"
+                    :readonly="rsvpConfig.readOnlyGrup"
+                    class="w-full"
+                    :placeholder="rsvpConfig.placeholderGrup"
+                    @input="PlayTypingSound()"
+                    @mouseenter="PlayHoverSound()"
+                  />
                 </UFormField>
 
-                <UFormField v-if="rsvpConfig.showWhatsapp" :label="rsvpConfig.labelWhatsapp" class="w-full">
-                  <UInput v-model="newGuest.whatsapp" type="tel" :required="rsvpConfig.requiredWhatsapp" :readonly="rsvpConfig.readOnlyWhatsapp" class="w-full" :placeholder="rsvpConfig.placeholderWhatsapp" @input="playTypingSound()" @mouseenter="playHoverSound()" />
+                <UFormField
+                  v-if="rsvpConfig.showWhatsapp"
+                  :label="rsvpConfig.labelWhatsapp"
+                  class="w-full"
+                >
+                  <UInput
+                    v-model="newGuest.whatsapp"
+                    type="tel"
+                    :required="rsvpConfig.requiredWhatsapp"
+                    :readonly="rsvpConfig.readOnlyWhatsapp"
+                    class="w-full"
+                    :placeholder="rsvpConfig.placeholderWhatsapp"
+                    @input="PlayTypingSound()"
+                    @mouseenter="PlayHoverSound()"
+                  />
                 </UFormField>
 
-                <UFormField v-if="rsvpConfig.showKehadiran" :label="rsvpConfig.labelKehadiran" class="w-full">
-                  <select v-model="newGuest.attendance" :required="rsvpConfig.requiredKehadiran" :disabled="rsvpConfig.readOnlyKehadiran" class="rsvp-select w-full" @change="playClickSound()" @mouseenter="playHoverSound()">
+                <UFormField
+                  v-if="rsvpConfig.showKehadiran"
+                  :label="rsvpConfig.labelKehadiran"
+                  class="w-full"
+                >
+                  <select
+                    v-model="newGuest.attendance"
+                    :required="rsvpConfig.requiredKehadiran"
+                    :disabled="rsvpConfig.readOnlyKehadiran"
+                    class="rsvp-select w-full"
+                    @change="PlayClickSound()"
+                    @mouseenter="PlayHoverSound()"
+                  >
                     <option value="" disabled>-- Pilih Kehadiran --</option>
-                    <option v-for="opt in attendanceStatus" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
+                    <option
+                      v-for="opt in attendanceStatus"
+                      :key="opt.value"
+                      :value="opt.value"
+                    >
+                      {{ opt.label }}
+                    </option>
                   </select>
                 </UFormField>
 
-                <UFormField v-if="rsvpConfig.showJumlah" :label="rsvpConfig.labelJumlah" class="w-full">
-                  <select v-model="newGuest.jumlah" :required="rsvpConfig.requiredJumlah" :disabled="rsvpConfig.readOnlyJumlah" class="rsvp-select w-full" @change="playClickSound()" @mouseenter="playHoverSound()">
+                <UFormField
+                  v-if="rsvpConfig.showJumlah"
+                  :label="rsvpConfig.labelJumlah"
+                  class="w-full"
+                >
+                  <select
+                    v-model="newGuest.jumlah"
+                    :required="rsvpConfig.requiredJumlah"
+                    :disabled="rsvpConfig.readOnlyJumlah"
+                    class="rsvp-select w-full"
+                    @change="PlayClickSound()"
+                    @mouseenter="PlayHoverSound()"
+                  >
                     <option value="" disabled>-- Pilih Jumlah Tamu --</option>
-                    <option v-for="n in rsvpConfig.maxTamu" :key="n" :value="String(n)">{{ n }} orang</option>
+                    <option
+                      v-for="n in rsvpConfig.maxTamu"
+                      :key="n"
+                      :value="String(n)"
+                    >
+                      {{ n }} orang
+                    </option>
                   </select>
                 </UFormField>
 
-                <UFormField v-if="rsvpConfig.showUcapan" :label="rsvpConfig.labelUcapan" class="w-full">
-                  <UTextarea v-model="newGuest.comment" class="w-full mb-4" :required="rsvpConfig.requiredUcapan" :readonly="rsvpConfig.readOnlyUcapan" :placeholder="rsvpConfig.placeholderUcapan" @input="playTypingSound()" @mouseenter="playHoverSound()" />
+                <UFormField
+                  v-if="rsvpConfig.showUcapan"
+                  :label="rsvpConfig.labelUcapan"
+                  class="w-full"
+                >
+                  <UTextarea
+                    v-model="newGuest.comment"
+                    class="w-full mb-4"
+                    :required="rsvpConfig.requiredUcapan"
+                    :readonly="rsvpConfig.readOnlyUcapan"
+                    :placeholder="rsvpConfig.placeholderUcapan"
+                    @input="PlayTypingSound()"
+                    @mouseenter="PlayHoverSound()"
+                  />
                 </UFormField>
 
-                <button type="submit" class="modal-custom-btn w-full" :style="{ background: store.customColors.tombol || 'transparent' }" @mouseenter="playHoverSound()">
+                <button
+                  type="submit"
+                  class="modal-custom-btn w-full"
+                  :style="{
+                    background: store.customColors.tombol || 'transparent',
+                  }"
+                  @mouseenter="PlayHoverSound()"
+                >
                   {{ rsvpConfig.btnText }}
                 </button>
               </form>
 
               <div class="space-y-4 mb-4 mt-4">
                 <div v-for="(guest, index) in guests" :key="index">
-                  <div class="bg-white text-sm border border-gray-100 text-black rounded-lg p-4 shadow-sm">
+                  <div
+                    class="bg-white text-sm border border-gray-100 text-black rounded-lg p-4 shadow-sm"
+                  >
                     <div class="flex items-center flex-wrap gap-1">
                       <span class="font-medium">{{ guest.name }}</span>
-                      <span v-if="guest.grup" class="px-2 text-xs rounded-full bg-blue-100 text-blue-700">{{ guest.grup }}</span>
+                      <span
+                        v-if="guest.grup"
+                        class="px-2 text-xs rounded-full bg-blue-100 text-blue-700"
+                        >{{ guest.grup }}</span
+                      >
                       <span
                         class="px-2 text-xs rounded-full ml-auto"
                         :class="{
-                          'bg-green-200 text-green-800': guest.attendance === 'Hadir',
-                          'bg-yellow-200 text-yellow-800': guest.attendance === 'Mungkin Hadir',
-                          'bg-red-200 text-red-800': guest.attendance === 'Tidak Hadir',
-                          'bg-gray-100 text-gray-600': !['Hadir', 'Tidak Hadir', 'Mungkin Hadir'].includes(guest.attendance),
+                          'bg-green-200 text-green-800':
+                            guest.attendance === 'Hadir',
+                          'bg-yellow-200 text-yellow-800':
+                            guest.attendance === 'Mungkin Hadir',
+                          'bg-red-200 text-red-800':
+                            guest.attendance === 'Tidak Hadir',
+                          'bg-gray-100 text-gray-600': ![
+                            'Hadir',
+                            'Tidak Hadir',
+                            'Mungkin Hadir',
+                          ].includes(guest.attendance),
                         }"
-                        >{{ guest.attendance }}</span>
+                        >{{ guest.attendance }}</span
+                      >
                     </div>
-                    <div v-if="guest.jumlah" class="text-gray-400 text-xs mt-1">{{ rsvpConfig.labelJumlah }}: {{ guest.jumlah }} orang</div>
+                    <div v-if="guest.jumlah" class="text-gray-400 text-xs mt-1">
+                      {{ rsvpConfig.labelJumlah }}: {{ guest.jumlah }} orang
+                    </div>
                     <div class="text-gray-500 mt-1">{{ guest.comment }}</div>
                   </div>
                 </div>
@@ -1626,38 +2462,96 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
           class="inv-section"
         >
           <div class="inv-card">
-            <div class="modal-custom-header" :style="{ background: store.customColors.popup || 'transparent' }">
-              <span class="modal-custom-header-title">{{ (store.sectionContents as any).contact?.judul || "Informasi Kontak" }}</span>
+            <div
+              class="modal-custom-header"
+              :style="{ background: store.customColors.popup || 'transparent' }"
+            >
+              <span class="modal-custom-header-title">{{
+                (store.sectionContents as any).contact?.judul ||
+                "Informasi Kontak"
+              }}</span>
             </div>
             <div class="modal-body-inner">
               <div class="modal-contact-wrap">
-                <div class="modal-contact-avatar-wrap" v-if="isVisible('contact', 'fotoContact')">
-                  <img v-if="store.undangan.fotoContact" :src="store.undangan.fotoContact" alt="foto contact" class="modal-contact-avatar" />
+                <div
+                  class="modal-contact-avatar-wrap"
+                  v-if="isVisible('contact', 'fotoContact')"
+                >
+                  <img
+                    v-if="store.undangan.fotoContact"
+                    :src="store.undangan.fotoContact"
+                    alt="foto contact"
+                    class="modal-contact-avatar"
+                  />
                   <div v-else class="modal-contact-avatar-fallback">
-                    <svg width="40" height="40" fill="none" viewBox="0 0 24 24" stroke="white" stroke-width="1.5">
-                      <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 12 19.79 19.79 0 0 1 1.63 3.38 2 2 0 0 1 3.6 1.21h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 8.78a16 16 0 0 0 6 6l.92-.92a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 21.71 16.21l.21.71z" stroke-linecap="round" stroke-linejoin="round" />
+                    <svg
+                      width="40"
+                      height="40"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="white"
+                      stroke-width="1.5"
+                    >
+                      <path
+                        d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 12 19.79 19.79 0 0 1 1.63 3.38 2 2 0 0 1 3.6 1.21h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 8.78a16 16 0 0 0 6 6l.92-.92a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 21.71 16.21l.21.71z"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      />
                     </svg>
                   </div>
                 </div>
-                <div class="modal-contact-name" v-if="isVisible('contact', 'contactNama')">
-                  {{ (store.sectionContents as any).contact?.nama || store.undangan.nama1 || "Nama Kontak" }}
+                <div
+                  class="modal-contact-name"
+                  v-if="isVisible('contact', 'contactNama')"
+                >
+                  {{
+                    (store.sectionContents as any).contact?.nama ||
+                    store.undangan.nama1 ||
+                    "Nama Kontak"
+                  }}
                 </div>
-                <div class="modal-contact-role" v-if="isVisible('contact', 'contactLabel')">
-                  {{ (store.sectionContents as any).contact?.labelContact || "Panitia / Contact Person" }}
+                <div
+                  class="modal-contact-role"
+                  v-if="isVisible('contact', 'contactLabel')"
+                >
+                  {{
+                    (store.sectionContents as any).contact?.labelContact ||
+                    "Panitia / Contact Person"
+                  }}
                 </div>
                 <a
                   v-if="isVisible('contact', 'contactWa')"
-                  :href="(store.sectionContents as any).contact?.wa ? `https://wa.me/${((store.sectionContents as any).contact?.wa || '').replace(/\D/g, '')}` : '#'"
-                  target="_blank" rel="noopener noreferrer"
+                  :href="
+                    (store.sectionContents as any).contact?.wa
+                      ? `https://wa.me/${((store.sectionContents as any).contact?.wa || '').replace(/\D/g, '')}`
+                      : '#'
+                  "
+                  target="_blank"
+                  rel="noopener noreferrer"
                   class="modal-contact-btn"
-                  @click="playClickSound()"
-                  :style="{ background: store.customColors.tombol || 'transparent', borderColor: store.customColors.border || 'transparent' }"
+                  @click="PlayClickSound()"
+                  :style="{
+                    background: store.customColors.tombol || 'transparent',
+                    borderColor: store.customColors.border || 'transparent',
+                  }"
                 >
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z" />
-                    <path d="M12 0C5.373 0 0 5.373 0 12c0 2.122.553 4.113 1.522 5.842L.057 23.882l6.175-1.621A11.943 11.943 0 0 0 12 24c6.627 0 12-5.373 12-12S18.627 0 12 0zm0 21.894a9.881 9.881 0 0 1-5.031-1.378l-.361-.215-3.736.98.998-3.648-.235-.374A9.847 9.847 0 0 1 2.105 12C2.105 6.526 6.526 2.105 12 2.105c5.473 0 9.894 4.421 9.894 9.895 0 5.473-4.421 9.894-9.894 9.894z" />
+                  <svg
+                    width="20"
+                    height="20"
+                    viewBox="0 0 24 24"
+                    fill="currentColor"
+                  >
+                    <path
+                      d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"
+                    />
+                    <path
+                      d="M12 0C5.373 0 0 5.373 0 12c0 2.122.553 4.113 1.522 5.842L.057 23.882l6.175-1.621A11.943 11.943 0 0 0 12 24c6.627 0 12-5.373 12-12S18.627 0 12 0zm0 21.894a9.881 9.881 0 0 1-5.031-1.378l-.361-.215-3.736.98.998-3.648-.235-.374A9.847 9.847 0 0 1 2.105 12C2.105 6.526 6.526 2.105 12 2.105c5.473 0 9.894 4.421 9.894 9.895 0 5.473-4.421 9.894-9.894 9.894z"
+                    />
                   </svg>
-                  {{ (store.sectionContents as any).contact?.btnText || "Hubungi via WhatsApp" }}
+                  {{
+                    (store.sectionContents as any).contact?.btnText ||
+                    "Hubungi via WhatsApp"
+                  }}
                 </a>
               </div>
             </div>
@@ -1671,7 +2565,11 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
           v-if="store.sectionStates['penutup']?.active !== false"
         >
           <div class="salam-photo-wrap" v-if="salamMessage.image_url">
-            <img :src="salamMessage.image_url" alt="foto pasangan" class="salam-photo" />
+            <img
+              :src="salamMessage.image_url"
+              alt="foto pasangan"
+              class="salam-photo"
+            />
           </div>
           <h2 class="salam-judul">{{ salamMessage.judul }}</h2>
           <p class="salam-text">{{ salamMessage.message }}</p>
@@ -1679,11 +2577,28 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
           <p class="salam-hormat">{{ salamMessage.hormat }}</p>
           <p class="salam-signature">{{ salamMessage.signature }}</p>
 
-          <div v-if="store.musikAktif && store.undangan.musik && store.showMusikWatermark !== false" class="menu-music-section">
+          <div
+            v-if="
+              store.musikAktif &&
+              store.undangan.musik &&
+              store.showMusikWatermark !== false
+            "
+            class="menu-music-section"
+          >
             <p class="menu-section-label">Lagu Pernikahan</p>
             <div class="menu-music-item">
-              <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" style="flex-shrink:0;opacity:0.6">
-                <path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>
+              <svg
+                width="13"
+                height="13"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="2"
+                style="flex-shrink: 0; opacity: 0.6"
+              >
+                <path d="M9 18V5l12-2v13" />
+                <circle cx="6" cy="18" r="3" />
+                <circle cx="18" cy="16" r="3" />
               </svg>
               <span>{{ store.undangan.musik }}</span>
             </div>
@@ -1693,26 +2608,78 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
             <div class="menu-social-section">
               <p class="menu-section-label">Hubungi &amp; Ikuti Kami</p>
               <div class="menu-social-row">
-                <a :href="platformInfo.instagramUrl" target="_blank" rel="noopener noreferrer" class="menu-social-btn" @click="playClickSound()" @mouseenter="playHoverSound()">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <a
+                  :href="platformInfo.instagramUrl"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="menu-social-btn"
+                  @click="PlayClickSound()"
+                  @mouseenter="PlayHoverSound()"
+                >
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                  >
                     <rect x="2" y="2" width="20" height="20" rx="5" />
                     <circle cx="12" cy="12" r="4.2" />
-                    <circle cx="17.4" cy="6.6" r="1.1" fill="currentColor" stroke="none" />
+                    <circle
+                      cx="17.4"
+                      cy="6.6"
+                      r="1.1"
+                      fill="currentColor"
+                      stroke="none"
+                    />
                   </svg>
                   {{ platformInfo.instagram }}
                 </a>
-                <a :href="platformInfo.websiteUrl" target="_blank" rel="noopener noreferrer" class="menu-social-btn" @click="playClickSound()" @mouseenter="playHoverSound()">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <a
+                  :href="platformInfo.websiteUrl"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="menu-social-btn"
+                  @click="PlayClickSound()"
+                  @mouseenter="PlayHoverSound()"
+                >
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                  >
                     <circle cx="12" cy="12" r="10" />
                     <path d="M2 12h20" />
-                    <path d="M12 2c2.7 2.7 4.2 6.2 4.2 10s-1.5 7.3-4.2 10c-2.7-2.7-4.2-6.2-4.2-10S9.3 4.7 12 2z" />
+                    <path
+                      d="M12 2c2.7 2.7 4.2 6.2 4.2 10s-1.5 7.3-4.2 10c-2.7-2.7-4.2-6.2-4.2-10S9.3 4.7 12 2z"
+                    />
                   </svg>
                   {{ platformInfo.website }}
                 </a>
-                <a :href="`https://wa.me/${platformInfo.whatsapp}`" target="_blank" rel="noopener noreferrer" class="menu-social-btn menu-social-btn--full" @click="playClickSound()" @mouseenter="playHoverSound()">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/>
-                    <path d="M12 0C5.373 0 0 5.373 0 12c0 2.122.553 4.113 1.522 5.842L.057 23.882l6.175-1.621A11.943 11.943 0 0 0 12 24c6.627 0 12-5.373 12-12S18.627 0 12 0zm0 21.894a9.881 9.881 0 0 1-5.031-1.378l-.361-.215-3.736.98.998-3.648-.235-.374A9.847 9.847 0 0 1 2.105 12C2.105 6.526 6.526 2.105 12 2.105c5.473 0 9.894 4.421 9.894 9.895 0 5.473-4.421 9.894-9.894 9.894z"/>
+                <a
+                  :href="`https://wa.me/${platformInfo.whatsapp}`"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="menu-social-btn menu-social-btn--full"
+                  @click="PlayClickSound()"
+                  @mouseenter="PlayHoverSound()"
+                >
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="currentColor"
+                  >
+                    <path
+                      d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"
+                    />
+                    <path
+                      d="M12 0C5.373 0 0 5.373 0 12c0 2.122.553 4.113 1.522 5.842L.057 23.882l6.175-1.621A11.943 11.943 0 0 0 12 24c6.627 0 12-5.373 12-12S18.627 0 12 0zm0 21.894a9.881 9.881 0 0 1-5.031-1.378l-.361-.215-3.736.98.998-3.648-.235-.374A9.847 9.847 0 0 1 2.105 12C2.105 6.526 6.526 2.105 12 2.105c5.473 0 9.894 4.421 9.894 9.895 0 5.473-4.421 9.894-9.894 9.894z"
+                    />
                   </svg>
                   {{ platformInfo.phoneDisplay }}
                 </a>
@@ -1721,7 +2688,11 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
             <div class="menu-brand-footer">
               <span class="menu-brand-text">Dibuat dengan</span>
               <div class="menu-brand-logo-row">
-                <img src="/playmoment/logo-teal.png" alt="PlayMoment" class="menu-brand-logo" />
+                <img
+                  src="/Playmoment/logo-teal.png"
+                  alt="PlayMoment"
+                  class="menu-brand-logo"
+                />
                 <span class="menu-brand-name">PlayMoment</span>
               </div>
             </div>
@@ -1738,18 +2709,31 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
           :style="
             store.undangan.fotoCouple && isVisible('opening', 'fotoCouple')
               ? { backgroundImage: `url(${store.undangan.fotoCouple})` }
-              : { background: 'linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%)' }
+              : {
+                  background:
+                    'linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%)',
+                }
           "
         ></div>
 
-        <div v-if="(store.sectionContents as any).opening?.showOverlay !== false" class="cover-overlay"></div>
+        <div
+          v-if="(store.sectionContents as any).opening?.showOverlay !== false"
+          class="cover-overlay"
+        ></div>
 
         <div class="cover-content">
           <div class="cover-title-area">
             <div class="cover-badge">Wedding Invitation</div>
-            <div class="cover-judul" v-if="isVisible('opening', 'judul')">{{ openingData.judul }}</div>
-            <div class="cover-line"><span></span><span class="cover-diamond">◆</span><span></span></div>
-            <div class="cover-nama-mempelai" v-if="isVisible('opening', 'namaMempelai')">
+            <div class="cover-judul" v-if="isVisible('opening', 'judul')">
+              {{ openingData.judul }}
+            </div>
+            <div class="cover-line">
+              <span></span><span class="cover-diamond">◆</span><span></span>
+            </div>
+            <div
+              class="cover-nama-mempelai"
+              v-if="isVisible('opening', 'namaMempelai')"
+            >
               {{
                 (store.sectionContents as any).opening?.namaMempelai ||
                 (profiles[0]?.namaLengkap && profiles[1]?.namaLengkap
@@ -1767,8 +2751,11 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
           <button
             v-if="isVisible('opening', 'openingBtnText')"
             @click="openInvitation"
-            class="btn-3d btn-play"
-            :style="{ background: store.customColors.tombol || 'transparent', borderColor: store.customColors.border || 'transparent' }"
+            class="btn-3d btn-Play"
+            :style="{
+              background: store.customColors.tombol || 'transparent',
+              borderColor: store.customColors.border || 'transparent',
+            }"
           >
             {{ openingData.btnText }}
           </button>
@@ -1777,13 +2764,28 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
         <Transition name="initial-loading-fade">
           <div v-if="showInitialLoading" class="cover-pixel-loading">
             <div class="gt-heart-wrap">
-              <svg class="gt-heart-svg" viewBox="30 -5 200 56" xmlns="http://www.w3.org/2000/svg">
-                <filter id="blur2"><feGaussianBlur stdDeviation="1.6"></feGaussianBlur></filter>
+              <svg
+                class="gt-heart-svg"
+                viewBox="30 -5 200 56"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <filter id="blur2">
+                  <feGaussianBlur stdDeviation="1.6"></feGaussianBlur>
+                </filter>
                 <g transform="translate(29.1 -127.42)">
-                  <path pathLength="1" d="M-28.73 167.2c26.43 9.21 68.46-9.46 85.45-12.03 18.45-2.78 32.82 4.86 28.75 9.83-3.82 4.66-25.77-21.18-14.81-31.5 9.54-8.98 17.64 10.64 16.42 17.06-1.51-6.2 2.95-26.6 14.74-22.11 11.7 4.46-4.33 49.03-15.44 44.08-6.97-3.1 15.44-16.26 26.1-16 23.03.56 55.6 27.51 126.63 3.36" class="gt-heart-line"></path>
+                  <path
+                    pathLength="1"
+                    d="M-28.73 167.2c26.43 9.21 68.46-9.46 85.45-12.03 18.45-2.78 32.82 4.86 28.75 9.83-3.82 4.66-25.77-21.18-14.81-31.5 9.54-8.98 17.64 10.64 16.42 17.06-1.51-6.2 2.95-26.6 14.74-22.11 11.7 4.46-4.33 49.03-15.44 44.08-6.97-3.1 15.44-16.26 26.1-16 23.03.56 55.6 27.51 126.63 3.36"
+                    class="gt-heart-line"
+                  ></path>
                 </g>
                 <g transform="translate(29.1 -127.42)">
-                  <path pathLength="1" d="M-28.73 167.2c26.43 9.21 68.46-9.46 85.45-12.03 18.45-2.78 32.82 4.86 28.75 9.83-3.82 4.66-25.77-21.18-14.81-31.5 9.54-8.98 17.64 10.64 16.42 17.06-1.51-6.2 2.95-26.6 14.74-22.11 11.7 4.46-4.33 49.03-15.44 44.08-6.97-3.1 15.44-16.26 26.1-16 23.03.56 55.6 27.51 126.63 3.36" class="gt-heart-point" filter="url(#blur2)"></path>
+                  <path
+                    pathLength="1"
+                    d="M-28.73 167.2c26.43 9.21 68.46-9.46 85.45-12.03 18.45-2.78 32.82 4.86 28.75 9.83-3.82 4.66-25.77-21.18-14.81-31.5 9.54-8.98 17.64 10.64 16.42 17.06-1.51-6.2 2.95-26.6 14.74-22.11 11.7 4.46-4.33 49.03-15.44 44.08-6.97-3.1 15.44-16.26 26.1-16 23.03.56 55.6 27.51 126.63 3.36"
+                    class="gt-heart-point"
+                    filter="url(#blur2)"
+                  ></path>
                 </g>
               </svg>
             </div>
@@ -1793,13 +2795,28 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
         <Transition name="game-flash">
           <div v-if="isTransitioning" class="game-transition">
             <div class="gt-heart-wrap">
-              <svg class="gt-heart-svg" viewBox="30 -5 200 56" xmlns="http://www.w3.org/2000/svg">
-                <filter id="blur"><feGaussianBlur stdDeviation="1.6"></feGaussianBlur></filter>
+              <svg
+                class="gt-heart-svg"
+                viewBox="30 -5 200 56"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <filter id="blur">
+                  <feGaussianBlur stdDeviation="1.6"></feGaussianBlur>
+                </filter>
                 <g transform="translate(29.1 -127.42)">
-                  <path pathLength="1" d="M-28.73 167.2c26.43 9.21 68.46-9.46 85.45-12.03 18.45-2.78 32.82 4.86 28.75 9.83-3.82 4.66-25.77-21.18-14.81-31.5 9.54-8.98 17.64 10.64 16.42 17.06-1.51-6.2 2.95-26.6 14.74-22.11 11.7 4.46-4.33 49.03-15.44 44.08-6.97-3.1 15.44-16.26 26.1-16 23.03.56 55.6 27.51 126.63 3.36" class="gt-heart-line"></path>
+                  <path
+                    pathLength="1"
+                    d="M-28.73 167.2c26.43 9.21 68.46-9.46 85.45-12.03 18.45-2.78 32.82 4.86 28.75 9.83-3.82 4.66-25.77-21.18-14.81-31.5 9.54-8.98 17.64 10.64 16.42 17.06-1.51-6.2 2.95-26.6 14.74-22.11 11.7 4.46-4.33 49.03-15.44 44.08-6.97-3.1 15.44-16.26 26.1-16 23.03.56 55.6 27.51 126.63 3.36"
+                    class="gt-heart-line"
+                  ></path>
                 </g>
                 <g transform="translate(29.1 -127.42)">
-                  <path pathLength="1" d="M-28.73 167.2c26.43 9.21 68.46-9.46 85.45-12.03 18.45-2.78 32.82 4.86 28.75 9.83-3.82 4.66-25.77-21.18-14.81-31.5 9.54-8.98 17.64 10.64 16.42 17.06-1.51-6.2 2.95-26.6 14.74-22.11 11.7 4.46-4.33 49.03-15.44 44.08-6.97-3.1 15.44-16.26 26.1-16 23.03.56 55.6 27.51 126.63 3.36" class="gt-heart-point" filter="url(#blur)"></path>
+                  <path
+                    pathLength="1"
+                    d="M-28.73 167.2c26.43 9.21 68.46-9.46 85.45-12.03 18.45-2.78 32.82 4.86 28.75 9.83-3.82 4.66-25.77-21.18-14.81-31.5 9.54-8.98 17.64 10.64 16.42 17.06-1.51-6.2 2.95-26.6 14.74-22.11 11.7 4.46-4.33 49.03-15.44 44.08-6.97-3.1 15.44-16.26 26.1-16 23.03.56 55.6 27.51 126.63 3.36"
+                    class="gt-heart-point"
+                    filter="url(#blur)"
+                  ></path>
                 </g>
               </svg>
             </div>
@@ -2125,14 +3142,14 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
   opacity: 0;
 }
 
-/* ── Btn play override ── */
-.btn-play {
+/* ── Btn Play override ── */
+.btn-Play {
   letter-spacing: 1px;
   /* Gradient pseudo-3D — lighten top, darken bottom via overlay */
   position: relative;
   overflow: hidden;
 }
-.btn-play::before {
+.btn-Play::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -4020,7 +5037,7 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
   word-break: break-word;
   border: 2px solid var(--c-border, #1a2e45);
 }
-/* Ekor bubble menunjuk ke KIRI — ke arah avatar, ala tooltip Efek Cahaya */
+/* Ekor bubble menunjuk ke KIRI — ke arah avatar, ala tooltip Efek CaPlaya */
 .ucapan-bubble::after {
   content: "";
   position: absolute;
@@ -4732,19 +5749,42 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
 
 /* ══ SEMENTARA: bg beda-beda tiap section buat ngecek ukuran/tinggi halaman ══
    Hapus/ganti blok ini kalau desain background per-section yang asli udah siap. */
-#sec-quotes { background: #fde68a; }
-#sec-mempelai { background: #bfdbfe; }
-#sec-acara { background: #fbcfe8; }
-#sec-maps { background: #bbf7d0; }
-#sec-rundown { background: #fed7aa; }
-#sec-galeri { background: #ddd6fe; }
-#sec-dresscode { background: #a5f3fc; }
-#sec-lovestory { background: #fecaca; }
-#sec-gift { background: #d9f99d; }
-#sec-rsvp { background: #fde68a; }
-#sec-contact { background: #bfdbfe; }
-#sec-penutup { background: #fbcfe8; }
-
+#sec-quotes {
+  background: #fde68a;
+}
+#sec-mempelai {
+  background: #bfdbfe;
+}
+#sec-acara {
+  background: #fbcfe8;
+}
+#sec-maps {
+  background: #bbf7d0;
+}
+#sec-rundown {
+  background: #fed7aa;
+}
+#sec-galeri {
+  background: #ddd6fe;
+}
+#sec-dresscode {
+  background: #a5f3fc;
+}
+#sec-lovestory {
+  background: #fecaca;
+}
+#sec-gift {
+  background: #d9f99d;
+}
+#sec-rsvp {
+  background: #fde68a;
+}
+#sec-contact {
+  background: #bfdbfe;
+}
+#sec-penutup {
+  background: #fbcfe8;
+}
 
 /* ══ SECTION PENUTUP / SALAM ══ */
 .inv-section--salam {
@@ -4788,7 +5828,6 @@ function isVisible(sectionKey: string, fieldKey: string): boolean {
   color: var(--c-tombol, #7c3aed);
   margin-top: 4px;
 }
-
 
 /* == MENU: dropdown list simpel, bukan modal kartu besar ==
    Backdrop cuma buat nangkep klik di luar (invisible, biar bisa nutup menu),

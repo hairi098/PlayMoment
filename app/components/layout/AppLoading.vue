@@ -3,7 +3,7 @@
     <div v-if="show" class="app-loading-overlay">
       <div class="app-loading-box">
         <img
-          src="/playmoment/logo-teal.png"
+          src="/Playmoment/logo-teal.png"
           alt="PlayMoment"
           class="app-loading-logo"
           :class="{ 'app-loading-logo--pulse': true }"
@@ -53,8 +53,15 @@ defineProps({
 }
 
 @keyframes pm-pulse {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50%       { opacity: 0.65; transform: scale(0.96); }
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.65;
+    transform: scale(0.96);
+  }
 }
 
 .app-loading-bar-wrap {
@@ -74,8 +81,12 @@ defineProps({
 }
 
 @keyframes pm-slide {
-  0%   { transform: translateX(-100%); }
-  100% { transform: translateX(350%); }
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(350%);
+  }
 }
 
 .app-loading-text {

@@ -1,5 +1,10 @@
 <template>
-  <NuxtLink v-if="show" to="/paket" class="credit-badge" title="Credit untuk membuat undangan">
+  <NuxtLink
+    v-if="show"
+    to="/paket"
+    class="credit-badge"
+    title="Credit untuk membuat undangan"
+  >
     <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
       <circle cx="12" cy="12" r="11" fill="#fbbf24" />
       <circle cx="12" cy="12" r="8.5" fill="#f59e0b" />
@@ -39,11 +44,23 @@ const credits = computed(() => {
   flex-shrink: 0;
   transition: border-color 0.2s;
 }
-.credit-badge:hover { border-color: #f59e0b; }
-.credit-num { font-size: 15px; font-weight: 800; }
-.credit-lbl { font-size: 14px; color: #4b5563; }
+.credit-badge:hover {
+  border-color: #f59e0b;
+}
+.credit-num {
+  font-size: 15px;
+  font-weight: 800;
+}
+.credit-lbl {
+  font-size: 14px;
+  color: #4b5563;
+}
 @media (max-width: 480px) {
-  .credit-lbl { display: none; }
-  .credit-badge { padding-right: 12px; }
+  .credit-lbl {
+    display: none;
+  }
+  .credit-badge {
+    padding-right: 12px;
+  }
 }
 </style>

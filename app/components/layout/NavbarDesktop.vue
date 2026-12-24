@@ -2,9 +2,14 @@
   <nav class="navbar-desktop">
     <div class="nav-inner">
       <NuxtLink to="/" class="nav-logo">
-        <img src="/playmoment/logo-teal.png" alt="PlayMoment Logo" class="logo-img" />
+        <img
+          src="/Playmoment/logo-teal.png"
+          alt="PlayMoment Logo"
+          class="logo-img"
+        />
         <span class="logo-text">
-          <span class="logo-dark">Play</span><span class="logo-accent">Moment</span>
+          <span class="logo-dark">Play</span
+          ><span class="logo-accent">Moment</span>
         </span>
       </NuxtLink>
 

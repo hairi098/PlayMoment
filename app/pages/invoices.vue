@@ -1,35 +1,141 @@
 <template>
   <div class="pg">
-<!-- ===== SIDEBAR (desktop only) ===== -->
+    <!-- ===== SIDEBAR (desktop only) ===== -->
     <div class="pg-body">
-        <!-- ===== TOOLBAR ===== -->
-        <div class="toolbar">
-          <div class="toolbar-row">
-            <div class="search-wrap">
-              <svg
-                class="search-icon"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                width="15"
-                height="15"
-              >
-                <circle cx="11" cy="11" r="8" />
-                <line x1="21" y1="21" x2="16.65" y2="16.65" />
-              </svg>
-              <input
-                type="text"
-                class="search-input"
-                v-model="searchQuery"
-                placeholder="Cari nomor atau nama paket..."
-              />
+      <!-- ===== TOOLBAR ===== -->
+      <div class="toolbar">
+        <div class="toolbar-row">
+          <div class="search-wrap">
+            <svg
+              class="search-icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              width="15"
+              height="15"
+            >
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
+            <input
+              type="text"
+              class="search-input"
+              v-model="searchQuery"
+              placeholder="Cari nomor atau nama paket..."
+            />
+          </div>
+          <div class="filter-wrap">
+            <svg
+              class="filter-icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              width="14"
+              height="14"
+            >
+              <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
+            </svg>
+            <select class="filter-select" v-model="filterStatus">
+              <option value="semua">Semua</option>
+              <option value="lunas">Lunas</option>
+              <option value="pending">Pending</option>
+              <option value="gagal">Gagal</option>
+            </select>
+          </div>
+        </div>
+        <p class="toolbar-count" v-if="filteredInvoices.length > 0">
+          Menampilkan <strong>{{ filteredInvoices.length }}</strong> invoice
+        </p>
+      </div>
+
+      <!-- ===== RINGKASAN ===== -->
+      <div v-if="invoices.length" class="summary-strip">
+        <div v-for="(st, i) in summaryStats" :key="i" class="summary-item">
+          <span class="summary-num">{{ st.value }}</span>
+          <span class="summary-label">{{ st.label }}</span>
+        </div>
+      </div>
+
+      <!-- ===== EMPTY STATE ===== -->
+      <div v-if="filteredInvoices.length === 0" class="empty-state">
+        <div class="empty-icon">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="#0d9488"
+            stroke-width="1.6"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            width="34"
+            height="34"
+          >
+            <path
+              d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"
+            />
+            <polyline points="14 2 14 8 20 8" />
+            <line x1="16" y1="13" x2="8" y2="13" />
+            <line x1="16" y1="17" x2="8" y2="17" />
+          </svg>
+        </div>
+        <p class="empty-title">
+          {{
+            invoices.length ? "Invoice tidak ditemukan" : "Belum ada invoice"
+          }}
+        </p>
+        <p class="empty-sub">
+          {{
+            invoices.length
+              ? "Coba ubah kata kunci atau filter status."
+              : "Riwayat pembayaran Anda akan muncul di sini."
+          }}
+        </p>
+      </div>
+
+      <!-- ===== DAFTAR INVOICE ===== -->
+      <div v-else class="invoice-list">
+        <article
+          v-for="inv in filteredInvoices"
+          :key="inv.id"
+          class="invoice-card"
+          @click="goToDetail(inv)"
+        >
+          <div class="invoice-top">
+            <div class="invoice-title-wrap">
+              <p class="invoice-id">{{ inv.id }}</p>
+              <p class="invoice-paket-name">Paket {{ inv.paket }}</p>
             </div>
-            <div class="filter-wrap">
+            <span class="invoice-status" :class="'status-' + inv.status">
+              <span class="status-dot"></span>
+              {{ statusLabel(inv.status) }}
+            </span>
+          </div>
+
+          <p class="invoice-amount">Rp {{ formatRupiah(inv.amount) }}</p>
+
+          <dl class="invoice-info">
+            <div>
+              <dt>Tanggal</dt>
+              <dd>{{ formatTanggal(inv.tanggal) }}</dd>
+            </div>
+            <div>
+              <dt>Metode bayar</dt>
+              <dd>{{ (inv.metode || "-").toString().toUpperCase() }}</dd>
+            </div>
+          </dl>
+
+          <div class="invoice-card-footer" @click.stop>
+            <button
+              type="button"
+              class="btn-action"
+              @click.stop="goToDetail(inv)"
+            >
               <svg
-                class="filter-icon"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
@@ -39,109 +145,62 @@
                 width="14"
                 height="14"
               >
-                <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                <circle cx="12" cy="12" r="3" />
               </svg>
-              <select class="filter-select" v-model="filterStatus">
-                <option value="semua">Semua</option>
-                <option value="lunas">Lunas</option>
-                <option value="pending">Pending</option>
-                <option value="gagal">Gagal</option>
-              </select>
-            </div>
-          </div>
-          <p class="toolbar-count" v-if="filteredInvoices.length > 0">
-            Menampilkan <strong>{{ filteredInvoices.length }}</strong> invoice
-          </p>
-        </div>
-
-        <!-- ===== RINGKASAN ===== -->
-        <div v-if="invoices.length" class="summary-strip">
-          <div v-for="(st, i) in summaryStats" :key="i" class="summary-item">
-            <span class="summary-num">{{ st.value }}</span>
-            <span class="summary-label">{{ st.label }}</span>
-          </div>
-        </div>
-
-        <!-- ===== EMPTY STATE ===== -->
-        <div v-if="filteredInvoices.length === 0" class="empty-state">
-          <div class="empty-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="#0d9488" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" width="34" height="34">
-              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-              <polyline points="14 2 14 8 20 8" />
-              <line x1="16" y1="13" x2="8" y2="13" />
-              <line x1="16" y1="17" x2="8" y2="17" />
-            </svg>
-          </div>
-          <p class="empty-title">{{ invoices.length ? "Invoice tidak ditemukan" : "Belum ada invoice" }}</p>
-          <p class="empty-sub">{{ invoices.length ? "Coba ubah kata kunci atau filter status." : "Riwayat pembayaran Anda akan muncul di sini." }}</p>
-        </div>
-
-        <!-- ===== DAFTAR INVOICE ===== -->
-        <div v-else class="invoice-list">
-          <article
-            v-for="inv in filteredInvoices"
-            :key="inv.id"
-            class="invoice-card"
-            @click="goToDetail(inv)"
-          >
-            <div class="invoice-top">
-              <div class="invoice-title-wrap">
-                <p class="invoice-id">{{ inv.id }}</p>
-                <p class="invoice-paket-name">Paket {{ inv.paket }}</p>
-              </div>
-              <span class="invoice-status" :class="'status-' + inv.status">
-                <span class="status-dot"></span>
-                {{ statusLabel(inv.status) }}
-              </span>
-            </div>
-
-            <p class="invoice-amount">Rp {{ formatRupiah(inv.amount) }}</p>
-
-            <dl class="invoice-info">
-              <div>
-                <dt>Tanggal</dt>
-                <dd>{{ formatTanggal(inv.tanggal) }}</dd>
-              </div>
-              <div>
-                <dt>Metode bayar</dt>
-                <dd>{{ (inv.metode || "-").toString().toUpperCase() }}</dd>
-              </div>
-            </dl>
-
-            <div class="invoice-card-footer" @click.stop>
-              <button type="button" class="btn-action" @click.stop="goToDetail(inv)">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14">
-                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                  <circle cx="12" cy="12" r="3" />
-                </svg>
-                Detail
-              </button>
-              <button
-                v-if="inv.status === 'lunas'"
-                type="button"
-                class="btn-action"
-                :disabled="downloadingId === inv.id"
-                @click.stop="handleUnduh(inv)"
+              Detail
+            </button>
+            <button
+              v-if="inv.status === 'lunas'"
+              type="button"
+              class="btn-action"
+              :disabled="downloadingId === inv.id"
+              @click.stop="handleUnduh(inv)"
+            >
+              <svg
+                v-if="downloadingId !== inv.id"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                width="14"
+                height="14"
               >
-                <svg v-if="downloadingId !== inv.id" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14">
-                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                  <polyline points="7 10 12 15 17 10" />
-                  <line x1="12" y1="15" x2="12" y2="3" />
-                </svg>
-                <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14" class="spin">
-                  <path d="M21 12a9 9 0 1 1-6.219-8.56" />
-                </svg>
-                {{ downloadingId === inv.id ? "Menyiapkan..." : "Unduh PDF" }}
-              </button>
-              <button v-if="inv.status === 'pending'" type="button" class="btn-action btn-action-primary" @click.stop="handleBayar(inv)">
-                Bayar sekarang
-              </button>
-            </div>
-          </article>
-        </div>
-      
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" y1="15" x2="12" y2="3" />
+              </svg>
+              <svg
+                v-else
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                width="14"
+                height="14"
+                class="spin"
+              >
+                <path d="M21 12a9 9 0 1 1-6.219-8.56" />
+              </svg>
+              {{ downloadingId === inv.id ? "Menyiapkan..." : "Unduh PDF" }}
+            </button>
+            <button
+              v-if="inv.status === 'pending'"
+              type="button"
+              class="btn-action btn-action-primary"
+              @click.stop="handleBayar(inv)"
+            >
+              Bayar sekarang
+            </button>
+          </div>
+        </article>
+      </div>
     </div>
-<!-- ===== TOAST NOTIF ===== -->
+    <!-- ===== TOAST NOTIF ===== -->
     <Transition name="toast">
       <div v-if="toastMsg" class="toast" :class="'toast-' + toastType">
         <svg
@@ -179,7 +238,11 @@
 </template>
 
 <script setup>
-definePageMeta({ layout: "customer", title: "Invoice", subtitle: "Kelola invoice dan riwayat transaksi" });
+definePageMeta({
+  layout: "customer",
+  title: "Invoice",
+  subtitle: "Kelola invoice dan riwayat transaksi",
+});
 import { ref, computed } from "vue";
 import { useCustomerIdentity } from "~/composables/useCustomerIdentity";
 import { useAccountStore } from "~/stores/useAccountStore";
@@ -211,7 +274,12 @@ const { user, logoutAndRedirect } = useCustomerIdentity();
 
 function getInitials(name) {
   if (!name) return "?";
-  return String(name).trim().split(/\s+/).slice(0, 2).map(w => w[0].toUpperCase()).join("");
+  return String(name)
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((w) => w[0].toUpperCase())
+    .join("");
 }
 
 // ===== SEARCH & FILTER =====
@@ -395,7 +463,7 @@ const generateInvoiceHtml = (inv) => {
     .brand-logo{height:30px;width:auto}
     .brand-name{font-size:20px;font-weight:900;letter-spacing:-0.4px;color:#1a2e45}
     .brand-name span{color:#0d9488}
-    .brand-play{color:#0f172a}
+    .brand-Play{color:#0f172a}
     .brand-moment{color:#0f172a}
     /* Meta */
     .receipt-meta{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
@@ -443,7 +511,7 @@ const generateInvoiceHtml = (inv) => {
     <div class="trx-body">
       <div class="receipt-card">
         <div class="receipt-brand">
-          <img src="${origin}/playmoment/logo-teal.png" alt="" class="brand-logo"/><span class="brand-name">Play<span>Moment</span></span>
+          <img src="${origin}/Playmoment/logo-teal.png" alt="" class="brand-logo"/><span class="brand-name">Play<span>Moment</span></span>
         </div>
         <div class="receipt-meta">
           <span class="meta-date">${tglFormatted}</span>
@@ -507,7 +575,11 @@ const formatTanggal = (v) => {
   if (!v) return "-";
   const d = new Date(v);
   if (Number.isNaN(d.getTime())) return String(v);
-  return d.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
+  return d.toLocaleDateString("id-ID", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
 };
 
 // ===== FORMAT RUPIAH =====
@@ -549,11 +621,23 @@ const invoices = computed(() => {
 // ===== RINGKASAN =====
 const summaryStats = computed(() => [
   { label: "Total invoice", value: invoices.value.length },
-  { label: "Lunas", value: invoices.value.filter((i) => i.status === "lunas").length },
-  { label: "Menunggu bayar", value: invoices.value.filter((i) => i.status === "pending").length },
+  {
+    label: "Lunas",
+    value: invoices.value.filter((i) => i.status === "lunas").length,
+  },
+  {
+    label: "Menunggu bayar",
+    value: invoices.value.filter((i) => i.status === "pending").length,
+  },
   {
     label: "Total dibayar",
-    value: "Rp " + formatRupiah(invoices.value.filter((i) => i.status === "lunas").reduce((a, b) => a + (b.amount || 0), 0)),
+    value:
+      "Rp " +
+      formatRupiah(
+        invoices.value
+          .filter((i) => i.status === "lunas")
+          .reduce((a, b) => a + (b.amount || 0), 0),
+      ),
   },
 ]);
 
@@ -575,93 +659,323 @@ const filteredInvoices = computed(() => {
 /* ===========================
    TOOLBAR
 =========================== */
-.toolbar { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
-.toolbar-row { display: flex; align-items: center; gap: 10px; }
-.search-wrap { flex: 1; position: relative; display: flex; align-items: center; }
-.search-icon { position: absolute; left: 12px; color: var(--pm-muted); pointer-events: none; }
+.toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.toolbar-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.search-wrap {
+  flex: 1;
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.search-icon {
+  position: absolute;
+  left: 12px;
+  color: var(--pm-muted);
+  pointer-events: none;
+}
 .search-input {
-  width: 100%; padding: 10px 14px 10px 36px; background: var(--pm-surface); border: 1px solid var(--pm-line);
-  border-radius: 10px; font-size: 13.5px; color: var(--pm-ink); font-family: inherit; outline: none;
-  transition: border-color 0.15s, box-shadow 0.15s;
+  width: 100%;
+  padding: 10px 14px 10px 36px;
+  background: var(--pm-surface);
+  border: 1px solid var(--pm-line);
+  border-radius: 10px;
+  font-size: 13.5px;
+  color: var(--pm-ink);
+  font-family: inherit;
+  outline: none;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
 }
-.search-input:focus { border-color: var(--pm-primary); box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.12); }
-.search-input::placeholder { color: #94a3b8; }
-.filter-wrap { position: relative; display: flex; align-items: center; flex-shrink: 0; }
-.filter-icon { position: absolute; left: 11px; color: var(--pm-muted); pointer-events: none; }
+.search-input:focus {
+  border-color: var(--pm-primary);
+  box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.12);
+}
+.search-input::placeholder {
+  color: #94a3b8;
+}
+.filter-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+.filter-icon {
+  position: absolute;
+  left: 11px;
+  color: var(--pm-muted);
+  pointer-events: none;
+}
 .filter-select {
-  background: var(--pm-surface); border: 1px solid var(--pm-line); border-radius: 10px; padding: 10px 12px 10px 32px;
-  font-size: 13.5px; font-weight: 600; color: var(--pm-ink-soft); outline: none; font-family: inherit; cursor: pointer;
+  background: var(--pm-surface);
+  border: 1px solid var(--pm-line);
+  border-radius: 10px;
+  padding: 10px 12px 10px 32px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--pm-ink-soft);
+  outline: none;
+  font-family: inherit;
+  cursor: pointer;
 }
-.filter-select:focus { border-color: var(--pm-primary); }
-.toolbar-count { margin: 0; font-size: 12.5px; color: var(--pm-muted); }
-.toolbar-count strong { color: var(--pm-ink); }
+.filter-select:focus {
+  border-color: var(--pm-primary);
+}
+.toolbar-count {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--pm-muted);
+}
+.toolbar-count strong {
+  color: var(--pm-ink);
+}
 
 /* ===========================
    RINGKASAN
 =========================== */
-.summary-strip { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 16px; }
-.summary-item {
-  background: var(--pm-surface); border: 1px solid var(--pm-line); border-radius: var(--pm-radius);
-  box-shadow: var(--pm-shadow); padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; min-width: 0;
+.summary-strip {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+  margin-bottom: 16px;
 }
-.summary-num { font-size: 20px; font-weight: 900; color: var(--pm-ink); line-height: 1.2; overflow-wrap: anywhere; }
-.summary-label { font-size: 12px; font-weight: 600; color: var(--pm-muted); }
+.summary-item {
+  background: var(--pm-surface);
+  border: 1px solid var(--pm-line);
+  border-radius: var(--pm-radius);
+  box-shadow: var(--pm-shadow);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.summary-num {
+  font-size: 20px;
+  font-weight: 900;
+  color: var(--pm-ink);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.summary-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--pm-muted);
+}
 
 /* ===========================
    EMPTY STATE
 =========================== */
 .empty-state {
-  display: flex; flex-direction: column; align-items: center; padding: 56px 24px; gap: 8px;
-  background: var(--pm-surface); border: 1px dashed #cbd5e1; border-radius: var(--pm-radius);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 56px 24px;
+  gap: 8px;
+  background: var(--pm-surface);
+  border: 1px dashed #cbd5e1;
+  border-radius: var(--pm-radius);
 }
-.empty-icon { width: 68px; height: 68px; border-radius: 18px; background: var(--pm-primary-soft); display: grid; place-items: center; margin-bottom: 4px; }
-.empty-title { margin: 0; font-size: 16px; font-weight: 800; color: var(--pm-ink); }
-.empty-sub { margin: 0; font-size: 13.5px; color: var(--pm-muted); text-align: center; }
+.empty-icon {
+  width: 68px;
+  height: 68px;
+  border-radius: 18px;
+  background: var(--pm-primary-soft);
+  display: grid;
+  place-items: center;
+  margin-bottom: 4px;
+}
+.empty-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--pm-ink);
+}
+.empty-sub {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--pm-muted);
+  text-align: center;
+}
 
 /* ===========================
    DAFTAR INVOICE
 =========================== */
-.invoice-list { display: flex; flex-direction: column; gap: 12px; }
-.invoice-card {
-  background: var(--pm-surface); border: 1px solid var(--pm-line); border-radius: var(--pm-radius);
-  box-shadow: var(--pm-shadow); padding: 16px; display: flex; flex-direction: column; gap: 12px;
-  cursor: pointer; transition: border-color 0.15s, box-shadow 0.15s;
+.invoice-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
-.invoice-card:hover { border-color: #cbd5e1; box-shadow: 0 2px 4px rgba(15, 23, 42, 0.05), 0 8px 24px rgba(15, 23, 42, 0.07); }
-.invoice-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
-.invoice-title-wrap { min-width: 0; }
-.invoice-id { margin: 0; font-size: 13px; font-weight: 800; color: var(--pm-ink); font-family: ui-monospace, "SFMono-Regular", Menlo, monospace; letter-spacing: 0.3px; overflow-wrap: anywhere; }
-.invoice-paket-name { margin: 3px 0 0; font-size: 13px; color: var(--pm-muted); }
-.invoice-amount { margin: 0; font-size: 24px; font-weight: 900; color: var(--pm-ink); letter-spacing: -0.3px; }
+.invoice-card {
+  background: var(--pm-surface);
+  border: 1px solid var(--pm-line);
+  border-radius: var(--pm-radius);
+  box-shadow: var(--pm-shadow);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+.invoice-card:hover {
+  border-color: #cbd5e1;
+  box-shadow:
+    0 2px 4px rgba(15, 23, 42, 0.05),
+    0 8px 24px rgba(15, 23, 42, 0.07);
+}
+.invoice-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.invoice-title-wrap {
+  min-width: 0;
+}
+.invoice-id {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--pm-ink);
+  font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  letter-spacing: 0.3px;
+  overflow-wrap: anywhere;
+}
+.invoice-paket-name {
+  margin: 3px 0 0;
+  font-size: 13px;
+  color: var(--pm-muted);
+}
+.invoice-amount {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 900;
+  color: var(--pm-ink);
+  letter-spacing: -0.3px;
+}
 
-.invoice-status { display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px; border-radius: 999px; font-size: 11.5px; font-weight: 700; white-space: nowrap; flex-shrink: 0; }
-.status-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-.status-lunas { background: #dcfce7; color: #166534; }
-.status-pending { background: #fef3c7; color: #92400e; }
-.status-gagal { background: #fee2e2; color: #991b1b; }
+.invoice-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.status-lunas {
+  background: #dcfce7;
+  color: #166534;
+}
+.status-pending {
+  background: #fef3c7;
+  color: #92400e;
+}
+.status-gagal {
+  background: #fee2e2;
+  color: #991b1b;
+}
 
 .invoice-info {
-  display: grid; grid-template-columns: 1fr 1fr; margin: 0; background: var(--pm-bg);
-  border: 1px solid var(--pm-line-soft); border-radius: 10px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: 0;
+  background: var(--pm-bg);
+  border: 1px solid var(--pm-line-soft);
+  border-radius: 10px;
 }
-.invoice-info > div { padding: 10px 12px; min-width: 0; }
-.invoice-info > div + div { border-left: 1px solid var(--pm-line); }
-.invoice-info dt { margin: 0 0 2px; font-size: 11px; font-weight: 600; color: var(--pm-muted); }
-.invoice-info dd { margin: 0; font-size: 13px; font-weight: 700; color: var(--pm-ink); overflow-wrap: anywhere; }
+.invoice-info > div {
+  padding: 10px 12px;
+  min-width: 0;
+}
+.invoice-info > div + div {
+  border-left: 1px solid var(--pm-line);
+}
+.invoice-info dt {
+  margin: 0 0 2px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--pm-muted);
+}
+.invoice-info dd {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--pm-ink);
+  overflow-wrap: anywhere;
+}
 
-.invoice-card-footer { display: flex; gap: 8px; padding-top: 12px; border-top: 1px solid var(--pm-line-soft); }
+.invoice-card-footer {
+  display: flex;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--pm-line-soft);
+}
 .btn-action {
-  flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 9px 10px;
-  border-radius: 9px; border: 1px solid var(--pm-line); background: var(--pm-surface); color: var(--pm-ink-soft);
-  font-size: 13px; font-weight: 700; font-family: inherit; cursor: pointer; transition: background 0.15s, color 0.15s;
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--pm-line);
+  background: var(--pm-surface);
+  color: var(--pm-ink-soft);
+  font-size: 13px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    color 0.15s;
 }
-.btn-action:hover:not(:disabled) { background: var(--pm-bg); color: var(--pm-ink); }
-.btn-action:disabled { opacity: 0.6; cursor: wait; }
-.btn-action-primary { background: var(--pm-primary); border-color: var(--pm-primary); color: #fff; }
-.btn-action-primary:hover:not(:disabled) { background: var(--pm-primary-dark); color: #fff; }
+.btn-action:hover:not(:disabled) {
+  background: var(--pm-bg);
+  color: var(--pm-ink);
+}
+.btn-action:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+.btn-action-primary {
+  background: var(--pm-primary);
+  border-color: var(--pm-primary);
+  color: #fff;
+}
+.btn-action-primary:hover:not(:disabled) {
+  background: var(--pm-primary-dark);
+  color: #fff;
+}
 
-@keyframes spin { to { transform: rotate(360deg); } }
-.spin { animation: spin 0.9s linear infinite; }
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.spin {
+  animation: spin 0.9s linear infinite;
+}
 
 /* ===========================
    TOAST
@@ -707,15 +1021,32 @@ const filteredInvoices = computed(() => {
    RESPONSIVE
 =========================== */
 @media (min-width: 640px) {
-  .summary-strip { grid-template-columns: repeat(4, 1fr); }
-  .invoice-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-  .toast { bottom: 30px; }
+  .summary-strip {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .invoice-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .toast {
+    bottom: 30px;
+  }
 }
 @media (min-width: 1024px) {
-  .toolbar { flex-direction: row; align-items: center; justify-content: space-between; }
-  .toolbar-row { flex: 1; max-width: 560px; }
+  .toolbar {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .toolbar-row {
+    flex: 1;
+    max-width: 560px;
+  }
 }
 @media (min-width: 1280px) {
-  .invoice-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .invoice-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 </style>

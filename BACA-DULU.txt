@@ -1,4 +1,4 @@
-PLAYMOMENTS — TEMA 2 "SOFT ROMANCE" (v12)
+PlayMOMENTS — TEMA 2 "SOFT ROMANCE" (v12)
 
 PASANG
 1. Ekstrak zip ke ROOT proyek (folder yang ada package.json & app/), timpa semua.

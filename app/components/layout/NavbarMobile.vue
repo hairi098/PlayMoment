@@ -3,9 +3,14 @@
   <nav class="topbar">
     <div class="topbar-container">
       <NuxtLink to="/" class="logo">
-        <img src="/playmoment/logo-teal.png" alt="PlayMoment Logo" class="logo-img" />
+        <img
+          src="/Playmoment/logo-teal.png"
+          alt="PlayMoment Logo"
+          class="logo-img"
+        />
         <span class="logo-text">
-          <span class="logo-dark">Play</span><span class="logo-accent">Moment</span>
+          <span class="logo-dark">Play</span
+          ><span class="logo-accent">Moment</span>
         </span>
       </NuxtLink>
       <button class="hamburger" @click="menuOpen = !menuOpen" aria-label="Menu">
@@ -60,7 +65,11 @@
 
         <!-- CTA Buttons -->
         <div class="menu-cta-group">
-          <NuxtLink to="/daftar" class="btn-daftar-full" @click="menuOpen = false">
+          <NuxtLink
+            to="/daftar"
+            class="btn-daftar-full"
+            @click="menuOpen = false"
+          >
             Daftar Gratis
           </NuxtLink>
           <button
